@@ -7,3 +7,5 @@
 | us-massachusetts-snap | United States - Massachusetts | Massachusetts DTA | https://www.mass.gov/files/documents/2026/08/28/snap_app_seniors_english_7.2026-complete.pdf | snap_app_seniors_english_7.2026-complete.pdf | 23 pages; 612 x 792 pt; rotation 0; SHA-256 1169687a0025ce26dc408710d2445b57c581a8d2e3c31f79277c4b290a4210e0; no AcroForm fields detected; coordinate placement required |
 
 No PDF fields or coordinates should be treated as verified until `npm run inspect-pdfs` output and manual review are complete.
+
+Telangana's actual printed document is Telugu. Its extracted PDF text uses an unreliable legacy encoding, and visual mapping is still pending. See [preliminary visual inventory](forms/telangana-income-certificate.md).

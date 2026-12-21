@@ -9,7 +9,7 @@ export interface ExtractionProvider {
 
 const word = "[\\p{L}\\p{M}][\\p{L}\\p{M}\\u200c\\u200d'’\\-]*"
 const phrase = `${word}(?:\\s+${word}){0,4}?`
-const number = '(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?![\\p{L}\\p{M}0-9,]|\\.[0-9])'
+const number = '(?:[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3}|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?![\\p{L}\\p{M}0-9,]|\\.[0-9])'
 
 const patterns: Record<InterfaceLanguage, Partial<Record<keyof SampleValues, RegExp[]>>> = {
   'en-US': {
@@ -44,8 +44,13 @@ export const deterministicExtractor: ExtractionProvider = {
             ? raw.replace(/[-–\u200c\u200d]+$/u, '').trim()
             : raw
           if (field === 'name' || field === 'location') {
-            const ambiguous = new Set(['or', 'and', 'या', 'और', 'లేదా', 'మరియు'])
+            const ambiguous = new Set(['or', 'and', 'not', 'no', 'या', 'और', 'नहीं', 'లేదా', 'మరియు', 'కాదు'])
             if (value.toLocaleLowerCase().split(/\s+/u).some((part) => ambiguous.has(part))) continue
+          }
+          if (field === 'age' || field === 'income') {
+            const rest = text.slice((match.index ?? 0) + match[0].length)
+            if (/^\s*(?:thousand|million|billion|lakhs?|crores?|हज़ार|हजार|लाख|करोड़|వేల|లక్ష|కోటి)(?![\p{L}\p{M}])/iu.test(rest)) continue
+            if (field === 'age' && Number(value.replaceAll(',', '')) > 120) continue
           }
           if (value) candidates.add(field === 'age' || field === 'income' ? value.replaceAll(',', '') : value)
         }

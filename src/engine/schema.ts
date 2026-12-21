@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+export { completeTemplateSchema, completeRegistrySchema, type CompleteTemplate } from './form-contract'
+
 export const supportedLanguageSchema = z.enum(['en-US', 'te-IN', 'hi-IN'])
 export const fieldTypeSchema = z.enum([
   'text', 'number', 'currency', 'date', 'boolean', 'single-choice',

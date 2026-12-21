@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { formTemplateSchema, type FormTemplate } from '../engine/schema'
+import type { CompleteTemplate } from '../engine/form-contract'
 
 const placeholders: FormTemplate[] = [
   {
@@ -65,6 +66,14 @@ const placeholders: FormTemplate[] = [
 ]
 
 export const formTemplateRegistry = placeholders.map((template) => formTemplateSchema.parse(template))
+
+export async function loadDetailedTemplate(templateId: string): Promise<CompleteTemplate | null> {
+  if (templateId === 'in-telangana-income-certificate') {
+    const { telanganaIncomeTemplate } = await import('./telangana/income-certificate')
+    return telanganaIncomeTemplate
+  }
+  return null
+}
 
 export function validateTemplate(value: unknown): { valid: true; template: FormTemplate } | { valid: false; error: z.ZodError } {
   const result = formTemplateSchema.safeParse(value)

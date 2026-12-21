@@ -15,6 +15,8 @@
 
 The interface language is independent of the original government document language.
 
+The intended future workflow is conversational, with automatic progression, optional voice or text, corrections, review and one final confirmation. No public conversational state machine is implemented in Increment 1A.
+
 ## Core sample flow
 
 One question is shown at a time. Voice and text answers remain drafts until the user confirms them. Previous and next controls preserve the current answer. The final review screen shows every answer before the sample is marked complete.

@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "inspect-pdfs": "node scripts/inspect-pdfs.mjs",
-    "generate-synthetic-pdf": "node scripts/generate-synthetic-pdf.mjs"
+    "generate-synthetic-pdf": "node scripts/generate-synthetic-pdf.mjs",
+    "test:telangana-local": "node scripts/verify-telangana-local.mjs"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",

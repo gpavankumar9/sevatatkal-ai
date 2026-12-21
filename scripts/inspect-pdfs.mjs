@@ -1,69 +1,48 @@
 import { createHash } from 'node:crypto'
-import { statSync, readFileSync, readdirSync, existsSync } from 'node:fs'
+import { readFile, readdir } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
-const args = process.argv.slice(2)
-const localForms = resolve('local-forms')
-const files = args.length
-  ? args.map((file) => resolve(file))
-  : existsSync(localForms)
-    ? readdirSync(localForms).filter((name) => name.toLowerCase().endsWith('.pdf')).map((name) => join(localForms, name))
-    : []
-
+const strict = process.argv.includes('--strict')
+const args = process.argv.slice(2).filter((arg) => arg !== '--strict')
+const directory = resolve('local-forms')
+let files = args.map((file) => resolve(file))
 if (!files.length) {
-  console.log(JSON.stringify({
-    status: 'PENDING',
-    message: 'No PDF files found',
-    expected: ['IncomeGeneralApplicationForm.pdf', 'Pension-Form.pdf', 'Pension-Form-Hindi.pdf', 'snap_app_seniors_english_7.2026-complete.pdf'],
-  }, null, 2))
-  process.exit(0)
-}
-
-for (const file of files) {
-  const bytes = readFileSync(file)
-  const hash = createHash('sha256').update(bytes).digest('hex')
-  const loadingTask = getDocument({ data: new Uint8Array(bytes), useSystemFonts: true })
   try {
-    const pdf = await loadingTask.promise
-    const pages = []
-    for (let index = 1; index <= pdf.numPages; index += 1) {
-      const page = await pdf.getPage(index)
-      const viewport = page.getViewport({ scale: 1 })
-      pages.push({ page: index, width: viewport.width, height: viewport.height, rotation: viewport.rotation })
-    }
-
-    let acroFields = {}
-    let acroFormAvailable = true
-    try {
-      acroFields = await pdf.getFieldObjects() ?? {}
-    } catch {
-      acroFormAvailable = false
-    }
-
-    console.log(JSON.stringify({
-      fileName: basename(file),
-      fileSizeBytes: statSync(file).size,
-      sha256: hash,
-      pageCount: pdf.numPages,
-      pages,
-      acroFormAvailable,
-      acroFormFieldObjects: acroFields,
-      textExtractionAvailable: pages.length > 0,
-      coordinatePlacementRequired: acroFormAvailable && Object.keys(acroFields).length === 0,
-      verified: true,
-      assumptions: [],
-    }, null, 2))
+    files = (await readdir(directory)).filter((name) => name.toLowerCase().endsWith('.pdf')).map((name) => join(directory, name))
   } catch (error) {
-    console.log(JSON.stringify({
-      fileName: basename(file),
-      fileSizeBytes: statSync(file).size,
-      sha256: hash,
-      verified: false,
-      assumptions: [],
-      inspectionError: String(error),
-    }, null, 2))
+    console.error(`Cannot read ${directory}: ${error.message}`)
+    process.exitCode = 1
+  }
+}
+if (!files.length) {
+  console.log(JSON.stringify({ status: 'pending', message: 'No PDFs found', expected: ['IncomeGeneralApplicationForm.pdf', 'Pension-Form.pdf', 'snap_app_seniors_english_7.2026-complete.pdf'].map((name) => join(directory, name)) }, null, 2))
+  if (strict) process.exitCode = 1
+}
+for (const file of files) {
+  let task
+  try {
+    const bytes = await readFile(file)
+    task = getDocument({ data: new Uint8Array(bytes), useSystemFonts: true })
+    const pdf = await task.promise
+    const pages = []
+    let textItems = 0
+    for (let index = 1; index <= pdf.numPages; index++) {
+      const page = await pdf.getPage(index)
+      const view = page.getViewport({ scale: 1 })
+      const content = await page.getTextContent()
+      textItems += content.items.filter((item) => 'str' in item && item.str.trim()).length
+      pages.push({ page: index, width: view.width, height: view.height, rotation: view.rotation })
+    }
+    let fields = null
+    let fieldError = null
+    try { fields = await pdf.getFieldObjects() ?? {} } catch (error) { fieldError = String(error) }
+    console.log(JSON.stringify({ fileName: basename(file), fileSizeBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), parseStatus: 'success', pageCount: pdf.numPages, pages, acroFormInspection: fieldError ? 'error' : 'success', acroFormError: fieldError, acroFormFieldObjects: fields, extractedTextItems: textItems, textExtractionStatus: textItems ? 'text-items-extracted' : 'no-text-items', textQuality: 'not verified; extracted characters may be incorrectly encoded', coordinatePlacementRequired: fields ? Object.keys(fields).length === 0 : null, manualMappingVerification: 'pending' }, null, 2))
+    if (strict && fieldError) process.exitCode = 1
+  } catch (error) {
+    console.error(JSON.stringify({ fileName: basename(file), parseStatus: 'error', error: String(error), manualMappingVerification: 'pending' }, null, 2))
+    process.exitCode = 1
   } finally {
-    await loadingTask.destroy()
+    if (task) await task.destroy()
   }
 }

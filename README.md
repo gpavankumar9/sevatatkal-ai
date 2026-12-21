@@ -53,4 +53,6 @@ Increment 0.2 provides the public product shell, form library, form detail state
 
 The diagnostics route contains a speech-to-PDF proof of concept. Its transcript and applicant fields start empty; speak or type, extract drafts, review and confirm individual answers, and then generate a synthetic PDF. Fictional samples are available only via **Load sample data**. **Clear all** resets the in-memory session. See [Increment 0 readiness](docs/increment-0-readiness.md) for supported phrases, manual testing steps and limitations. Use fictional data only; browser recognition may use an external service. No real government forms are filled.
 
+Increment 1A remains **incomplete and not public-ready**: the developer lab can generate an unsigned, incomplete fictional Telangana draft using 21 positions inspected on a rendered Latin sample. The roles of its two opening name blanks are unverified. Independent user verification, Indic rendering review and the remaining field mappings are pending. See [Telangana inventory](docs/forms/telangana-income-certificate.md) and [Increment 1A validation](docs/increment-1a-validation.md). Run `npm run test:telangana-local` with the original PDF in `local-forms/`.
+
 # formbridge-ai

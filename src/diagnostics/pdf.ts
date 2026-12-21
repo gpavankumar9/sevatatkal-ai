@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
-import fontkit from '@pdf-lib/fontkit'
+import { createTextOverlayRenderer } from '../pdf/rendering'
 import type { SampleValues } from './samples'
 
 export { samples } from './samples'
@@ -64,69 +64,14 @@ export async function fillSyntheticTemplate(
   return doc.save()
 }
 
-async function loadFonts() {
-  if (!('fonts' in document) || typeof FontFace === 'undefined') throw new Error('This browser cannot load the required Noto fonts.')
-  const fonts = []
-  for (const [family, file] of [
-    ['FormBridgeNoto', 'NotoSans.ttf'],
-    ['FormBridgeTelugu', 'NotoSansTelugu.ttf'],
-    ['FormBridgeDevanagari', 'NotoSansDevanagari.ttf'],
-  ]) {
-    const response = await fetch(`${import.meta.env.BASE_URL}fonts/${file}`)
-    if (!response.ok) throw new Error(`Could not load required font ${file}.`)
-    const bytes = await response.arrayBuffer()
-    fonts.push(fontkit.create(new Uint8Array(bytes)))
-    const face = new FontFace(family, bytes)
-    document.fonts.add(await face.load())
-  }
-  return fonts
-}
-
-async function textImage(text: string, label: string): Promise<Uint8Array> {
-  const scale = 3
-  const width = fieldWidth - 4
-  const height = fieldHeight - 4
-  const canvas = document.createElement('canvas')
-  canvas.width = width * scale
-  canvas.height = height * scale
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error('Canvas text rendering is unavailable in this browser.')
-  context.scale(scale, scale)
-  context.font = '15px FormBridgeTelugu, FormBridgeDevanagari, FormBridgeNoto'
-  context.textBaseline = 'alphabetic'
-  const metrics = context.measureText(text)
-  const left = Math.max(0, metrics.actualBoundingBoxLeft)
-  const right = Math.max(metrics.width, metrics.actualBoundingBoxRight)
-  const top = metrics.actualBoundingBoxAscent
-  const bottom = metrics.actualBoundingBoxDescent
-  if (!Number.isFinite(right) || right + left > width - 8 || top + bottom > height - 4) {
-    throw new Error(`${label} is too long to fit. Shorten it before generating the PDF.`)
-  }
-  context.fillStyle = '#142d3d'
-  context.fillText(text, 4 + left, (height + top - bottom) / 2)
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((result) => result ? resolve(result) : reject(new Error('Could not render the text overlay.')), 'image/png')
-  })
-  return new Uint8Array(await blob.arrayBuffer())
-}
-
 export async function generateSamplePdf(values: SampleValues): Promise<Uint8Array> {
   validateSample(values)
   if (Object.values(values).every((value) => !value)) return createSyntheticTemplate()
-  const fonts = await loadFonts()
-  for (const field of fields) {
-    for (const character of values[field.key]) {
-      const codePoint = character.codePointAt(0)!
-      if (codePoint === 0x200c || codePoint === 0x200d) continue
-      if (!fonts.some((font) => font.hasGlyphForCodePoint(codePoint))) {
-        throw new Error(`${field.label} contains a character not supported by the bundled fonts.`)
-      }
-    }
-  }
+  const textImage = await createTextOverlayRenderer()
   const template = await createSyntheticTemplate()
   const images: Partial<Record<keyof SampleValues, Uint8Array>> = {}
   for (const field of fields) {
-    if (values[field.key]) images[field.key] = await textImage(values[field.key], field.label)
+    if (values[field.key]) images[field.key] = await textImage(values[field.key], field.label, fieldWidth - 4, fieldHeight - 4, 15, 'left')
   }
   return fillSyntheticTemplate(template, images)
 }

@@ -1,0 +1,168 @@
+import { createHash } from 'node:crypto'
+import { PDFDocument } from 'pdf-lib'
+import { describe, expect, it } from 'vitest'
+import { completeRegistrySchema, completeTemplateSchema } from '../../src/engine/form-contract'
+import { validateValue } from '../../src/engine/validation'
+import { fillVerifiedPdf } from '../../src/pdf/fill'
+import { verifyPdfSource } from '../../src/pdf/source-validation'
+import { createCalibrationPdf } from '../../src/pdf/calibration'
+import { confirmPdfAnswers } from '../../src/engine/session-types'
+import { telanganaIncomeTemplate } from '../../src/templates/telangana/income-certificate'
+import { formTemplateRegistry, loadDetailedTemplate } from '../../src/templates/registry'
+
+describe('government form contract', () => {
+  it('accepts the preliminary template and rejects duplicate IDs', () => {
+    expect(completeTemplateSchema.safeParse(telanganaIncomeTemplate).success).toBe(true)
+    expect(completeRegistrySchema.safeParse([telanganaIncomeTemplate, telanganaIncomeTemplate]).success).toBe(false)
+    expect(completeTemplateSchema.safeParse({ ...telanganaIncomeTemplate, fields: [telanganaIncomeTemplate.fields[0], telanganaIncomeTemplate.fields[0]] }).success).toBe(false)
+  })
+
+  it('resolves a detailed template without exposing pending forms as available', async () => {
+    const loaded = await loadDetailedTemplate('in-telangana-income-certificate')
+    expect(loaded?.templateId).toBe(formTemplateRegistry[0].templateId)
+    expect(loaded?.availability).toBe('pending')
+    expect(loaded?.fields).toHaveLength(25)
+    expect(loaded?.fields.filter((field) => field.mapping?.status === 'verified')).toHaveLength(21)
+    expect(await loadDetailedTemplate('in-bihar-pension')).toBeNull()
+  })
+
+  it('rejects invalid mappings, protected fields, missing and cyclic dependencies', () => {
+    const field = telanganaIncomeTemplate.fields[0]
+    const map = { kind: 'coordinate', pageIndex: 0, x: 10, y: 10, width: 20, height: 10, fontSize: 8, alignment: 'left', status: 'verified' }
+    const test = (change: object) => completeTemplateSchema.safeParse({ ...telanganaIncomeTemplate, fields: [{ ...field, ...change }] }).success
+    expect(test({ mapping: { ...map, pageIndex: 1 } })).toBe(false)
+    expect(test({ mapping: { ...map, x: 610 } })).toBe(false)
+    expect(test({ mapping: { ...map, width: 0 } })).toBe(false)
+    expect(test({ mapping: map, classification: 'signature' })).toBe(false)
+    expect(test({ dependencies: ['missing'] })).toBe(false)
+    expect(test({ dependencies: [field.id] })).toBe(false)
+    expect(test({ conditions: [{ fieldId: 'missing', operator: 'present' }] })).toBe(false)
+    expect(test({ conditions: [{ fieldId: field.id, operator: 'equals', value: 'yes' }] })).toBe(false)
+    expect(test({ conditions: [{ fieldId: field.id, operator: 'present', value: 'yes' }] })).toBe(false)
+    expect(completeTemplateSchema.safeParse({ ...telanganaIncomeTemplate, availability: 'available' }).success).toBe(false)
+    const available = { ...telanganaIncomeTemplate, availability: 'available', fields: [{ ...field, required: 'required', mapping: map }] }
+    expect(completeTemplateSchema.safeParse(available).success).toBe(true)
+    expect(completeTemplateSchema.safeParse({ ...available, fields: [{ ...available.fields[0], required: 'unknown' }] }).success).toBe(false)
+    expect(completeTemplateSchema.safeParse({ ...available, fields: [{ ...available.fields[0], mapping: { ...map, status: 'pending' } }] }).success).toBe(false)
+    expect(test({ type: 'number', validation: { min: 10, max: 1 } })).toBe(false)
+    expect(test({ type: 'single-choice', choices: ['yes', 'yes'] })).toBe(false)
+  })
+})
+
+describe('numeric input', () => {
+  it('validates missing, grouping, ambiguous values and range', () => {
+    expect(validateValue('', { required: true }).status).toBe('missing')
+    expect(validateValue('', { required: false })).toEqual({ status: 'valid', value: '' })
+    expect(validateValue('1,00,000', { required: true, numeric: true })).toEqual({ status: 'valid', value: '100000' })
+    expect(validateValue('1,000,000', { required: true, numeric: true })).toEqual({ status: 'valid', value: '1000000' })
+    expect(validateValue('80 lakh', { required: true, numeric: true }).status).toBe('ambiguous')
+    expect(validateValue('200', { required: true, numeric: true, min: 0, max: 120 }).status).toBe('invalid')
+    expect(validateValue('not Alice', { required: true }).status).toBe('ambiguous')
+    expect(validateValue('unknown', { required: true, choices: ['yes', 'no'] }).status).toBe('invalid')
+  })
+})
+
+describe('PDF source and filling', () => {
+  it('checks identity and page geometry and rejects pending mappings', async () => {
+    const doc = await PDFDocument.create()
+    doc.addPage([612, 792])
+    const bytes = await doc.save()
+    const sha256 = createHash('sha256').update(bytes).digest('hex')
+    const template = { ...telanganaIncomeTemplate, sha256 }
+    await expect(verifyPdfSource(bytes, template)).resolves.toBeUndefined()
+    await expect(verifyPdfSource(bytes, { ...template, sha256: '0'.repeat(64) })).rejects.toThrow('checksum')
+    await expect(verifyPdfSource(bytes, { ...template, pages: [{ width: 600, height: 792, rotation: 0 }] })).rejects.toThrow('dimensions')
+    const pending = { ...template, fields: [{ ...template.fields[0], mapping: null }] }
+    await expect(fillVerifiedPdf(bytes, pending, confirmPdfAnswers({ gender: 'test' }))).rejects.toThrow('not verified')
+    const output = await fillVerifiedPdf(bytes, template, confirmPdfAnswers({}))
+    expect((await PDFDocument.load(output)).getPageCount()).toBe(1)
+    await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({ gender: '   ' }))).resolves.toBeInstanceOf(Uint8Array)
+    const calibration = await PDFDocument.load(await createCalibrationPdf(bytes, template))
+    expect(calibration.getPage(0).getSize()).toEqual({ width: 612, height: 792 })
+    await expect(createCalibrationPdf(bytes, { ...template, sha256: '0'.repeat(64) })).rejects.toThrow('checksum')
+    await expect(createCalibrationPdf(bytes, { ...template, fields: [{ ...template.fields[0], mapping: { kind: 'coordinate', pageIndex: 0, x: 610, y: 1, width: 10, height: 10, fontSize: 8, alignment: 'left', status: 'pending' } }] })).rejects.toThrow('Mapping outside page')
+    await expect(createCalibrationPdf(bytes, template, confirmPdfAnswers({ 'applicant-signature': 'X' }))).rejects.toThrow('not eligible')
+    await expect(createCalibrationPdf(bytes, template, confirmPdfAnswers({ gender: 'A'.repeat(100) }))).rejects.toThrow('exceeds')
+  })
+
+  it('fills only verified synthetic mappings and rejects overflow and protected answers', async () => {
+    const doc = await PDFDocument.create()
+    doc.addPage([612, 792])
+    const bytes = await doc.save()
+    const sha256 = createHash('sha256').update(bytes).digest('hex')
+    const field = {
+      ...telanganaIncomeTemplate.fields[0],
+      mapping: { kind: 'coordinate' as const, pageIndex: 0, x: 30, y: 30, width: 80, height: 15, fontSize: 10, alignment: 'left' as const, status: 'verified' as const },
+    }
+    const template = { ...telanganaIncomeTemplate, sha256, fields: [field] }
+    const draft = { [field.id]: 'Example' }
+    const snapshot = confirmPdfAnswers(draft)
+    draft[field.id] = 'Changed'
+    expect(snapshot.answers[field.id]).toBe('Example')
+    const filled = await fillVerifiedPdf(bytes, template, snapshot)
+    const page = (await PDFDocument.load(filled)).getPage(0)
+    expect(page.getSize()).toEqual({ width: 612, height: 792 })
+    await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({ [field.id]: 'A'.repeat(100) }))).rejects.toThrow('exceeds')
+    await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({ signature: 'Example' }))).rejects.toThrow('not eligible')
+    await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({ [field.id]: 'తెలుగు' }))).rejects.toThrow('required Noto fonts')
+    await expect(fillVerifiedPdf(bytes, { ...template, fields: [{ ...field, required: 'required' }] }, confirmPdfAnswers({}))).rejects.toThrow('required')
+    await expect(fillVerifiedPdf(bytes, { ...template, fields: [{ ...field, type: 'number', validation: { min: 0, max: 120 } }] }, confirmPdfAnswers({ [field.id]: '200' }))).rejects.toThrow('Invalid value')
+  })
+
+  it('marks only the explicitly selected verified checkbox or choice', async () => {
+    const doc = await PDFDocument.create()
+    doc.addPage([612, 792])
+    const bytes = await doc.save()
+    const sha256 = createHash('sha256').update(bytes).digest('hex')
+    const box = { pageIndex: 0, x: 30, y: 30, width: 15, height: 15, fontSize: 8 }
+    const field = {
+      ...telanganaIncomeTemplate.fields[0], type: 'boolean' as const,
+      mapping: { ...box, kind: 'coordinate' as const, alignment: 'center' as const, format: 'checkbox' as const, status: 'verified' as const },
+    }
+    const template = { ...telanganaIncomeTemplate, sha256, fields: [field] }
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const positions = async (pdf: Uint8Array) => {
+      const loaded = await getDocument({ data: new Uint8Array(pdf), useSystemFonts: true }).promise
+      const content = await (await loaded.getPage(1)).getTextContent()
+      return content.items.filter((item) => 'str' in item && item.str === 'X').map((item) => 'transform' in item ? item.transform[4] : -1)
+    }
+    expect(await positions(await fillVerifiedPdf(bytes, template, confirmPdfAnswers({ [field.id]: 'false' })))).toEqual([])
+    expect(await positions(await fillVerifiedPdf(bytes, template, confirmPdfAnswers({ [field.id]: 'true' })))).toHaveLength(1)
+    await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({ [field.id]: 'maybe' }))).rejects.toThrow('Invalid value')
+    const choiceField = {
+      ...field, type: 'single-choice' as const, choices: ['first', 'second'],
+      mapping: { kind: 'coordinate-choice' as const, options: [{ ...box, value: 'first' }, { ...box, x: 100, value: 'second' }], status: 'verified' as const },
+    }
+    const choiceTemplate = { ...template, fields: [choiceField] }
+    expect((await positions(await fillVerifiedPdf(bytes, choiceTemplate, confirmPdfAnswers({ [field.id]: 'second' })) ))[0]).toBeGreaterThan(100)
+    expect(completeTemplateSchema.safeParse({ ...choiceTemplate, fields: [{ ...choiceField, choices: ['first'] }] }).success).toBe(false)
+    await expect(fillVerifiedPdf(bytes, { ...choiceTemplate, fields: [{ ...choiceField, mapping: { ...choiceField.mapping, status: 'pending' } }] }, confirmPdfAnswers({ [field.id]: 'first' }))).rejects.toThrow('not verified')
+  })
+
+  it('fills only verified and supported AcroForm fields', async () => {
+    const doc = await PDFDocument.create()
+    const page = doc.addPage([612, 792])
+    const form = doc.getForm()
+    form.createTextField('person').addToPage(page, { x: 30, y: 80, width: 140, height: 20 })
+    form.createCheckBox('check').addToPage(page, { x: 30, y: 50, width: 15, height: 15 })
+    const radio = form.createRadioGroup('option')
+    radio.addOptionToPage('first', page, { x: 30, y: 20, width: 15, height: 15 })
+    radio.addOptionToPage('second', page, { x: 60, y: 20, width: 15, height: 15 })
+    const bytes = await doc.save()
+    const sha256 = createHash('sha256').update(bytes).digest('hex')
+    const base = { ...telanganaIncomeTemplate.fields[0], conversation: undefined }
+    const fields = [
+      { ...base, id: 'person', type: 'text' as const, mapping: { kind: 'acroform' as const, name: 'person', fontSize: 10, status: 'verified' as const } },
+      { ...base, id: 'check', type: 'boolean' as const, mapping: { kind: 'acroform' as const, name: 'check', status: 'verified' as const } },
+      { ...base, id: 'option', type: 'single-choice' as const, choices: ['first', 'second'], mapping: { kind: 'acroform' as const, name: 'option', status: 'verified' as const } },
+    ]
+    const template = { ...telanganaIncomeTemplate, sha256, fields }
+    const filled = await PDFDocument.load(await fillVerifiedPdf(bytes, template, confirmPdfAnswers({ person: 'Example', check: 'true', option: 'second' })))
+    expect(filled.getForm().getTextField('person').getText()).toBe('Example')
+    expect(filled.getForm().getCheckBox('check').isChecked()).toBe(true)
+    expect(filled.getForm().getRadioGroup('option').getSelected()).toBe('second')
+    await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({ person: 'A'.repeat(100) }))).rejects.toThrow('exceeds')
+    await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({ person: 'తెలుగు' }))).rejects.toThrow('not supported')
+    expect(completeTemplateSchema.safeParse({ ...template, fields: [fields[0], { ...fields[1], mapping: { ...fields[1].mapping, name: 'person' } }] }).success).toBe(false)
+  })
+})

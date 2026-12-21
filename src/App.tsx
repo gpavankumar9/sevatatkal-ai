@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Link, Route, Routes, useParams } from 'react-router-dom'
 import './App.css'
 import { AppFooter, AppHeader } from './components/Shell'
@@ -7,6 +7,8 @@ import { i18n, type InterfaceLanguage } from './i18n'
 import { formTemplateRegistry } from './templates/registry'
 import { DiagnosticSession } from './diagnostics/DiagnosticSession'
 import './diagnostics/readiness.css'
+
+const TelanganaMappingLab = lazy(() => import('./diagnostics/TelanganaMappingLab'))
 
 type SpeechResultEvent = Event & { results: ArrayLike<{ 0: { transcript: string } }> }
 declare global {
@@ -217,6 +219,7 @@ function ReadinessPage() {
       <header className="page-heading"><p className="section-kicker">Developer diagnostics</p><h1>Increment 0 readiness</h1></header>
       <section className="diagnostic-card lab"><h2>Technical checks</h2><ul><li>React + TypeScript</li><li>PDF inspection utility</li><li>Synthetic PDF fixture</li><li>Amplify deployment pending approval</li></ul></section>
       <DiagnosticSession />
+      <Suspense fallback={<p role="status">Loading mapping lab…</p>}><TelanganaMappingLab /></Suspense>
       <section className="diagnostic-card lab">
         <h2>Manual test instructions</h2>
         <ol>
