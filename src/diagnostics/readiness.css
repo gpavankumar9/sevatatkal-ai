@@ -1,0 +1,24 @@
+.dev-page .lab { margin-bottom: 20px; }
+.dev-page .lab label { display: block; font-weight: 700; margin: 12px 0 6px; }
+.dev-page .lab select, .dev-page .lab input, .dev-page .lab textarea {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid #9cb0a7;
+  border-radius: 9px;
+  background: #fff;
+  color: #142d3d;
+}
+.dev-page .lab textarea { min-height: 110px; resize: vertical; }
+.dev-page .lab-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.dev-page .lab-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.dev-page .lab li { margin-bottom: 8px; }
+.dev-page .lab-field { min-width: 0; padding: 8px 0 16px; }
+.dev-page .lab-field p { overflow-wrap: anywhere; }
+.dev-page .lab-warning { border-left: 4px solid #9e6b00; background: #fff8e8; padding: 10px 14px; margin: 12px 0; }
+.dev-page .lab-warning p { margin: 0 0 10px; }
+@media (max-width: 640px) {
+  .dev-page .lab-fields { grid-template-columns: 1fr; }
+}

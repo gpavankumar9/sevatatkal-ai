@@ -1,0 +1,20 @@
+# Architecture
+
+```mermaid
+flowchart LR
+  UI[Accessible React UI] --> Speech[Browser Speech Adapter]
+  UI --> Engine[Configuration-Driven Form Engine]
+  Engine --> Templates[Template Registry]
+  Engine --> Validation[Zod and Deterministic Validation]
+  Engine --> Pdf[PDF Inspection and Filling]
+  Pdf --> Review[Accessible Answer Review]
+  Review --> Download[Unsigned PDF Download]
+```
+
+The browser is the trust boundary for applicant data. Increment 0 uses no backend, database, authentication, or document storage.
+
+## Increment 0.2 presentation architecture
+
+React Router provides public and diagnostics routes. The header, footer, form cards, progress indicators and status messages are reusable components. The form registry remains the source of truth for template metadata. Interface language and original document language are separate concerns.
+
+For AWS Amplify hosting, configure an SPA rewrite so every route is returned to `index.html` for client-side routing.
