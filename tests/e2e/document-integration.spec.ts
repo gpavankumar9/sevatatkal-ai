@@ -46,16 +46,17 @@ for (const fixture of fixtures) {
     expect(accessibility.violations).toEqual([])
     await page.getByRole('button', { name: 'Accept reviewed information and continue' }).click()
     await expect(page.getByRole('heading', { name: 'Where do you live? A city or town is enough.' })).toBeVisible()
-    await expect(page.locator('.conversation-progress')).toContainText('6 / 9')
+    await expect(page.locator('.conversation-progress')).toContainText('6 / 8')
     expect(applicantRequests).toEqual([])
 
-    for (const value of ['Sample Town', '65', '0']) {
+    for (const value of ['Sample Town', '0']) {
       await page.getByLabel('Your answer').fill(value)
       await page.getByRole('button', { name: 'Continue' }).click()
     }
     await expect(page.getByRole('heading', { name: 'Review your answers' })).toBeVisible()
     await expect(page.getByLabel('Full name')).toHaveValue(fixture.title)
     await expect(page.getByLabel('Date of birth')).toHaveValue('1992-02-14')
+    await expect(page.locator('#review-age')).toHaveAttribute('readonly')
     await expect(page.getByLabel('Gender')).toHaveValue('Woman')
     await expect(page.getByLabel('House number')).toHaveValue('17')
     await expect(page.getByLabel('District')).toHaveValue('Demo District')
@@ -64,6 +65,7 @@ for (const fixture of fixtures) {
     await expect(page.getByRole('heading', { name: 'Sample reviewed' })).toBeVisible()
     await expect(page.getByText('Questions avoided')).toBeVisible()
     await expect(page.getByText('Questions avoided').locator('..')).toContainText('6')
+    await expect(page.getByText('Document values accepted').locator('..')).toContainText('6')
   })
 }
 

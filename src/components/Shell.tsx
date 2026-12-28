@@ -21,6 +21,7 @@ export function AppHeader({ language, onLanguageChange }: { language: InterfaceL
           <Brand />
           <nav className="primary-nav" aria-label="Primary navigation">
             <NavLink to="/forms">{copy.find}</NavLink>
+            <NavLink to="/service-posters">{copy.posters}</NavLink>
             <NavLink to="/#how-it-works">{copy.how}</NavLink>
             <NavLink to="/help">{copy.help}</NavLink>
           </nav>

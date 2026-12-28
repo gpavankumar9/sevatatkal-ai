@@ -27,7 +27,7 @@ test('speech controls use recognition results and reflect language selection', a
       onerror: ((event: unknown) => void) | null = null
       onend: (() => void) | null = null
       start() {
-        setTimeout(() => this.onresult?.({ results: [{ 0: { transcript: this.lang === 'te-IN' ? 'నమస్కారం' : 'fictional' } }] }), 100)
+        setTimeout(() => this.onresult?.({ results: [{ 0: { transcript: this.lang === 'te-IN' ? 'నమస్కారం' : 'fictional' } }] }), 500)
       }
       stop() { setTimeout(() => this.onend?.(), 100) }
       abort() { this.onend?.() }

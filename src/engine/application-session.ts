@@ -50,12 +50,37 @@ export function conversationTemplateFromComplete(template: CompleteTemplate): Co
       dependencies: field.dependencies,
       conditions: field.conditions,
       choices: field.choices,
+      dateKind: field.dateKind,
       min: field.validation?.min,
       max: field.validation?.max,
       skippable: field.conversation?.skippable,
     })),
     incomeReconciliation: template.incomeReconciliation,
+    dateAgeConsistency: template.dateAgeConsistency,
   }
+}
+
+function dateParts(value: string): { year: number; month: number; day: number } | null {
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/u)
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(0)
+  date.setUTCHours(0, 0, 0, 0)
+  date.setUTCFullYear(year, month - 1, day)
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+    ? { year, month, day }
+    : null
+}
+
+export function calculateAgeOnDate(dateOfBirth: string, onDate: Date): number | null {
+  const birth = dateParts(dateOfBirth)
+  if (!birth) return null
+  const today = { year: onDate.getFullYear(), month: onDate.getMonth() + 1, day: onDate.getDate() }
+  if (birth.year > today.year || (birth.year === today.year && birth.month > today.month)
+    || (birth.year === today.year && birth.month === today.month && birth.day > today.day)) return null
+  return today.year - birth.year - (today.month < birth.month || (today.month === birth.month && today.day < birth.day) ? 1 : 0)
 }
 
 function validateField(field: ConversationFieldDefinition, rawValue: string): ValueValidation {
@@ -79,11 +104,14 @@ function validateField(field: ConversationFieldDefinition, rawValue: string): Va
     choices: field.choices,
   })
   if (result.status === 'valid' && field.type === 'date') {
-    const match = result.value.match(/^(\d{4})-(\d{2})-(\d{2})$/u)
-    if (!match) return { status: 'invalid', message: 'Enter a valid calendar date in YYYY-MM-DD format.' }
-    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
-    if (date.getUTCFullYear() !== Number(match[1]) || date.getUTCMonth() !== Number(match[2]) - 1 || date.getUTCDate() !== Number(match[3])) {
+    const birth = dateParts(result.value)
+    if (!birth) {
       return { status: 'invalid', message: 'Enter a valid calendar date in YYYY-MM-DD format.' }
+    }
+    if (field.dateKind === 'date-of-birth') {
+      const age = calculateAgeOnDate(result.value, new Date())
+      if (age === null) return { status: 'invalid', message: 'Date of birth cannot be in the future.' }
+      if (age > 120) return { status: 'invalid', message: 'Date of birth is outside the supported age range.' }
     }
   }
   return { status: result.status, message: result.status === 'valid' ? null : result.message }
@@ -147,12 +175,50 @@ function reconcileTemplateIncome(
   return result
 }
 
+function reconcileDateAge(
+  template: ConversationTemplate,
+  states: Record<string, ConversationFieldState>,
+): void {
+  const config = template.dateAgeConsistency
+  if (!config) return
+  const birthDate = states[config.dateOfBirthFieldId]
+  const age = states[config.ageFieldId]
+  const ageField = template.fields.find((field) => field.id === config.ageFieldId)
+  if (!birthDate || !age || !ageField) return
+
+  if (config.mode === 'derive') {
+    const value = birthDate.answered && birthDate.validation.status === 'valid' && birthDate.value !== null
+      ? calculateAgeOnDate(birthDate.value, new Date())
+      : null
+    states[config.ageFieldId] = value === null
+      ? initialFieldState()
+      : fieldState(String(value), true, 'calculated', { status: 'valid', message: null })
+    return
+  }
+
+  if (!birthDate.answered || birthDate.validation.status !== 'valid' || birthDate.value === null
+    || !age.answered || age.value === null) return
+  const ageValidation = validateField(ageField, age.value)
+  if (ageValidation.status !== 'valid') {
+    states[config.ageFieldId] = { ...age, validation: ageValidation }
+    return
+  }
+  const expectedAge = calculateAgeOnDate(birthDate.value, new Date())
+  states[config.ageFieldId] = {
+    ...age,
+    validation: expectedAge !== null && Number(age.value) !== expectedAge
+      ? { status: 'invalid', message: 'Age does not match the date of birth.' }
+      : ageValidation,
+  }
+}
+
 function refreshSession(
   session: Omit<ConversationSession, 'draftAnswers' | 'validation' | 'provenance' | 'missingFieldIds' | 'invalidFieldIds' | 'ambiguousFieldIds' | 'progress' | 'incomeReconciliation'>,
   options: { forceQuestionId?: string | null; pendingClarification?: string | null; keepReview?: boolean } = {},
 ): ConversationSession {
   const states: Record<string, ConversationFieldState> = { ...session.fieldStates }
   const definitions = new Map(session.template.fields.map((field) => [field.id, field]))
+  reconcileDateAge(session.template, states)
   const applicable = session.template.fields.filter((field) => isFieldApplicable(field, states))
   const applicableIds = new Set(applicable.map((field) => field.id))
 

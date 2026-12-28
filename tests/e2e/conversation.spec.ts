@@ -140,7 +140,7 @@ test('English voice conversation accepts final results and ignores stale events'
     .toEqual(['synthesis-start', 'recognition-start'])
 
   await page.evaluate(() => (window as MockWindow).__mockSpeech.emit('interim name', false))
-  await expect(page.locator('.conversation-progress')).toContainText('0 / 9')
+  await expect(page.locator('.conversation-progress')).toContainText('0 / 8')
   const firstRecognition = await page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length - 1)
   await page.evaluate(() => (window as MockWindow).__mockSpeech.emit('Alex Example', true))
   await expect(page.getByRole('heading', { name: 'What is your date of birth? Use YYYY-MM-DD.' })).toBeVisible()
@@ -149,8 +149,8 @@ test('English voice conversation accepts final results and ignores stale events'
   expect(speechOrder.lastIndexOf('recognition-abort')).toBeLessThan(speechOrder.lastIndexOf('synthesis-start'))
 
   await page.evaluate((index) => (window as MockWindow).__mockSpeech.emit('stale answer', true, index), firstRecognition)
-  await expect(page.locator('.conversation-progress')).toContainText('1 / 9')
-  await answerAllByVoice(page, 'en-US', ['1992-02-14', 'Woman', '17', 'Demo District', '000000', 'Boston', '65', '0'])
+  await expect(page.locator('.conversation-progress')).toContainText('1 / 8')
+  await answerAllByVoice(page, 'en-US', ['1992-02-14', 'Woman', '17', 'Demo District', '000000', 'Boston', '0'])
   await expect(page.getByRole('heading', { name: 'Review your answers' })).toBeVisible()
   const accessibility = await new AxeBuilder({ page }).analyze()
   expect(accessibility.violations).toEqual([])
@@ -163,7 +163,7 @@ test('Telugu conversation keeps output language separate', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'te-IN')
   await chooseVoiceEntry(page, 'వాయిస్ సంభాషణ ప్రారంభించండి')
   await expect(page.getByRole('heading', { name: 'మీ పూర్తి పేరు ఏమిటి?' })).toBeVisible()
-  await answerAllByVoice(page, 'te-IN', ['కల్పిత పేరు', '1992-02-14', 'Woman', '17', 'Demo District', '000000', 'హైదరాబాద్', '65', '0'])
+  await answerAllByVoice(page, 'te-IN', ['కల్పిత పేరు', '1992-02-14', 'Woman', '17', 'Demo District', '000000', 'హైదరాబాద్', '0'])
   await expect(page.getByRole('heading', { name: 'మీ సమాధానాలను పరిశీలించండి' })).toBeVisible()
   await expect(page.locator('.conversation-heading')).toContainText('పత్రం అవుట్‌పుట్ భాష: English')
 })
@@ -175,7 +175,7 @@ test('Hindi conversation respects the selected language', async ({ page }) => {
   await chooseVoiceEntry(page, 'आवाज़ से बातचीत शुरू करें')
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi-IN')
   await expect(page.getByRole('heading', { name: 'आपका पूरा नाम क्या है?' })).toBeVisible()
-  await answerAllByVoice(page, 'hi-IN', ['काल्पनिक नाम', '1992-02-14', 'Woman', '17', 'Demo District', '000000', 'जयपुर', '65', '0'])
+  await answerAllByVoice(page, 'hi-IN', ['काल्पनिक नाम', '1992-02-14', 'Woman', '17', 'Demo District', '000000', 'जयपुर', '0'])
   await expect(page.getByRole('heading', { name: 'अपने उत्तरों की समीक्षा करें' })).toBeVisible()
 })
 
@@ -234,7 +234,7 @@ test('correcting a previous text answer returns to the next unanswered question'
   await page.getByLabel('Your answer').fill('Corrected Example')
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page.getByRole('heading', { name: 'What is your date of birth? Use YYYY-MM-DD.' })).toBeVisible()
-  await expect(page.locator('.conversation-progress')).toContainText('1 / 9')
+  await expect(page.locator('.conversation-progress')).toContainText('1 / 8')
 })
 
 test('changing conversation language updates the live question without changing document language', async ({ page }) => {

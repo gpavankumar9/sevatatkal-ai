@@ -17,6 +17,7 @@ import {
   switchConversationLanguage,
   updateSessionField,
 } from '../engine/application-session'
+import { measureAcceptedOcrFields } from '../engine/session-metrics'
 import { sessionCopy } from '../engine/session-copy'
 import type { ConversationSession } from '../engine/session-types'
 import type { ValueCandidate } from '../engine/session-types'
@@ -47,6 +48,7 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
   const [metrics, setMetrics] = useState(() => ({
     applicableQuestions: session.progress.total,
     acceptedOcrFields: 0,
+    ocrCompletedFieldIds: [] as string[],
     questionsAvoided: 0,
     errorsOrConflictsDetected: 0,
     startedAt: performance.now(),
@@ -289,18 +291,16 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
     const accepted = candidates.filter((candidate) =>
       next.fieldStates[candidate.fieldId]?.acceptedCandidate?.id === candidate.id,
     )
-    const avoided = accepted.filter((candidate) => {
-      const field = previous.template.fields.find((item) => item.id === candidate.fieldId)
-      return field?.required !== 'optional'
-        && !previous.fieldStates[candidate.fieldId]?.answered
-        && next.fieldStates[candidate.fieldId]?.answered
-    }).length
-    setMetrics((current) => ({
-      ...current,
-      acceptedOcrFields: current.acceptedOcrFields + accepted.length,
-      questionsAvoided: current.questionsAvoided + avoided,
-      errorsOrConflictsDetected: current.errorsOrConflictsDetected + details.conflictCount + details.invalidCount,
-    }))
+    setMetrics((current) => {
+      const impact = measureAcceptedOcrFields(accepted, previous, next, current.ocrCompletedFieldIds)
+      return {
+        ...current,
+        acceptedOcrFields: current.acceptedOcrFields + impact.newlyCompletedFieldIds.length,
+        ocrCompletedFieldIds: [...current.ocrCompletedFieldIds, ...impact.newlyCompletedFieldIds],
+        questionsAvoided: current.questionsAvoided + impact.questionsAvoided,
+        errorsOrConflictsDetected: current.errorsOrConflictsDetected + details.conflictCount + details.invalidCount,
+      }
+    })
     setFlow('conversation')
     setMode('text')
     setActive(false)
@@ -432,6 +432,7 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
     setMetrics({
       applicableQuestions: next.progress.total,
       acceptedOcrFields: 0,
+      ocrCompletedFieldIds: [],
       questionsAvoided: 0,
       errorsOrConflictsDetected: 0,
       startedAt: performance.now(),

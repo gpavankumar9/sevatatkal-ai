@@ -3,6 +3,7 @@ import {
   acceptValueCandidate,
   acceptValueCandidates,
   attachGeneratedPdfSnapshot,
+  calculateAgeOnDate,
   collectValueCandidates,
   confirmApplication,
   createApplicationSession,
@@ -22,7 +23,7 @@ function answer(session: ReturnType<typeof createApplicationSession>, value: str
 }
 
 function completeDemo(session: ReturnType<typeof createApplicationSession>) {
-  for (const value of ['Alice Example', '1992-02-14', 'Woman', '17', 'Demo District', '000000', 'Boston', '45', '0']) {
+  for (const value of ['Alice Example', '1992-02-14', 'Woman', '17', 'Demo District', '000000', 'Boston', '0']) {
     session = answer(session, value)
   }
   return session
@@ -107,7 +108,7 @@ describe('application session engine', () => {
     expect(session.conversationLanguage).toBe('te-IN')
     expect(session.documentLanguage).toBe('en-US')
     expect(session.currentQuestionId).toBe('dateOfBirth')
-    expect(session.progress).toEqual({ completed: 1, total: 9 })
+    expect(session.progress).toEqual({ completed: 1, total: 8 })
     const switched = switchConversationLanguage(session, 'hi-IN')
     expect(switched.conversationLanguage).toBe('hi-IN')
     expect(switched.documentLanguage).toBe('en-US')
@@ -125,16 +126,64 @@ describe('application session engine', () => {
     session = answer(session, 'Demo District')
     session = answer(session, '000000')
     session = answer(session, 'Hyderabad')
-    expect(session.currentQuestionId).toBe('age')
-    session = answer(session, '१२')
-    expect(session.draftAnswers.age).toBe('१२')
     expect(session.currentQuestionId).toBe('income')
     session = answer(session, '-1')
     expect(session.currentQuestionId).toBe('income')
     expect(session.invalidFieldIds).toContain('income')
     session = answer(session, '0')
     expect(session.phase).toBe('review')
-    expect(session.progress).toEqual({ completed: 9, total: 9 })
+    expect(session.progress).toEqual({ completed: 8, total: 8 })
+  })
+
+  it('rejects future birth dates and derives a read-only age from a valid date', () => {
+    const birthDate = '2000-01-01'
+    const session = createApplicationSession(fictionalDemoTemplate, 'en-US', {
+      dateOfBirth: { value: birthDate, source: 'manual-text' },
+    })
+    expect(session.draftAnswers.age).toBe(String(calculateAgeOnDate(birthDate, new Date())))
+    expect(session.provenance.age).toBe('calculated')
+    expect(session.progress.total).toBe(8)
+    expect(() => updateSessionField(session, 'age', '25')).toThrow('not editable')
+
+    const tomorrow = new Date()
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    const futureBirthDate = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`
+    const invalid = createApplicationSession(fictionalDemoTemplate, 'en-US', {
+      dateOfBirth: { value: futureBirthDate, source: 'manual-text' },
+    })
+    expect(invalid.validation.dateOfBirth).toMatchObject({ status: 'invalid' })
+    expect(invalid.missingFieldIds).toContain('dateOfBirth')
+    expect(invalid.draftAnswers.age).toBeUndefined()
+  })
+
+  it('validates age against date of birth when a template requires both values', () => {
+    const ageTemplate: ConversationTemplate = {
+      ...fictionalDemoTemplate,
+      templateId: 'age-consistency-test',
+      fields: fictionalDemoTemplate.fields.map((field) => field.id === 'age'
+        ? { ...field, type: 'number', required: 'required', classification: 'applicant' }
+        : field),
+      dateAgeConsistency: { dateOfBirthFieldId: 'dateOfBirth', ageFieldId: 'age', mode: 'validate' },
+    }
+    const dateOfBirth = '2000-01-01'
+    const expectedAge = calculateAgeOnDate(dateOfBirth, new Date())
+    if (expectedAge === null) throw new Error('Expected a valid fictional date of birth.')
+    const matching = createApplicationSession(ageTemplate, 'en-US', {
+      dateOfBirth: { value: dateOfBirth, source: 'manual-text' },
+      age: { value: String(expectedAge), source: 'manual-text' },
+    })
+    expect(matching.validation.age).toMatchObject({ status: 'valid' })
+
+    const mismatch = createApplicationSession(ageTemplate, 'en-US', {
+      dateOfBirth: { value: dateOfBirth, source: 'manual-text' },
+      age: { value: String(expectedAge + 1), source: 'manual-text' },
+    })
+    expect(mismatch.validation.age).toMatchObject({ status: 'invalid' })
+    expect(mismatch.invalidFieldIds).toContain('age')
+    expect(mismatch.missingFieldIds).toContain('age')
+    const correctedDate = updateSessionField(mismatch, 'dateOfBirth', '1999-01-01')
+    expect(correctedDate.validation.age).toMatchObject({ status: 'valid' })
+    expect(correctedDate.invalidFieldIds).not.toContain('age')
   })
 
   it('asks conditional questions only when their condition is met', () => {
@@ -286,7 +335,6 @@ describe('application session engine', () => {
       district: { value: 'Example District', source: 'manual-text' },
       pinCode: { value: '000000', source: 'manual-text' },
       location: { value: 'Sample Town', source: 'manual-text' },
-      age: { value: '40', source: 'manual-text' },
     }
     for (const [language, spokenAmount] of [['en-US', 'twenty five'], ['hi-IN', 'पाँच'], ['te-IN', 'పది']] as const) {
       const session = createApplicationSession(fictionalDemoTemplate, language, answers)
@@ -305,7 +353,6 @@ describe('application session engine', () => {
       district: { value: 'Example District', source: 'manual-text' as const },
       pinCode: { value: '000000', source: 'manual-text' as const },
       location: { value: 'Sample Town', source: 'manual-text' as const },
-      age: { value: '40', source: 'manual-text' as const },
     }
     const session = createApplicationSession(fictionalDemoTemplate, 'en-US', values)
     const next = submitSessionAnswer(session, 'one hundred', 'voice')

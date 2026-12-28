@@ -36,6 +36,11 @@ export const completeTemplateSchema = z.object({
     declaredFieldId: z.string().min(1),
     calculatedTotalFieldId: z.string().min(1),
   }).optional(),
+  dateAgeConsistency: z.object({
+    dateOfBirthFieldId: z.string().min(1),
+    ageFieldId: z.string().min(1),
+    mode: z.enum(['derive', 'validate']),
+  }).optional(),
   fields: z.array(z.object({
     id: z.string().min(1),
     documentField: z.enum(['name', 'dateOfBirth', 'gender', 'houseNumber', 'district', 'pinCode']).optional(),
@@ -44,6 +49,7 @@ export const completeTemplateSchema = z.object({
     question: translation,
     help: translation,
     type: z.enum(['text', 'number', 'currency', 'date', 'boolean', 'single-choice', 'multiple-choice', 'address', 'phone', 'email', 'calculated']),
+    dateKind: z.literal('date-of-birth').optional(),
     validation: z.object({ min: z.number().optional(), max: z.number().optional() }).optional(),
     choices: z.array(z.string().min(1)).min(1).optional(),
     required: z.enum(['required', 'optional', 'unknown']),
@@ -81,6 +87,7 @@ export const completeTemplateSchema = z.object({
       if ((condition.operator === 'present') === (condition.value !== undefined)) issue('Invalid conditional value')
     }
     if (field.mapping && !['applicant', 'conditional'].includes(field.classification)) issue('Protected field cannot be mapped')
+    if (field.dateKind && field.type !== 'date') issue('Date-of-birth semantics require a date field')
     if (field.mapping?.kind === 'acroform') {
       if (acroNames.has(field.mapping.name)) issue('Duplicate AcroForm mapping')
       acroNames.add(field.mapping.name)
@@ -136,6 +143,20 @@ export const completeTemplateSchema = z.object({
     const totalField = fields.get(config.calculatedTotalFieldId)
     if (!totalField || totalField.type !== 'calculated' || totalField.classification !== 'calculated') {
       ctx.addIssue({ code: 'custom', message: 'Calculated income total must reference a calculated field', path: ['incomeReconciliation'] })
+    }
+  }
+  if (template.dateAgeConsistency) {
+    const config = template.dateAgeConsistency
+    const birthDate = fields.get(config.dateOfBirthFieldId)
+    const age = fields.get(config.ageFieldId)
+    if (!birthDate || birthDate.type !== 'date' || birthDate.dateKind !== 'date-of-birth') {
+      ctx.addIssue({ code: 'custom', message: 'Date-age consistency requires a date-of-birth field', path: ['dateAgeConsistency'] })
+    }
+    if (config.mode === 'derive' && (!age || age.type !== 'calculated' || age.classification !== 'calculated')) {
+      ctx.addIssue({ code: 'custom', message: 'Derived age must reference a calculated field', path: ['dateAgeConsistency'] })
+    }
+    if (config.mode === 'validate' && (!age || age.type !== 'number' || age.classification !== 'applicant')) {
+      ctx.addIssue({ code: 'custom', message: 'Validated age must reference an applicant number field', path: ['dateAgeConsistency'] })
     }
   }
 })

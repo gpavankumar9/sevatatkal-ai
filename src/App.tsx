@@ -9,6 +9,8 @@ import { formTemplateRegistry } from './templates/registry'
 import { DiagnosticSession } from './diagnostics/DiagnosticSession'
 import { sessionCopy } from './engine/session-copy'
 import './diagnostics/readiness.css'
+import { ServicePostersPage, StartServiceEntry } from './qr/ServicePosters'
+import { initialQrLanguage } from './qr/qr-service-registry'
 
 const TelanganaMappingLab = lazy(() => import('./diagnostics/TelanganaMappingLab'))
 const DocumentIntelligenceLab = lazy(() => import('./diagnostics/DocumentIntelligenceLab').then((module) => ({ default: module.DocumentIntelligenceLab })))
@@ -16,7 +18,7 @@ const DocumentIntelligenceLab = lazy(() => import('./diagnostics/DocumentIntelli
 const languageName: Record<string, string> = { 'te-IN': 'Telugu', 'hi-IN': 'Hindi', 'en-US': 'English' }
 
 function AppLayout() {
-  const [language, setLanguage] = useState<InterfaceLanguage>('en-US')
+  const [language, setLanguage] = useState<InterfaceLanguage>(() => initialQrLanguage(window.location.pathname, window.location.search))
   const sessionLanguageUpdater = useRef<((language: InterfaceLanguage) => void) | null>(null)
   const onLanguageChange = useCallback((next: InterfaceLanguage) => {
     setLanguage(next)
@@ -36,6 +38,8 @@ function AppLayout() {
           <Route path="/" element={<Home language={language} />} />
           <Route path="/forms" element={<FormLibrary />} />
           <Route path="/forms/:id" element={<FormDetail />} />
+          <Route path="/service-posters" element={<ServicePostersPage language={language} />} />
+          <Route path="/start/:id" element={<StartServiceEntry language={language} />} />
           <Route path="/apply/:id" element={<ApplicationRoute conversationLanguage={language} registerLanguageUpdater={registerLanguageUpdater} />} />
           <Route path="/review" element={<ReviewPage />} />
           <Route path="/complete" element={<CompletePage />} />
@@ -158,7 +162,7 @@ function ApplicationRoute({ conversationLanguage, registerLanguageUpdater }: {
 function ReviewPage() { return <div className="page-container simple-page"><h1>Answer review</h1><StatusMessage>Start the sample experience to create answers you can review.</StatusMessage><Link className="button button-primary" to="/apply/demo">Try sample experience</Link></div> }
 function CompletePage() { return <div className="page-container simple-page"><p className="section-kicker">Sample complete</p><h1>Your answers were reviewed</h1><p>This prototype has not generated or submitted a government application.</p><Link className="button button-primary" to="/forms">Explore forms</Link></div> }
 function HelpPage() { return <div className="page-container simple-page"><h1>Help</h1><p>Choose a form, use voice or text, and review every answer. Microphone access is optional.</p><StatusMessage>For real government assistance, use the official source linked from each form.</StatusMessage></div> }
-function AboutPage() { return <div className="page-container simple-page"><h1>About SevaTatkal AI</h1><p>SevaTatkal AI is an independent Social Good prototype with a long-term direction: accessible public services through QR, voice and document intelligence. The fictional public demo supports optional browser-local OCR, voice and text guidance. QR scanning is not implemented.</p><p>It is not affiliated with any government authority and cannot approve or expedite applications.</p></div> }
+function AboutPage() { return <div className="page-container simple-page"><h1>About SevaTatkal AI</h1><p>SevaTatkal AI is an independent Social Good prototype with a long-term direction: accessible public services through QR, voice and document intelligence. The fictional public demo supports optional browser-local OCR, voice and text guidance. Service entry links and printable QR posters are available; QR scanning is performed by the user's device, not this site.</p><p>It is not affiliated with any government authority and cannot approve or expedite applications.</p></div> }
 function PrivacyPage() { return <div className="page-container simple-page"><h1>Privacy</h1><p>This prototype uses fictional information only. Applicant answers, images and OCR text remain in transient browser memory. The fictional public demo and developer Document Intelligence Lab process JPEG/PNG images in the browser and do not send images or OCR text to a service; do not use real identity documents. Browser speech recognition has separate privacy considerations and may process audio with an external provider.</p></div> }
 function NotFound() { return <div className="page-container simple-page"><h1>Page unavailable</h1><p>This route is not part of the current prototype.</p><Link className="button button-primary" to="/">Return home</Link></div> }
 

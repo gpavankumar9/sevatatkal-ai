@@ -24,6 +24,7 @@ export interface ConversationFieldDefinition {
   dependencies: readonly string[]
   conditions?: readonly FieldCondition[]
   choices?: readonly string[]
+  dateKind?: 'date-of-birth'
   min?: number
   max?: number
   skippable?: 'yes' | 'no' | 'unknown'
@@ -35,6 +36,12 @@ export interface IncomeReconciliationConfig {
   calculatedTotalFieldId: string
 }
 
+export interface DateAgeConsistencyConfig {
+  dateOfBirthFieldId: string
+  ageFieldId: string
+  mode: 'derive' | 'validate'
+}
+
 export interface ConversationTemplate {
   templateId: string
   title: LocalizedText
@@ -42,6 +49,7 @@ export interface ConversationTemplate {
   interactionLanguages: readonly InterfaceLanguage[]
   fields: readonly ConversationFieldDefinition[]
   incomeReconciliation?: IncomeReconciliationConfig
+  dateAgeConsistency?: DateAgeConsistencyConfig
 }
 
 export interface ValueValidation {

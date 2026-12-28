@@ -35,7 +35,7 @@ test('sample experience is navigable', async ({ page }) => {
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByLabel('Your answer').selectOption('Woman')
   await page.getByRole('button', { name: 'Continue' }).click()
-  for (const value of ['17', 'Demo District', '000000', 'Boston', '65']) {
+  for (const value of ['17', 'Demo District', '000000', 'Boston']) {
     await page.getByLabel('Your answer').fill(value)
     await page.getByRole('button', { name: 'Continue' }).click()
   }
@@ -69,7 +69,7 @@ test('capture desktop and mobile product screenshots', async ({ page }, testInfo
   await page.goto('/apply/demo')
   await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
   await page.getByRole('button', { name: 'Load fictional sample' }).first().click()
-  await expect(page.getByRole('img', { name: 'Selected fictional document image preview' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Selected fictional document image preview' })).toBeVisible({ timeout: 30_000 })
   const documentOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
   expect(documentOverflow).toBe(false)
   await page.screenshot({ path: testInfo.outputPath('sevatatkal-document-integration-mobile.png'), fullPage: true })

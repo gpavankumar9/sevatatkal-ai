@@ -1,0 +1,50 @@
+# QR Service Access and Posters
+
+## What is available
+
+The QR registry is defined in `src/qr/qr-service-registry.ts` and is based on the existing form registry:
+
+| Service ID | QR entry | Availability |
+| --- | --- | --- |
+| `demo` | `/start/demo` | Available fictional sample; continues to `/apply/demo` |
+| `in-telangana-income-certificate` | `/start/in-telangana-income-certificate` | Information-only; guided application unavailable |
+| `in-bihar-pension` | `/start/in-bihar-pension` | Information-only; guided application unavailable |
+| `us-massachusetts-snap` | `/start/us-massachusetts-snap` | Information-only; guided application unavailable |
+
+Entry links accept only an optional `lang` query parameter and validate it against the service's supported languages. Unknown services, unsupported languages, duplicate language parameters and any other query parameters are rejected. There is no `redirect` parameter or external navigation destination. The QR payload contains only the service route and language preference, never applicant information.
+
+The three government entries are not application workflows. Their entry pages state that they are information-only and link to their existing `/forms/:id` information pages. The fictional demo is the only service that offers document, voice and text options; opening a QR entry does not request camera or microphone access.
+
+## Generate a poster
+
+1. Open `/service-posters` and choose a service and one of its supported languages.
+2. Verify the service's availability label and the human-readable destination URL.
+3. Use **Copy destination URL** or **Download PNG**, or select **Print A4 poster**.
+4. For a localhost destination, do not distribute the poster: the on-screen warning explains that another device cannot open a localhost URL.
+5. For a pending government service, retain the information-only preview label and do not imply that guided completion is available.
+
+The `qrcode` package generates the QR PNG in the browser. The application does not send the destination to a QR API. The test suite uses `jsqr` to decode the rendered PNG pixels and compare the decoded URL to the displayed destination.
+
+## Configure a future HTTPS deployment origin
+
+No deployment or AWS resource is created by this increment. After a separately approved HTTPS deployment:
+
+1. Set `VITE_POSTER_PUBLIC_ORIGIN` in the build environment to the trusted origin, for example `https://services.example.gov` only if that is the actual approved application hostname. Use the scheme and host only: no path, query, credentials or fragment.
+2. Build and deploy the SPA with a rewrite to its entry document so `/start/:serviceId` resolves in the client router.
+3. Open `/service-posters` on the deployed site, choose a service and language, and verify that both the visible URL and the QR decode to the configured HTTPS host and the intended `/start/:serviceId?lang=...` route.
+4. Download and print the poster, then scan it with a separate phone. Confirm the selected service, language and availability notice. Verify that pending services remain information-only.
+5. Re-run the QR unit and browser tests before distributing posters.
+
+The build-time origin is not user-editable and is not accepted from a QR URL. The current browser origin is used when the variable is absent. Only HTTPS origins and loopback HTTP origins are accepted.
+
+## Manual checks
+
+- Test a direct English link (`/start/demo?lang=en-US`), Telugu link (`/start/demo?lang=te-IN`) and Hindi link (`/start/demo?lang=hi-IN`).
+- Confirm the demo presents the existing scan, voice and text choices and does not start speech or request permissions until the user chooses.
+- Confirm each government QR route displays its pending status and an internal link to the matching form information page; do not enter a guided workflow.
+- Check unknown service IDs, `lang=fr-FR`, duplicate `lang` values and unexpected query parameters. None should open an external site.
+- On the poster page, verify QR decoding with a second device, visible destination URL, copy, PNG download, A4 print output, localhost warning and mobile layout.
+
+## Telangana gate
+
+The QR route does not change the existing Telangana readiness boundary. Source interpretation, field semantics, the meaning of repeated fields, mapping verification, Telugu rendering and independent visual review remain outstanding. The 21 coordinate mappings remain diagnostics only. Do not enable Telangana guided completion or treat a QR poster as verification or government authorization.

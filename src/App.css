@@ -130,6 +130,32 @@ a { color: inherit; }
 .conversation-panel > .status-message { margin-top: 12px; }
 .simple-page { max-width: 760px; }
 .simple-page > p { color: var(--muted); }
+.poster-page .page-heading > p:last-child { color: var(--muted); }
+.poster-layout { display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); align-items: start; gap: 24px; }
+.poster-controls { display: grid; gap: 16px; }
+.poster-controls label { display: grid; gap: 6px; font-weight: 800; }
+.poster-controls select { min-height: 48px; width: 100%; padding: 8px 12px; border: 1px solid #9cb0a7; border-radius: 8px; background: #fff; color: var(--text); }
+.poster-action-list { display: grid; gap: 10px; }
+.poster-action-list .button { width: 100%; }
+.poster-action-list a[aria-disabled="true"] { pointer-events: none; opacity: .55; }
+.poster-sheet { max-width: 760px; min-height: 860px; justify-self: center; padding: 42px; border: 1px solid var(--border); background: #fff; box-shadow: 0 16px 36px rgba(27,70,61,.12); color: #142d3d; }
+.poster-brand { display: flex; align-items: center; gap: 10px; font-size: 1.4rem; color: var(--primary-dark); }
+.poster-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50% 50% 50% 12%; background: var(--primary); color: #fff; font-weight: 900; }
+.poster-tagline { margin: 20px 0 0; color: var(--primary); font-size: 1.4rem; font-weight: 900; letter-spacing: .04em; }
+.poster-mission { margin: 0; font-size: 1.05rem; }
+.poster-service { margin: 26px 0 16px; border-top: 2px solid var(--border); border-bottom: 2px solid var(--border); padding: 16px 0; }
+.poster-service > p:first-child { margin: 0; color: var(--muted); font-size: .9rem; font-weight: 800; }
+.poster-service h2 { margin: 4px 0 8px; font-size: 1.8rem; line-height: 1.2; }
+.poster-service p:last-child { margin-bottom: 0; }
+.poster-pending { border-left: 5px solid #9a5c00; padding: 10px 12px; background: #fff3da; color: #5b3500; font-weight: 800; }
+.poster-qr-frame { width: min(100%, 390px); aspect-ratio: 1; margin: 20px auto; display: grid; place-items: center; border: 3px solid #142d3d; background: #fff; padding: 10px; }
+.poster-qr-frame img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.poster-sheet h3 { margin-bottom: 8px; }
+.poster-sheet ol { padding-left: 24px; }
+.poster-sheet li { margin: 7px 0; }
+.poster-languages, .poster-destination { overflow-wrap: anywhere; }
+.poster-disclaimer { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 12px; color: var(--muted); font-size: .88rem; font-weight: 700; }
+.start-service-no-permissions { color: var(--muted); }
 .diagnostic-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .diagnostic-card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 22px; }
 .app-footer { background: #fff; border-top: 1px solid var(--border); }
@@ -149,6 +175,8 @@ a { color: inherit; }
   .detail-layout { grid-template-columns: 1fr; }
   .detail-aside { max-width: none; }
   .diagnostic-grid { grid-template-columns: 1fr; }
+  .poster-layout { grid-template-columns: 1fr; }
+  .poster-sheet { width: 100%; min-height: auto; padding: 28px 22px; }
   .footer-inner { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
@@ -187,4 +215,22 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }
+}
+@page { size: A4; margin: 0; }
+@media print {
+  html, body, #root { width: 210mm; min-width: 0; min-height: 297mm; margin: 0; background: #fff; }
+  #root * { visibility: hidden !important; }
+  #root .poster-sheet, #root .poster-sheet * { visibility: visible !important; }
+  .poster-sheet { position: absolute; inset: 0 auto auto 0; width: 210mm; max-width: none; min-height: 297mm; margin: 0; padding: 14mm 16mm; border: 0; box-shadow: none; font-size: 11pt; }
+  .poster-brand { font-size: 18pt; }
+  .poster-mark { width: 12mm; height: 12mm; }
+  .poster-tagline { margin-top: 7mm; font-size: 16pt; }
+  .poster-mission { font-size: 12pt; }
+  .poster-service { margin: 8mm 0 5mm; padding: 5mm 0; }
+  .poster-service h2 { font-size: 21pt; }
+  .poster-pending { padding: 3mm; }
+  .poster-qr-frame { width: 92mm; margin: 5mm auto; padding: 2mm; }
+  .poster-sheet h3 { margin-top: 4mm; }
+  .poster-sheet li { margin: 2mm 0; }
+  .poster-disclaimer { margin-top: 5mm; }
 }
