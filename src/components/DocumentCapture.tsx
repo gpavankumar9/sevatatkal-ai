@@ -563,7 +563,7 @@ export function DocumentCapture({
 
   function candidateValidation(candidate: MappedDocumentCandidate) {
     const field = template.fields.find((item) => item.id === candidate.fieldId)
-    return validateMappedDocumentValue(candidate, field, effectiveValue(candidate))
+    return validateMappedDocumentValue(candidate, field, effectiveValue(candidate), template.dateFormat)
   }
 
   function choose(fieldId: string, option: string | null) {
@@ -581,7 +581,7 @@ export function DocumentCapture({
       if (!candidate || !field || !candidateValidation(candidate).valid) continue
       const value = effectiveValue(candidate)
       const edited = editedByUser[candidate.id] ?? false
-      const accepted = toValueCandidate(candidate, field, value, result?.status === 'success' ? result.engineConfidence : null, edited)
+      const accepted = toValueCandidate(candidate, field, value, result?.status === 'success' ? result.engineConfidence : null, edited, template.dateFormat)
       selected.push(accepted)
       const existing = fieldStates[fieldId]
       if (existing?.answered && existing.value !== accepted.value) replaceExistingFieldIds.push(fieldId)

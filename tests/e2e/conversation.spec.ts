@@ -163,7 +163,7 @@ test('English voice conversation accepts final results and ignores stale events'
   await expect(page.locator('.conversation-progress')).toContainText('0 / 8')
   const firstRecognition = await page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length - 1)
   await page.evaluate(() => (window as MockWindow).__mockSpeech.emit('Alex Example', true))
-  await expect(page.getByRole('heading', { name: 'What is your date of birth? Use YYYY-MM-DD.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What is your date of birth? Use DD-MM-YYYY, for example 14-02-1992.' })).toBeVisible()
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.recognitionLanguage)).toBe('en-US')
   const speechOrder = await page.evaluate(() => (window as MockWindow).__mockSpeech.eventOrder)
   expect(speechOrder.lastIndexOf('recognition-abort')).toBeLessThan(speechOrder.lastIndexOf('synthesis-start'))
@@ -229,7 +229,7 @@ test('unsupported recognition keeps the text-only workflow available', async ({ 
   await expect(page.getByRole('status')).toContainText('Speech recognition is unavailable')
   await page.getByLabel('Your answer').fill('Fictional Person')
   await page.getByRole('button', { name: 'Continue' }).click()
-  await expect(page.getByRole('heading', { name: 'What is your date of birth? Use YYYY-MM-DD.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What is your date of birth? Use DD-MM-YYYY, for example 14-02-1992.' })).toBeVisible()
 })
 
 test('unsupported speech playback still allows tap-to-speak', async ({ page }) => {
@@ -241,7 +241,7 @@ test('unsupported speech playback still allows tap-to-speak', async ({ page }) =
   await page.getByRole('button', { name: 'Tap to speak' }).click()
   await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBeGreaterThan(0)
   await page.evaluate(() => (window as MockWindow).__mockSpeech.emit('Fictional Person', true))
-  await expect(page.getByRole('heading', { name: 'What is your date of birth? Use YYYY-MM-DD.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What is your date of birth? Use DD-MM-YYYY, for example 14-02-1992.' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Tap to speak' })).toBeVisible()
 })
 
@@ -260,6 +260,36 @@ test('permanent playback failure exposes text and tap-to-speak without losing th
   await expect(page.locator('.current-question h2')).toContainText('date of birth')
   await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBeGreaterThan(0)
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.spokenQuestion)).toContain('date of birth')
+})
+
+test('voice amount normalization confirms what was heard and understood', async ({ page }) => {
+  await installSpeechMocks(page)
+  await page.goto('/apply/demo')
+  await chooseVoiceEntry(page)
+  await answerAllByVoice(page, 'en-US', [
+    'Fictional Person', '14-02-1992', 'Woman', '17', 'Demo District', '000000', 'Boston',
+  ])
+  await expect(page.locator('.current-question h2')).toContainText('annual income amount')
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBeGreaterThan(7)
+  await page.evaluate(() => (window as MockWindow).__mockSpeech.emit('eighty thousand rupees', true))
+  await expect(page.getByRole('heading', { name: 'Review your answers' })).toBeVisible()
+  await expect(page.locator('.conversation-heading')).toContainText('Heard: “eighty thousand rupees”. Understood: “₹80,000”.')
+})
+
+test('invalid voice answers preserve the transcript for correction without an automatic retry loop', async ({ page }) => {
+  await installSpeechMocks(page)
+  await page.goto('/apply/demo')
+  await chooseVoiceEntry(page)
+  await answerAllByVoice(page, 'en-US', [
+    'Fictional Person', '14-02-1992', 'Woman', '17', 'Demo District', '000000', 'Boston',
+  ])
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBeGreaterThan(7)
+  const recognitionCount = await page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)
+  await page.evaluate(() => (window as MockWindow).__mockSpeech.emit('roughly eighty grand', true))
+  await expect(page.getByLabel('Your answer')).toHaveValue('roughly eighty grand')
+  await expect(page.locator('.current-question > p[role="status"]')).toContainText('That answer needs a correction')
+  await expect(page.locator('.current-question h2')).toContainText('annual income amount')
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBe(recognitionCount)
 })
 
 test('pause and resume restart voice for the current unanswered question', async ({ page }) => {
@@ -285,7 +315,7 @@ test('correcting a previous text answer returns to the next unanswered question'
   await expect(page.getByLabel('Your answer')).toHaveValue('First Example')
   await page.getByLabel('Your answer').fill('Corrected Example')
   await page.getByRole('button', { name: 'Continue' }).click()
-  await expect(page.getByRole('heading', { name: 'What is your date of birth? Use YYYY-MM-DD.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What is your date of birth? Use DD-MM-YYYY, for example 14-02-1992.' })).toBeVisible()
   await expect(page.locator('.conversation-progress')).toContainText('1 / 8')
 })
 
@@ -303,7 +333,7 @@ test('refresh clears the fictional session and mobile layout remains usable', as
   await chooseTextEntry(page)
   await page.getByLabel('Your answer').fill('Private fictional draft')
   await page.getByRole('button', { name: 'Continue' }).click()
-  await expect(page.getByRole('heading', { name: 'What is your date of birth? Use YYYY-MM-DD.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What is your date of birth? Use DD-MM-YYYY, for example 14-02-1992.' })).toBeVisible()
   await page.getByRole('button', { name: 'Reset sample' }).click()
   await expect(page.getByRole('heading', { name: 'Choose how to begin' })).toBeVisible()
   await chooseTextEntry(page)

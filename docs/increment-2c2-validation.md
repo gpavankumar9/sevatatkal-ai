@@ -1,5 +1,12 @@
 # Increment 2C.2 validation
 
+> Historical evidence for the initial Increment 2C.2 delivery. Increment 2C.2.2
+> changed the confirmed fictional journey to generate a synthetic summary PDF
+> instead of using calibration output. Use
+> [the current 2C.2.2 validation report](increment-2c2-2-validation.md) for
+> current workflow behavior and test results; the manual calibration steps
+> below are no longer part of `/dev/telangana-demo`.
+
 ## Scope and safety boundary
 
 `/dev/telangana-demo` is a consent-gated, developer-only fictional walk-through.

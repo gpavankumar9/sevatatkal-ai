@@ -162,10 +162,8 @@ a { color: inherit; }
 .application-review-group h2 { margin: 0 0 8px; font-size: 1.25rem; }
 .telangana-consent { display: flex; align-items: flex-start; gap: 12px; margin: 22px 0; padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: #fff; font-weight: 700; }
 .telangana-consent input { width: 24px; height: 24px; flex: 0 0 auto; margin: 2px 0 0; accent-color: var(--primary); }
-.telangana-diagnostic-output > label { display: block; margin: 18px 0 8px; font-weight: 800; }
-.telangana-diagnostic-output > input[type="file"] { display: block; max-width: 100%; min-height: 48px; }
 .telangana-diagnostic-links { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
-.telangana-diagnostic-output > .button { margin: 8px 8px 0 0; }
+.telangana-draft-preview { display: block; width: 100%; min-height: 640px; border: 1px solid var(--border); border-radius: 8px; }
 .app-footer { background: #fff; border-top: 1px solid var(--border); }
 .footer-inner { max-width: 1180px; min-height: 150px; margin: auto; padding: 32px 24px; display: grid; grid-template-columns: 220px 1fr auto; align-items: start; gap: 24px; }
 .footer-inner p { color: var(--muted); margin: 0; }

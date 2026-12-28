@@ -8,6 +8,7 @@ export const fictionalDemoTemplate: ConversationTemplate = {
     'hi-IN': 'काल्पनिक आवेदन',
   },
   documentLanguage: 'en-US',
+  dateFormat: 'DMY',
   interactionLanguages: ['en-US', 'te-IN', 'hi-IN'],
   fields: [
     {
@@ -25,7 +26,7 @@ export const fictionalDemoTemplate: ConversationTemplate = {
       id: 'dateOfBirth',
       documentField: 'dateOfBirth',
       label: { 'en-US': 'Date of birth', 'te-IN': 'పుట్టిన తేదీ', 'hi-IN': 'जन्म तिथि' },
-      question: { 'en-US': 'What is your date of birth? Use YYYY-MM-DD.', 'te-IN': 'మీ పుట్టిన తేదీ ఏమిటి? YYYY-MM-DD ఉపయోగించండి.', 'hi-IN': 'आपकी जन्म तिथि क्या है? YYYY-MM-DD लिखें।' },
+      question: { 'en-US': 'What is your date of birth? Use DD-MM-YYYY, for example 14-02-1992.', 'te-IN': 'మీ పుట్టిన తేదీ ఏమిటి? DD-MM-YYYY ఉపయోగించండి; ఉదాహరణకు 14-02-1992.', 'hi-IN': 'आपकी जन्म तिथि क्या है? DD-MM-YYYY लिखें, जैसे 14-02-1992।' },
       help: { 'en-US': 'Use a valid calendar date. Use fictional information only.', 'te-IN': 'చెల్లుబాటు అయ్యే క్యాలెండర్ తేదీని ఉపయోగించండి. కల్పిత సమాచారాన్ని మాత్రమే ఉపయోగించండి.', 'hi-IN': 'एक मान्य कैलेंडर तिथि लिखें। केवल काल्पनिक जानकारी का उपयोग करें।' },
       type: 'date',
       dateKind: 'date-of-birth',

@@ -134,6 +134,10 @@ test('generates downloadable multilingual PDFs and rejects overflowing text', as
     expect(pdf.getPageCount()).toBe(1)
     expect(pdf.getPage(0).getSize()).toEqual({ width: 612, height: 792 })
   }
+  await page.getByLabel('Applicant name').fill('A readable fictional name '.repeat(5))
+  await page.getByRole('button', { name: 'Confirm Applicant name' }).click()
+  await page.getByRole('button', { name: 'Generate filled PDF' }).click()
+  await expect(page.getByText(/PDF generated/)).toBeVisible()
   await page.getByLabel('Applicant name').fill('Long name '.repeat(30))
   await page.getByRole('button', { name: 'Confirm Applicant name' }).click()
   await expect(page.getByRole('link', { name: 'Download generated PDF' })).toHaveCount(0)

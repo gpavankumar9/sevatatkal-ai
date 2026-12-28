@@ -10,4 +10,4 @@ No PDF fields or coordinates should be treated as verified until `npm run inspec
 
 All three real-form guided workflows remain gated. The only public guided flow is the fictional sample. Increment 1C's session-level income reconciliation is not a verified PDF mapping or eligibility calculation.
 
-Telangana's actual printed document is Telugu. Its extracted PDF text uses an unreliable legacy encoding, and visual mapping is still pending. A developer-only fictional walk-through and calibration diagnostic do not change the service's information-only status. See the [Telangana reviewer checklist](forms/telangana-income-certificate.md) and [Increment 2C.2 validation](increment-2c2-validation.md).
+Telangana's actual printed document is Telugu. Its extracted PDF text uses an unreliable legacy encoding, and visual mapping is still pending. The developer-only fictional walk-through can generate only a synthetic fictional summary PDF; the separate calibration diagnostic does not change the service's information-only status. See the [Telangana reviewer checklist](forms/telangana-income-certificate.md) and [Increment 2C.2.2 validation](increment-2c2-2-validation.md).

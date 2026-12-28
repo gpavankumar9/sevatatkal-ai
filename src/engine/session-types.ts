@@ -1,5 +1,6 @@
 import type { InterfaceLanguage } from '../i18n'
 import type { IncomeCategory, IncomeReconciliationResult } from './income-reconciliation'
+import type { RegionalDateFormat } from './date-normalization'
 
 export type ValueProvenance = 'voice' | 'manual-text' | 'ocr' | 'calculated'
 export type ValidationStatus = 'missing' | 'valid' | 'invalid' | 'ambiguous'
@@ -60,6 +61,7 @@ export interface ConversationTemplate {
   templateId: string
   title: LocalizedText
   documentLanguage: InterfaceLanguage
+  dateFormat: RegionalDateFormat
   interactionLanguages: readonly InterfaceLanguage[]
   fields: readonly ConversationFieldDefinition[]
   incomeReconciliation?: IncomeReconciliationConfig
@@ -94,6 +96,7 @@ export interface ValueCandidate {
 
 export interface ConversationFieldState {
   value: string | null
+  originalTranscript: string | null
   answered: boolean
   skipped: boolean
   validation: ValueValidation

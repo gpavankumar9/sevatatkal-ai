@@ -8,11 +8,13 @@ The source is one page, 612 × 792 points, rotation 0, with no AcroForm fields.
 These source identity and geometry checks do not verify field meanings,
 requirements, coordinates, Telugu shaping or public readiness.
 
-All 21 existing coordinate proposals are now marked `pending`; their numeric
-coordinates have not changed. The development route can produce only a
-calibration-marked diagnostic after explicit confirmation and local source
-verification. It cannot generate a completed application PDF. The original
-PDF belongs in ignored `local-forms/` only and must not be committed or
+All 21 existing coordinate proposals are marked `pending`; their numeric
+coordinates have not changed. `/dev/telangana-demo` can produce only a
+synthetic fictional summary PDF from explicitly confirmed test values; it
+does not load or fill the government PDF. The separate `/dev/readiness` route
+can produce a calibration-marked diagnostic after explicit confirmation and
+local source verification, not a completed application PDF. The original PDF
+belongs in ignored `local-forms/` only and must not be committed or
 redistributed without a separate permissions review.
 
 PDF text extraction returns unusable legacy-encoded characters. The Telugu
@@ -95,8 +97,7 @@ form and are excluded from PDF diagnostics.
    semantics.
 3. Open `/dev/readiness` to inspect the proposed-coordinate calibration lab,
    or `/dev/telangana-demo` for the consent-gated fictional OCR/conversation
-   journey. The latter requires an explicit confirmation before it offers a
-   calibration-only output.
+   journey and synthetic fictional summary PDF.
 4. Compare the original, every red grid line and blue proposed box with a
    Telugu-reading reviewer. Verify that signatures/declaration stay
    untouched. Save reviewer findings outside source control until permissions

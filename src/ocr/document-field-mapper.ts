@@ -1,5 +1,7 @@
 import { normalizeIndianDigits } from '../engine/income-reconciliation'
 import { validateConversationFieldValue } from '../engine/application-session'
+import { normalizeDateInput, type RegionalDateFormat } from '../engine/date-normalization'
+import { normalizePinCode } from '../engine/spoken-number'
 import type { ConversationFieldDefinition, ConversationTemplate, OcrCandidateEvidence, ValueCandidate } from '../engine/session-types'
 import { extractHouseNumber, extractLabeledFields, type DocumentSourceField } from './field-extraction'
 
@@ -25,18 +27,6 @@ export interface DocumentMappingResult {
   invalidCount: number
 }
 
-function normalizeDate(value: string): string | null {
-  const match = value.trim().match(/^(?:(\d{1,2})\/(\d{1,2})\/(\d{4})|(\d{4})-(\d{2})-(\d{2}))$/u)
-  if (!match) return null
-  const day = Number(match[1] ?? match[6])
-  const month = Number(match[2] ?? match[5])
-  const year = Number(match[3] ?? match[4])
-  if (year < 1900 || year > new Date().getFullYear() || month < 1 || month > 12) return null
-  const date = new Date(Date.UTC(year, month - 1, day))
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null
-  return `${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`
-}
-
 function normalizeGender(value: string): string | null {
   const key = value.normalize('NFKC').trim().toLocaleLowerCase()
   const women = new Set(['woman', 'women', 'female', 'महिला', 'स्त्री', 'మహిళ', 'స్త్రీ'])
@@ -46,15 +36,15 @@ function normalizeGender(value: string): string | null {
   return null
 }
 
-function fieldValue(sourceField: DocumentSourceField, originalValue: string): string | null {
+function fieldValue(sourceField: DocumentSourceField, originalValue: string, dateFormat: RegionalDateFormat): string | null {
   const value = originalValue.trim()
   if (!value || /[\r\n]/u.test(value)) return null
-  if (sourceField === 'dateOfBirth') return normalizeDate(value)
-  if (sourceField === 'gender') return normalizeGender(value)
-  if (sourceField === 'pinCode') {
-    const digits = normalizeIndianDigits(value).replace(/\s/gu, '')
-    return /^\d{6}$/u.test(digits) ? digits : null
+  if (sourceField === 'dateOfBirth') {
+    const date = normalizeDateInput(value, dateFormat)
+    return date.status === 'valid' ? date.iso : null
   }
+  if (sourceField === 'gender') return normalizeGender(value)
+  if (sourceField === 'pinCode') return normalizePinCode(value)
   if (sourceField === 'houseNumber') {
     const normalized = normalizeIndianDigits(value)
     return /^[A-Za-z0-9]+(?:[-/][A-Za-z0-9]+)*$/u.test(normalized) ? normalized : null
@@ -106,9 +96,9 @@ export function mapDocumentText(
       continue
     }
     for (const target of targets) {
-      const key = `${target.id}\u0000${comparable(fieldValue(occurrence.field, occurrence.originalValue) ?? occurrence.originalValue)}`
+      const normalizedValue = fieldValue(occurrence.field, occurrence.originalValue, template.dateFormat)
+      const key = `${target.id}\u0000${comparable(normalizedValue ?? occurrence.originalValue)}`
       const group = grouped.get(key)
-      const normalizedValue = fieldValue(occurrence.field, occurrence.originalValue)
       if (group) group.occurrences.push({ originalValue: occurrence.originalValue, normalizedValue })
       else grouped.set(key, {
         target,
@@ -144,7 +134,10 @@ export function mapDocumentText(
       const first = group.occurrences[0]
       if (!first) continue
       const valid = first.normalizedValue !== null
-        && validateConversationFieldValue(group.target, first.normalizedValue).status === 'valid'
+        && validateConversationFieldValue(group.target, first.normalizedValue, {
+          dateFormat: template.dateFormat,
+          language: template.documentLanguage,
+        }).status === 'valid'
       const validationStatus = !valid ? 'invalid' : hasConflict ? 'ambiguous' : 'valid'
       if (!valid) invalidCount++
       duplicateCount += Math.max(0, group.occurrences.length - 1)
@@ -190,10 +183,11 @@ export function validateMappedDocumentValue(
   candidate: MappedDocumentCandidate,
   field: ConversationFieldDefinition | undefined,
   proposedValue: string,
+  dateFormat: RegionalDateFormat = 'DMY',
 ): { valid: boolean; normalizedValue: string | null; warning: string | null } {
   if (!field) return { valid: false, normalizedValue: null, warning: warningFor('invalid', candidate.sourceField, null) }
-  const normalized = fieldValue(candidate.sourceField, proposedValue)
-  if (!normalized || validateConversationFieldValue(field, normalized).status !== 'valid') {
+  const normalized = fieldValue(candidate.sourceField, proposedValue, dateFormat)
+  if (!normalized || validateConversationFieldValue(field, normalized, { dateFormat }).status !== 'valid') {
     return { valid: false, normalizedValue: null, warning: warningFor('invalid', candidate.sourceField, field) }
   }
   return { valid: true, normalizedValue: normalized, warning: null }
@@ -205,11 +199,12 @@ export function toValueCandidate(
   value: string,
   engineConfidence: number | null,
   editedByUser: boolean,
+  dateFormat: RegionalDateFormat = 'DMY',
 ): ValueCandidate {
   if (candidate.fieldId !== field.id || !candidate.normalizedValue && !value.trim()) {
     throw new Error('The reviewed candidate does not match the selected template field.')
   }
-  const normalized = validateMappedDocumentValue(candidate, field, value)
+  const normalized = validateMappedDocumentValue(candidate, field, value, dateFormat)
   if (!normalized.valid || !normalized.normalizedValue) throw new Error(normalized.warning ?? 'The reviewed value is invalid.')
   const evidence: OcrCandidateEvidence = {
     sourceType: 'ocr',

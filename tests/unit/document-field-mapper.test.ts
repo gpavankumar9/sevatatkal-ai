@@ -73,6 +73,14 @@ describe('OCR document field mapping', () => {
     expect(mapped.candidates.every((candidate) => candidate.validationStatus === 'invalid' && candidate.normalizedValue === null)).toBe(true)
   })
 
+  it('uses the selected template date format when mapping document dates', () => {
+    const mapped = mapDocumentText('Date of birth: 02/14/1992', {
+      ...fictionalDemoTemplate,
+      dateFormat: 'MDY',
+    }, source)
+    expect(mapped.candidates.find((candidate) => candidate.fieldId === 'dateOfBirth')?.normalizedValue).toBe('1992-02-14')
+  })
+
   it('does not map values unless the template explicitly declares a document field', () => {
     const template = {
       ...fictionalDemoTemplate,

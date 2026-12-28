@@ -1,6 +1,8 @@
 import type { InterfaceLanguage } from '../i18n'
 import { normalizeIndianDigits, parseIncomeAmount, reconcileAnnualIncome, type IncomeCategory, type IncomeReconciliationResult } from './income-reconciliation'
-import { normalizeIncomeWords, normalizeSpokenAmount } from './spoken-number'
+import { normalizeIncomeWords, normalizePinCode, normalizeSpokenAmount, suggestIncomeWords } from './spoken-number'
+import { normalizeDateInput, type RegionalDateFormat } from './date-normalization'
+import { sessionCopy } from './session-copy'
 import type { CompleteTemplate } from './form-contract'
 import { validateValue } from './validation'
 import type {
@@ -20,8 +22,14 @@ export type InitialSessionValues = Readonly<Record<string, { value: string; sour
 
 let sessionSequence = 0
 
-function fieldState(value: string | null, answered: boolean, source: ValueProvenance | null, validation: ValueValidation): ConversationFieldState {
-  return { value, answered, skipped: false, provenance: source, validation, candidates: [], acceptedCandidate: null }
+function fieldState(
+  value: string | null,
+  answered: boolean,
+  source: ValueProvenance | null,
+  validation: ValueValidation,
+  originalTranscript: string | null = null,
+): ConversationFieldState {
+  return { value, originalTranscript, answered, skipped: false, provenance: source, validation, candidates: [], acceptedCandidate: null }
 }
 
 function initialFieldState(): ConversationFieldState {
@@ -37,6 +45,7 @@ export function conversationTemplateFromComplete(template: CompleteTemplate): Co
     templateId: template.templateId,
     title: { 'en-US': template.title },
     documentLanguage: template.documentLanguage,
+    dateFormat: template.dateFormat,
     interactionLanguages: template.interactionLanguages,
     fields: template.fields.map((field) => ({
       id: field.id,
@@ -83,54 +92,105 @@ export function calculateAgeOnDate(dateOfBirth: string, onDate: Date): number | 
   return today.year - birth.year - (today.month < birth.month || (today.month === birth.month && today.day < birth.day) ? 1 : 0)
 }
 
-function normalizeFieldInput(field: ConversationFieldDefinition, rawValue: string): string {
-  const value = normalizeIndianDigits(rawValue.trim())
-  const normalizedChoice = field.choices?.find((choice) => {
-    const candidates = [choice, ...(field.choiceAliases?.[choice] ?? [])]
-    return candidates.some((candidate) => candidate.normalize('NFKC').toLocaleLowerCase() === value.normalize('NFKC').toLocaleLowerCase())
-  })
-  return normalizedChoice ?? value
+interface NormalizedFieldInput {
+  value: string
+  validation: ValueValidation
 }
 
-function validateField(field: ConversationFieldDefinition, rawValue: string): ValueValidation {
-  const validatedValue = normalizeFieldInput(field, rawValue)
-  if (field.documentField === 'pinCode' && validatedValue && !/^\d{6}$/u.test(validatedValue)) {
-    return { status: 'invalid', message: 'Enter exactly six digits for the PIN code.' }
+function comparableChoice(value: string): string {
+  return value.normalize('NFKC').toLocaleLowerCase().trim().replace(/[.!?؟]+$/u, '')
+}
+
+function normalizeAndValidateField(
+  field: ConversationFieldDefinition,
+  rawValue: string,
+  dateFormat: RegionalDateFormat,
+  language: InterfaceLanguage,
+): NormalizedFieldInput {
+  const copy = sessionCopy[language]
+  const raw = rawValue.normalize('NFKC').trim()
+  if (!raw) {
+    const result = validateValue('', { required: field.required !== 'optional' })
+    return { value: '', validation: { status: result.status, message: result.status === 'valid' ? null : result.message } }
   }
+
   if (field.type === 'currency') {
-    const parsed = parseIncomeAmount(validatedValue)
-    if (parsed.status === 'missing') return field.required === 'optional'
-      ? { status: 'valid', message: null }
-      : { status: 'missing', message: null }
-    if (parsed.status === 'invalid') return { status: 'invalid', message: parsed.message }
+    const amount = normalizeSpokenAmount(raw, language)
+    if (amount.status !== 'numeric') return { value: raw, validation: { status: 'invalid', message: copy.amountUnsupported } }
+    const parsed = parseIncomeAmount(amount.value)
+    if (parsed.status !== 'valid') return { value: raw, validation: { status: 'invalid', message: copy.amountInvalid } }
     if ((field.min !== undefined && parsed.amount < field.min) || (field.max !== undefined && parsed.amount > field.max)) {
-      return { status: 'invalid', message: 'Amount is outside the permitted range.' }
+      return { value: raw, validation: { status: 'invalid', message: copy.amountInvalid } }
     }
-    return { status: 'valid', message: null }
+    return { value: amount.value, validation: { status: 'valid', message: null } }
   }
-  const result = validateValue(validatedValue, {
+
+  if (field.type === 'date') {
+    const date = normalizeDateInput(raw, dateFormat)
+    if (date.status === 'missing') {
+      const result = validateValue('', { required: field.required !== 'optional' })
+      return { value: '', validation: { status: result.status, message: result.status === 'valid' ? null : result.message } }
+    }
+    if (date.status === 'ambiguous') return { value: raw, validation: { status: 'ambiguous', message: copy.dateAmbiguous } }
+    if (date.status === 'invalid') return { value: raw, validation: { status: 'invalid', message: copy.dateInvalid } }
+    if (field.dateKind === 'date-of-birth') {
+      const age = calculateAgeOnDate(date.iso, new Date())
+      if (age === null) return { value: raw, validation: { status: 'invalid', message: copy.futureDate } }
+      if (age > 120) return { value: raw, validation: { status: 'invalid', message: copy.ageOutOfRange } }
+    }
+    return { value: date.iso, validation: { status: 'valid', message: null } }
+  }
+
+  if (field.documentField === 'pinCode') {
+    const pinCode = normalizePinCode(raw)
+    return pinCode
+      ? { value: pinCode, validation: { status: 'valid', message: null } }
+      : { value: raw, validation: { status: 'invalid', message: copy.pinInvalid } }
+  }
+
+  const value = normalizeIndianDigits(raw)
+  const normalizedChoice = field.choices?.find((choice) => {
+    const candidates = [choice, ...(field.choiceAliases?.[choice] ?? [])]
+    return candidates.some((candidate) => comparableChoice(candidate) === comparableChoice(value))
+  })
+  const normalizedValue = normalizedChoice ?? value
+  const result = validateValue(normalizedValue, {
     required: field.required !== 'optional',
     numeric: field.type === 'number',
     min: field.min,
     max: field.max,
     choices: field.choices,
   })
-  if (result.status === 'valid' && field.type === 'date') {
-    const birth = dateParts(result.value)
-    if (!birth) {
-      return { status: 'invalid', message: 'Enter a valid calendar date in YYYY-MM-DD format.' }
-    }
-    if (field.dateKind === 'date-of-birth') {
-      const age = calculateAgeOnDate(result.value, new Date())
-      if (age === null) return { status: 'invalid', message: 'Date of birth cannot be in the future.' }
-      if (age > 120) return { status: 'invalid', message: 'Date of birth is outside the supported age range.' }
-    }
+  return {
+    value: result.status === 'valid' ? result.value : normalizedValue,
+    validation: { status: result.status, message: result.status === 'valid' ? null : result.message },
   }
-  return { status: result.status, message: result.status === 'valid' ? null : result.message }
 }
 
-export function validateConversationFieldValue(field: ConversationFieldDefinition, rawValue: string): ValueValidation {
-  return validateField(field, rawValue)
+function validateField(
+  field: ConversationFieldDefinition,
+  rawValue: string,
+  dateFormat: RegionalDateFormat = 'DMY',
+  language: InterfaceLanguage = 'en-US',
+): ValueValidation {
+  return normalizeAndValidateField(field, rawValue, dateFormat, language).validation
+}
+
+export function validateConversationFieldValue(
+  field: ConversationFieldDefinition,
+  rawValue: string,
+  options: { dateFormat?: RegionalDateFormat; language?: InterfaceLanguage } = {},
+): ValueValidation {
+  return validateField(field, rawValue, options.dateFormat, options.language)
+}
+
+export function normalizeConversationFieldValue(
+  field: ConversationFieldDefinition,
+  rawValue: string,
+  options: { dateFormat?: RegionalDateFormat; language?: InterfaceLanguage } = {},
+): string | null {
+  const normalized = normalizeAndValidateField(field, rawValue, options.dateFormat ?? 'DMY', options.language ?? 'en-US')
+  return normalized.validation.status === 'valid' ? normalized.value : null
 }
 
 function reconcileIncomeWords(
@@ -241,7 +301,7 @@ function reconcileDateAge(
 
   if (!birthDate.answered || birthDate.validation.status !== 'valid' || birthDate.value === null
     || !age.answered || age.value === null) return
-  const ageValidation = validateField(ageField, age.value)
+  const ageValidation = validateField(ageField, age.value, template.dateFormat)
   if (ageValidation.status !== 'valid') {
     states[config.ageFieldId] = { ...age, validation: ageValidation }
     return
@@ -253,6 +313,27 @@ function reconcileDateAge(
       ? { status: 'invalid', message: 'Age does not match the date of birth.' }
       : ageValidation,
   }
+}
+
+function deriveIncomeWordsSuggestion(
+  template: ConversationTemplate,
+  states: Record<string, ConversationFieldState>,
+): void {
+  const config = template.incomeWordsConsistency
+  if (!config) return
+  const amount = states[config.amountFieldId]
+  const words = states[config.wordsFieldId]
+  if (!words) return
+
+  if (amount?.answered && amount.validation.status === 'valid' && amount.value !== null
+    && (words.value === null || words.provenance === 'calculated')) {
+    const suggestion = suggestIncomeWords(Number(amount.value), template.documentLanguage)
+    if (suggestion !== null) {
+      states[config.wordsFieldId] = fieldState(suggestion, true, 'calculated', { status: 'valid', message: null })
+      return
+    }
+  }
+  if (words.provenance === 'calculated') states[config.wordsFieldId] = initialFieldState()
 }
 
 function refreshSession(
@@ -272,6 +353,7 @@ function refreshSession(
     }
   }
 
+  deriveIncomeWordsSuggestion(session.template, states)
   const incomeReconciliation = reconcileTemplateIncome(session.template, states)
   const incomeWordsConsistency = reconcileIncomeWords(session.template, states)
   const draftAnswers: Record<string, string> = {}
@@ -338,8 +420,8 @@ export function createApplicationSession(
     if (field.classification === 'calculated' || field.type === 'calculated') {
       throw new Error(`Calculated field ${fieldId} cannot be initialized from an applicant value.`)
     }
-    const validation = validateField(field, initial.value)
-    fieldStates[fieldId] = fieldState(initial.value, validation.status === 'valid', initial.source, validation)
+    const normalized = normalizeAndValidateField(field, initial.value, template.dateFormat, conversationLanguage)
+    fieldStates[fieldId] = fieldState(normalized.value, normalized.validation.status === 'valid', initial.source, normalized.validation)
   }
 
   return refreshSession({
@@ -380,22 +462,15 @@ export function submitSessionAnswer(session: ConversationSession, value: string,
   const field = session.template.fields.find((item) => item.id === session.currentQuestionId)
   if (!field) throw new Error(`Unknown current question ${session.currentQuestionId}.`)
 
-  let submittedValue = normalizeFieldInput(field, value)
-  let validation: ValueValidation | undefined
-  if (source === 'voice' && field.type === 'currency') {
-    const spoken = normalizeSpokenAmount(value, session.conversationLanguage)
-    if (spoken.status === 'numeric') submittedValue = spoken.value
-    else {
-      const clarification: Record<InterfaceLanguage, string> = {
-        'en-US': 'I could not reliably understand that amount. Say a supported number word or switch to typing digits.',
-        'te-IN': 'ఆ మొత్తాన్ని నమ్మకంగా అర్థం చేసుకోలేకపోయాను. మద్దతు ఉన్న సంఖ్యా పదాన్ని చెప్పండి లేదా అంకెలను టైప్ చేయండి.',
-        'hi-IN': 'राशि स्पष्ट रूप से समझ नहीं आई। समर्थित संख्या शब्द बोलें या अंक टाइप करें।',
-      }
-      validation = { status: 'invalid', message: clarification[session.conversationLanguage] }
-    }
-  }
-  if (validation === undefined) validation = validateField(field, submittedValue)
-  const state = fieldState(validation.status === 'valid' ? submittedValue.trim() : submittedValue, validation.status === 'valid', validation.status === 'valid' && submittedValue.trim() ? source : null, validation)
+  const normalized = normalizeAndValidateField(field, value, session.template.dateFormat, session.conversationLanguage)
+  const validation = normalized.validation
+  const state = fieldState(
+    normalized.value,
+    validation.status === 'valid',
+    validation.status === 'valid' && normalized.value ? source : null,
+    validation,
+    source === 'voice' ? value : null,
+  )
   const next = refreshSession({
     ...session,
     fieldStates: { ...session.fieldStates, [field.id]: state },
@@ -411,6 +486,7 @@ export function skipCurrentQuestion(session: ConversationSession): ConversationS
   if (!field || (field.required === 'required' && field.skippable !== 'yes')) return session
   const skipped: ConversationFieldState = {
     value: '',
+    originalTranscript: null,
     answered: true,
     skipped: true,
     validation: { status: 'valid', message: null },
@@ -428,11 +504,13 @@ export function skipCurrentQuestion(session: ConversationSession): ConversationS
 export function updateSessionField(session: ConversationSession, fieldId: string, value: string): ConversationSession {
   const field = session.template.fields.find((item) => item.id === fieldId)
   if (!field || !isFieldApplicable(field, session.fieldStates)) throw new Error(`Field ${fieldId} is not editable in this session.`)
-  const normalizedValue = normalizeFieldInput(field, value)
-  const validation = validateField(field, normalizedValue)
+  const normalized = normalizeAndValidateField(field, value, session.template.dateFormat, session.conversationLanguage)
+  const normalizedValue = normalized.value
+  const validation = normalized.validation
   const previous = session.fieldStates[fieldId]
   const state: ConversationFieldState = {
     value: normalizedValue,
+    originalTranscript: null,
     answered: validation.status === 'valid',
     skipped: false,
     validation,
@@ -489,15 +567,22 @@ export function proposeValueCandidates(session: ConversationSession, proposals: 
     candidateIds.add(proposal.id)
     const field = session.template.fields.find((item) => item.id === proposal.fieldId)
     if (!field || !isFieldApplicable(field, states)) throw new Error(`Candidate field ${proposal.fieldId} is not applicable.`)
-    const validation = validateField(field, proposal.value)
-    if (validation.status !== 'valid') throw new Error(`Candidate ${proposal.id} is invalid for ${proposal.fieldId}.`)
+    const normalized = normalizeAndValidateField(field, proposal.value, session.template.dateFormat, session.conversationLanguage)
+    if (normalized.validation.status !== 'valid') throw new Error(`Candidate ${proposal.id} is invalid for ${proposal.fieldId}.`)
     if (proposal.evidence && proposal.evidence.validationStatus !== 'valid') {
       throw new Error(`Candidate ${proposal.id} has unresolved document validation.`)
     }
+    const normalizedProposal: ValueCandidate = {
+      ...proposal,
+      value: normalized.value,
+      evidence: proposal.evidence
+        ? { ...proposal.evidence, normalizedValue: normalized.value }
+        : undefined,
+    }
     const state = states[field.id]
-    const candidates = [...state.candidates, proposal]
+    const candidates = [...state.candidates, normalizedProposal]
     const conflictingValues = new Set(candidates.map((candidate) => candidate.value.trim()))
-    const conflictsWithAnswer = state.value !== null && state.value.trim() !== proposal.value.trim()
+    const conflictsWithAnswer = state.value !== null && state.value.trim() !== normalized.value.trim()
     const hasConflict = conflictingValues.size > 1 || conflictsWithAnswer
     states = {
       ...states,
@@ -521,15 +606,24 @@ export function acceptValueCandidate(session: ConversationSession, candidateId: 
   const [fieldId, state] = entry
   const candidate = state.candidates.find((item) => item.id === candidateId)!
   const field = session.template.fields.find((item) => item.id === fieldId)!
-  const validation = validateField(field, candidate.value)
+  const normalized = normalizeAndValidateField(field, candidate.value, session.template.dateFormat, session.conversationLanguage)
+  const validation = normalized.validation
+  const acceptedCandidate: ValueCandidate = {
+    ...candidate,
+    value: normalized.value,
+    evidence: candidate.evidence
+      ? { ...candidate.evidence, normalizedValue: normalized.value }
+      : undefined,
+  }
   const accepted: ConversationFieldState = {
-    value: candidate.value.trim(),
+    value: normalized.value,
+    originalTranscript: null,
     answered: validation.status === 'valid',
     skipped: false,
     validation,
     provenance: candidate.source,
     candidates: [],
-    acceptedCandidate: candidate,
+    acceptedCandidate,
   }
   return triggerIncomeClarification(refreshSession({
     ...session,
@@ -547,7 +641,20 @@ export function acceptValueCandidates(
   const candidateIds = new Set<string>()
   const fieldIds = new Set<string>()
   const replaceExisting = new Set(replaceExistingFieldIds)
-  for (const proposal of proposals) {
+  const normalizedProposals = proposals.map((proposal) => {
+    const field = session.template.fields.find((item) => item.id === proposal.fieldId)
+    if (!field || !isFieldApplicable(field, session.fieldStates)) throw new Error(`Candidate field ${proposal.fieldId} is not applicable.`)
+    const normalized = normalizeAndValidateField(field, proposal.value, session.template.dateFormat, session.conversationLanguage)
+    if (normalized.validation.status !== 'valid') throw new Error(`Candidate ${proposal.id} is invalid for ${proposal.fieldId}.`)
+    return {
+      ...proposal,
+      value: normalized.value,
+      evidence: proposal.evidence
+        ? { ...proposal.evidence, normalizedValue: normalized.value }
+        : undefined,
+    }
+  })
+  for (const proposal of normalizedProposals) {
     if (candidateIds.has(proposal.id)) throw new Error(`Duplicate value candidate ID ${proposal.id}.`)
     if (fieldIds.has(proposal.fieldId)) throw new Error(`Bulk acceptance requires one selected candidate per field: ${proposal.fieldId}.`)
     candidateIds.add(proposal.id)
@@ -561,8 +668,8 @@ export function acceptValueCandidates(
     throw new Error('Replacement approval must target a selected candidate field.')
   }
 
-  let next = proposeValueCandidates(session, proposals)
-  for (const proposal of proposals) {
+  let next = proposeValueCandidates(session, normalizedProposals)
+  for (const proposal of normalizedProposals) {
     const existing = session.fieldStates[proposal.fieldId]
     if (existing?.value !== null && existing?.value !== undefined && existing.value.trim() === proposal.value.trim()) continue
     next = acceptValueCandidate(next, proposal.id)
@@ -576,7 +683,7 @@ export function acceptValueCandidates(
       ...state,
       candidates: [],
       validation: state.value !== null && field
-        ? validateField(field, state.value)
+        ? validateField(field, state.value, session.template.dateFormat, session.conversationLanguage)
         : state.validation.status === 'ambiguous'
           ? { status: 'missing', message: null }
           : state.validation,

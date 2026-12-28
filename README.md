@@ -10,7 +10,7 @@ The project is not affiliated with any government authority. It does not determi
 
 ## Forms and languages
 
-The registry covers Telangana Income Certificate, Bihar Social Security Pension and Massachusetts SNAP for Seniors. **All real-form guided workflows remain unavailable** pending source, requirement, mapping and visual verification. `/apply/demo` is the public fictional sample. `/dev/telangana-demo` is a separate consent-gated, fictional development/evaluation walk-through; it is not a public government service and can produce only a calibration diagnostic.
+The registry covers Telangana Income Certificate, Bihar Social Security Pension and Massachusetts SNAP for Seniors. **All real-form guided workflows remain unavailable** pending source, requirement, mapping and visual verification. `/apply/demo` is the public fictional sample. `/dev/telangana-demo` is a separate consent-gated fictional development/evaluation walk-through; it produces only a synthetic fictional summary PDF, never a government form. Source-PDF verification and calibration remain in `/dev/readiness`.
 
 The sample conversation supports English (`en-US`), Telugu (`te-IN`) and Hindi (`hi-IN`). Conversation language is separate from document output language; the fictional demo's output language is fixed to English. Its age value is calculated from date of birth and shown read-only.
 
@@ -40,7 +40,7 @@ Posters use the current trusted app origin by default. Localhost posters display
 - The fictional demo accepts fictional JPEG/PNG samples for browser-local OCR. Review and explicitly accept all selected values before they can answer demo questions; conflicting, invalid and unmapped values are not accepted automatically.
 - QR URLs contain only a registered service ID and optional allowlisted language. QR generation, PNG download and poster printing run in the browser. Entry links never request camera or microphone access; the fictional demo presents those options after the user continues.
 - This prototype has no backend persistence, applicant analytics, or government submission. Use fictional information only.
-- Final confirmation is a prototype review, not a legal signature or government submission. Editing invalidates that confirmation and any associated PDF snapshot.
+- Final confirmation is a prototype review, not a legal signature or government submission. The Telangana diagnostic PDF is a synthetic summary, not a government form; editing invalidates confirmation and removes its preview/download.
 
 ## Routes and diagnostics
 
@@ -51,14 +51,14 @@ Posters use the current trusted app origin by default. Localhost posters display
 - `/service-posters` - local QR generation and printable A4 service posters
 - `/review`, `/complete`, `/help`, `/about`, `/privacy`
 - `/dev/readiness` - developer speech/PDF diagnostics and Telangana mapping lab
-- `/dev/telangana-demo` - consent-gated fictional OCR/conversation/income/review journey with calibration-only PDF output
+- `/dev/telangana-demo` - consent-gated fictional OCR/conversation/income/review journey with a synthetic fictional PDF summary
 - `/dev/document-intelligence` - developer-only browser-local OCR lab with fictional samples
 
 The developer diagnostics remain separate from public session data. The public demo and developer OCR lab process JPEG/PNG images with a local browser worker and retain images and recognized text only in page memory. OCR assets are prepared from installed packages by `predev` and `prebuild`; generated `public/ocr/` files are ignored by Git. See [Document Intelligence](docs/document-intelligence.md), the [Increment 2A validation guide](docs/increment-2a-validation.md), [OCR accuracy evaluation](docs/ocr-evaluation.md), [Increment 2B validation](docs/increment-2b-validation.md), [QR service access](docs/qr-service-access.md), and [Increment 2C.1 validation](docs/increment-2c1-validation.md). Run `npm run evaluate:ocr` for the opt-in, real-browser fixture/configuration benchmark; it takes several minutes and runs local OCR only.
 
 ## Telangana readiness
 
-The 21 existing coordinate proposals were preserved without coordinate changes and are all marked pending independent review. The developer route reuses the shared OCR, session, income reconciliation and review components, then offers only a calibration diagnostic after checksum, page geometry, rotation and expected zero AcroForm-field checks. It cannot generate a completed government application. The two opening-name roles, multiline ward/village region, ration-card semantics, other-income description, total-income placement, required/conditional fields, declaration/signature boundaries and Telugu output still require human review. See [the reviewer checklist](docs/forms/telangana-income-certificate.md) and [Increment 2C.2 validation](docs/increment-2c2-validation.md).
+The 21 existing coordinate proposals were preserved without coordinate changes and are all marked pending independent review. The consent-gated fictional journey reuses OCR, session, income reconciliation and review components, then generates a synthetic values summary without loading or filling the government PDF. Source-PDF checks and calibration remain available only in `/dev/readiness`. The two opening-name roles, multiline ward/village region, ration-card semantics, other-income description, total-income placement, required/conditional fields, declaration/signature boundaries and Telugu output still require human review. See [the reviewer checklist](docs/forms/telangana-income-certificate.md), [Increment 2C.2 validation](docs/increment-2c2-validation.md), and [Increment 2C.2.2 validation](docs/increment-2c2-2-validation.md).
 
 ## Roadmap
 

@@ -5,6 +5,61 @@ import { validateValue } from '../engine/validation'
 import type { ConfirmedPdfAnswers } from '../engine/session-types'
 import { createTextOverlayRenderer } from './rendering'
 
+type TextLayout = { lines: string[]; size: number; lineHeight: number }
+
+function fitPdfText(text: string, font: PDFFont, width: number, height: number, fontSize: number): TextLayout | null {
+  const availableWidth = width - 4
+  const availableHeight = height - 2
+  const words = text.trim().split(/\s+/u)
+  if (!text.trim() || availableWidth <= 0 || availableHeight <= 0) return null
+
+  const minimumSize = Math.max(4, Math.min(fontSize, 6))
+  for (let size = fontSize; size >= minimumSize; size -= 0.5) {
+    const lines: string[] = []
+    let line = ''
+    let fits = true
+    for (const word of words) {
+      if (font.widthOfTextAtSize(word, size) > availableWidth) {
+        fits = false
+        break
+      }
+      const proposed = line ? `${line} ${word}` : word
+      if (line && font.widthOfTextAtSize(proposed, size) > availableWidth) {
+        lines.push(line)
+        line = word
+      } else {
+        line = proposed
+      }
+    }
+    if (!fits) continue
+    if (line) lines.push(line)
+    const lineHeight = font.heightAtSize(size)
+    if (lines.length * lineHeight <= availableHeight) return { lines, size, lineHeight }
+  }
+  return null
+}
+
+function drawFittedText(
+  pdf: PDFDocument,
+  font: PDFFont,
+  box: { pageIndex: number; x: number; y: number; width: number; height: number; fontSize: number; alignment: 'left' | 'center' | 'right' },
+  layout: TextLayout,
+) {
+  const totalHeight = layout.lines.length * layout.lineHeight
+  const descent = layout.lineHeight - font.heightAtSize(layout.size, { descender: false })
+  const baseY = box.y + (box.height - totalHeight) / 2 + descent
+  layout.lines.forEach((line, index) => {
+    const width = font.widthOfTextAtSize(line, layout.size)
+    const offset = box.alignment === 'center' ? (box.width - width) / 2 : box.alignment === 'right' ? box.width - width : 0
+    pdf.getPage(box.pageIndex).drawText(line, {
+      x: box.x + offset,
+      y: baseY + (layout.lines.length - index - 1) * layout.lineHeight,
+      size: layout.size,
+      font,
+    })
+  })
+}
+
 function drawMark(pdf: PDFDocument, font: PDFFont, box: { pageIndex: number; x: number; y: number; width: number; height: number; fontSize: number }) {
   const width = font.widthOfTextAtSize('X', box.fontSize)
   const height = font.heightAtSize(box.fontSize)
@@ -21,10 +76,53 @@ export async function fillVerifiedPdf(bytes: Uint8Array, input: CompleteTemplate
   const font = await pdf.embedFont(StandardFonts.Helvetica)
   let overlay: Awaited<ReturnType<typeof createTextOverlayRenderer>> | undefined
   const byId = new Map(template.fields.map((field) => [field.id, field]))
+  const preflightErrors: string[] = []
+  const fittedLayouts = new Map<string, TextLayout>()
   for (const field of template.fields) {
     if (['applicant', 'conditional'].includes(field.classification) && field.required === 'required' && !snapshot.answers[field.id]?.trim()) {
-      throw new Error(`A value is required for ${field.id}.`)
+      preflightErrors.push(`A value is required for ${field.id}.`)
     }
+  }
+  for (const [id, value] of Object.entries(snapshot.answers)) {
+    if (!value) continue
+    const field = byId.get(id)
+    if (!field || !['applicant', 'conditional'].includes(field.classification)) {
+      preflightErrors.push(`Field ${id} is not eligible for automatic filling.`)
+      continue
+    }
+    const validation = validateValue(value, {
+      required: field.required === 'required',
+      numeric: field.type === 'number' || field.type === 'currency',
+      min: field.validation?.min,
+      max: field.validation?.max,
+      choices: field.type === 'boolean' ? ['true', 'false'] : field.choices,
+    })
+    if (validation.status !== 'valid') {
+      preflightErrors.push(`Invalid value for ${id}: ${validation.message}`)
+      continue
+    }
+    if (!validation.value) continue
+    const mapping = field.mapping
+    if (!mapping || mapping.status !== 'verified') {
+      preflightErrors.push(`Mapping for ${id} is not verified.`)
+      continue
+    }
+    if (mapping.kind === 'coordinate-choice') {
+      if (!mapping.options.some((option) => option.value === validation.value)) {
+        preflightErrors.push(`No verified choice mapping for ${id}.`)
+      }
+      continue
+    }
+    if (mapping.kind !== 'coordinate' || mapping.format === 'checkbox' || !/^[\x20-\x7e]+$/u.test(validation.value)) continue
+    const layout = fitPdfText(validation.value, font, mapping.width, mapping.height, mapping.fontSize)
+    if (!layout) {
+      preflightErrors.push(`Value for ${id} exceeds the mapped area.`)
+    } else {
+      fittedLayouts.set(id, layout)
+    }
+  }
+  if (preflightErrors.length) {
+    throw new Error(`PDF preflight failed:\n${preflightErrors.map((error) => `- ${error}`).join('\n')}`)
   }
   for (const [id, value] of Object.entries(snapshot.answers)) {
     if (!value) continue
@@ -64,14 +162,17 @@ export async function fillVerifiedPdf(bytes: Uint8Array, input: CompleteTemplate
         if (!mapping.fontSize || target.isMultiline() || target.isCombed()) throw new Error(`AcroForm text layout is not supported for ${id}.`)
         const widgets = target.acroField.getWidgets()
         if (!widgets.length) throw new Error(`AcroForm field ${id} has no visible widget.`)
-        const textWidth = font.widthOfTextAtSize(normalized, mapping.fontSize)
-        const textHeight = font.heightAtSize(mapping.fontSize)
+        let fittedSize = mapping.fontSize
         for (const widget of widgets) {
           const rectangle = widget.getRectangle()
-          if ((widget.getAppearanceCharacteristics()?.getRotation() ?? 0) % 360 !== 0 || textWidth + 4 > rectangle.width || textHeight + 4 > rectangle.height) throw new Error(`Value for ${id} exceeds the mapped area or uses unsupported rotation.`)
+          const layout = fitPdfText(normalized, font, rectangle.width, rectangle.height, mapping.fontSize)
+          if ((widget.getAppearanceCharacteristics()?.getRotation() ?? 0) % 360 !== 0 || !layout || layout.lines.length !== 1) {
+            throw new Error(`Value for ${id} exceeds the mapped area or uses unsupported rotation.`)
+          }
+          fittedSize = Math.min(fittedSize, layout.size)
         }
         target.setText(normalized)
-        target.setFontSize(mapping.fontSize)
+        target.setFontSize(fittedSize)
         target.updateAppearances(font)
       } else {
         throw new Error(`AcroForm field type does not match ${id} or is unsupported.`)
@@ -89,12 +190,9 @@ export async function fillVerifiedPdf(bytes: Uint8Array, input: CompleteTemplate
       pdf.getPage(mapping.pageIndex).drawImage(image, { x: mapping.x, y: mapping.y, width: mapping.width, height: mapping.height })
       continue
     }
-    const width = font.widthOfTextAtSize(normalized, mapping.fontSize)
-    const height = font.heightAtSize(mapping.fontSize)
-    if (width > mapping.width || height > mapping.height) throw new Error(`Value for ${id} exceeds the mapped area.`)
-    const offset = mapping.alignment === 'center' ? (mapping.width - width) / 2 : mapping.alignment === 'right' ? mapping.width - width : 0
-    const descent = height - font.heightAtSize(mapping.fontSize, { descender: false })
-    pdf.getPage(mapping.pageIndex).drawText(normalized, { x: mapping.x + offset, y: mapping.y + (mapping.height - height) / 2 + descent, size: mapping.fontSize, font })
+    const layout = fittedLayouts.get(id)
+    if (!layout) throw new Error(`PDF preflight layout is missing for ${id}.`)
+    drawFittedText(pdf, font, mapping, layout)
   }
   return pdf.save({ updateFieldAppearances: false })
 }

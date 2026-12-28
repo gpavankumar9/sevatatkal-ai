@@ -42,9 +42,17 @@ Increment 2A.1 corrected a fixture-order mismatch in the earlier smoke test and 
 
 - Added `/dev/telangana-demo`, a consent-gated fictional evaluation route that reuses the shared OCR capture/review, application session engine, voice/text interaction, income reconciliation and consolidated final review.
 - Added explicit English/Telugu conversation and income-in-words reconciliation. Unsupported wording or a mismatch blocks confirmation; the system does not translate or transliterate names or addresses.
-- Added local original-source verification and calibration-only output. All 21 existing coordinate proposals remain unchanged and pending independent review; actual government-PDF filling and public QR activation remain disabled.
+- Added local original-source verification and calibration-only output in `/dev/readiness`. All 21 existing coordinate proposals remain unchanged and pending independent review; actual government-PDF filling and public QR activation remain disabled.
 - Remaining human gates: exact Telugu transcription and interpretation, opening-name roles, multiline ward/village region, ration-card and other-income semantics, income-total location/formula, required/conditional fields, declaration/signature boundaries and Telugu PDF output review.
 - This increment is not a public Telangana service, does not submit an application and does not authorize government workflow activation. See `docs/increment-2c2-validation.md` and the Telangana reviewer checklist.
+
+### Increment 2C.2.2 — speech, input and fictional-output stabilization
+
+- Preserve original voice transcripts while normalizing supported English, Hindi and Telugu amounts, DMY/MDY dates, and six-digit spoken PIN values. Ambiguous values remain editable clarification requests; invalid voice answers do not trigger automatic retry loops.
+- Derive income-in-words suggestions only for explicitly supported values, keep suggestions editable, and preserve manual phrases when the numeric amount changes. Positive-income conditions avoid asking for business or wage descriptions when the amount is zero.
+- Replace the post-confirmation Telangana calibration panel with a synthetic fictional summary PDF. It does not load or fill the government PDF; source validation and calibration remain developer-only in `/dev/readiness`.
+- Improve PDF text fitting and aggregate mapping/validation preflight errors. Coordinates and availability gates are unchanged.
+- Manual Edge and Chrome speech, assistive-technology, and PDF print checks remain owner tasks. Automated voice tests use mocks and do not establish device behavior.
 
 ### 3 — Bihar and Massachusetts expansion
 

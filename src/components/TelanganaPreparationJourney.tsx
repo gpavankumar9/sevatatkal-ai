@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ApplicationConfirmation, ConversationTemplate } from '../engine/session-types'
-import { confirmPdfAnswers } from '../engine/session-types'
-import type { CompleteTemplate } from '../engine/form-contract'
-import { createCalibrationPdf } from '../pdf/calibration'
-import { verifyPdfSource } from '../pdf/source-validation'
 import type { InterfaceLanguage } from '../i18n'
 import { loadDetailedTemplate } from '../templates/registry'
 import { createTelanganaConversationDemoTemplate } from '../templates/telangana/conversation-demo'
 import { ConversationalApplication } from './ConversationalApplication'
 import { StatusMessage } from './ExperienceComponents'
+import { createFictionalDiagnosticPdf } from '../pdf/fictional-draft'
 
 const copy = {
   'en-US': {
@@ -27,27 +24,19 @@ const copy = {
     address: 'Address information',
     purpose: 'Certificate purpose',
     income: 'Income information',
-    diagnosticTitle: 'Local source and calibration diagnostic',
-    diagnosticNotice: 'Only a calibration diagnostic is available while independent verification is pending. It is not a completed application, is not searchable or screen-reader-accessible as image-overlay text, and must not be submitted.',
-    selectPdf: 'Select the exact local official source PDF',
-    sourceHelp: 'The file is checked against the configured SHA-256, page geometry, rotation and zero expected AcroForm fields. The source PDF is not uploaded or saved.',
-    sourceError: 'The selected PDF could not be verified.',
-    pdfLimit: 'Choose a PDF smaller than 10 MB.',
-    pdfSignature: 'The selected file is not a PDF.',
-    generate: 'Create calibration-only diagnostic',
-    working: 'Checking the source PDF…',
-    generating: 'Creating a diagnostic copy…',
-    verified: 'Source checksum, page count, geometry, rotation and AcroForm field count match. Field semantics and positions remain unverified.',
-    ready: 'Calibration-only diagnostic created. Inspect every red grid, blue proposed field position, original printed area and Indic rendering manually.',
-    fileLabel: 'Verified local file:',
-    loading: 'Loading the pending Telangana diagnostic template…',
-    templateError: 'The diagnostic template could not be loaded.',
+    draftTitle: 'Fictional draft PDF preview',
+    draftNotice: 'Synthetic summary of your reviewed fictional values. This is not a government form, legal application, or submission.',
+    draftGenerating: 'Generating the local fictional summary…',
+    draftReady: 'Fictional PDF preview is ready. No values were submitted or saved.',
+    draftError: 'The fictional PDF could not be generated.',
+    openPdf: 'Open PDF to print',
+    downloadPdf: 'Download fictional PDF',
+    loading: 'Loading the fictional Telangana diagnostic template…',
+    templateError: 'The fictional diagnostic template could not be loaded.',
     scopeLabel: 'Developer-only · fictional evaluation',
     download: 'Download diagnostic PDF',
     open: 'Open diagnostic PDF to inspect or print it in your browser',
     reset: 'Clear local source and diagnostic',
-    unmapped: 'Fields without proposed coordinates are omitted from this diagnostic. The calculated total is not mapped.',
-    pending: 'All 21 existing coordinate proposals remain pending independent review; coordinates have not been changed.',
   },
   'te-IN': {
     title: 'తెలంగాణ కల్పిత అభివృద్ధి ప్రయోగం',
@@ -65,27 +54,19 @@ const copy = {
     address: 'చిరునామా సమాచారం',
     purpose: 'ధ్రువపత్రం ప్రయోజనం',
     income: 'ఆదాయ సమాచారం',
-    diagnosticTitle: 'స్థానిక మూలం మరియు కాలిబ్రేషన్ నిర్ధారణ',
-    diagnosticNotice: 'స్వతంత్ర ధృవీకరణ పెండింగ్‌లో ఉన్నంత వరకు కాలిబ్రేషన్ నిర్ధారణ మాత్రమే అందుబాటులో ఉంటుంది. ఇది పూర్తి దరఖాస్తు కాదు; చిత్రంగా ఉంచిన పాఠ్యం శోధించదగినది లేదా స్క్రీన్-రీడర్‌కు అందుబాటులో ఉండదు; సమర్పించకండి.',
-    selectPdf: 'ఖచ్చితమైన స్థానిక అధికారిక మూల PDF ఎంచుకోండి',
-    sourceHelp: 'కాన్ఫిగర్ చేసిన SHA-256, పేజీ పరిమాణం, రొటేషన్ మరియు ఆశించిన సున్నా AcroForm ఫీల్డ్‌లతో ఫైల్‌ను తనిఖీ చేస్తుంది. మూల PDF అప్‌లోడ్ లేదా సేవ్ చేయబడదు.',
-    sourceError: 'ఎంచుకున్న PDF‌ను ధృవీకరించలేకపోయాము.',
-    pdfLimit: '10 MB కంటే చిన్న PDF ఎంచుకోండి.',
-    pdfSignature: 'ఎంచుకున్న ఫైల్ PDF కాదు.',
-    generate: 'కాలిబ్రేషన్ నిర్ధారణ మాత్రమే సృష్టించండి',
-    working: 'మూల PDF‌ను తనిఖీ చేస్తోంది…',
-    generating: 'నిర్ధారణ కాపీని సృష్టిస్తోంది…',
-    verified: 'మూల చెక్సమ్, పేజీల సంఖ్య, పరిమాణం, రొటేషన్ మరియు AcroForm ఫీల్డ్ సంఖ్య సరిపోతున్నాయి. ఫీల్డ్ అర్థాలు మరియు స్థానాలు ఇంకా ధృవీకరించబడలేదు.',
-    ready: 'కాలిబ్రేషన్ నిర్ధారణ సిద్ధమైంది. ఎరుపు గ్రిడ్, నీలి ప్రతిపాదిత ఫీల్డ్ స్థానం, అసలు ముద్రిత భాగం మరియు Indic రెండరింగ్‌ను స్వయంగా పరిశీలించండి.',
-    fileLabel: 'ధృవీకరించిన స్థానిక ఫైల్:',
-    loading: 'పెండింగ్ తెలంగాణ నిర్ధారణ టెంప్లేట్‌ను లోడ్ చేస్తోంది…',
-    templateError: 'నిర్ధారణ టెంప్లేట్‌ను లోడ్ చేయలేకపోయాము.',
+    draftTitle: 'కల్పిత డ్రాఫ్ట్ PDF ప్రివ్యూ',
+    draftNotice: 'మీరు పరిశీలించిన కల్పిత విలువల సింథటిక్ సారాంశం. ఇది ప్రభుత్వ ఫారమ్, చట్టపరమైన దరఖాస్తు లేదా సమర్పణ కాదు.',
+    draftGenerating: 'స్థానిక కల్పిత సారాంశాన్ని సృష్టిస్తోంది…',
+    draftReady: 'కల్పిత PDF ప్రివ్యూ సిద్ధంగా ఉంది. వివరాలు సమర్పించబడలేదు లేదా సేవ్ చేయబడలేదు.',
+    draftError: 'కల్పిత PDF సృష్టించలేకపోయాము.',
+    openPdf: 'ముద్రించడానికి PDF తెరవండి',
+    downloadPdf: 'కల్పిత PDF డౌన్‌లోడ్ చేయండి',
+    loading: 'కల్పిత తెలంగాణ నిర్ధారణ టెంప్లేట్‌ను లోడ్ చేస్తోంది…',
+    templateError: 'కల్పిత నిర్ధారణ టెంప్లేట్‌ను లోడ్ చేయలేకపోయాము.',
     scopeLabel: 'డెవలపర్‌లకు మాత్రమే · కల్పిత మూల్యాంకనం',
     download: 'నిర్ధారణ PDF డౌన్‌లోడ్ చేయండి',
     open: 'బ్రౌజర్‌లో నిర్ధారణ PDF‌ను పరిశీలించడానికి లేదా ముద్రించడానికి తెరవండి',
     reset: 'స్థానిక మూలం మరియు నిర్ధారణ తొలగించండి',
-    unmapped: 'ప్రతిపాదిత కోఆర్డినేట్లు లేని ఫీల్డ్‌లు ఈ నిర్ధారణలో ఉండవు. లెక్కించిన మొత్తానికి మ్యాపింగ్ లేదు.',
-    pending: 'ఇప్పటికే ఉన్న 21 కోఆర్డినేట్ ప్రతిపాదనలన్నీ స్వతంత్ర సమీక్ష పెండింగ్‌లో ఉన్నాయి; కోఆర్డినేట్లు మార్చలేదు.',
   },
 } satisfies Record<Extract<InterfaceLanguage, 'en-US' | 'te-IN'>, Record<string, string>>
 
@@ -117,124 +98,56 @@ const reviewGroups = [
   },
 ] as const
 
-function TelanganaDiagnosticOutput({
+function TelanganaFictionalOutput({
   confirmation,
   language,
   template,
 }: {
   confirmation: ApplicationConfirmation
   language: 'en-US' | 'te-IN'
-  template: CompleteTemplate
+  template: ConversationTemplate
 }) {
   const text = copy[language]
-  const [source, setSource] = useState<Uint8Array | null>(null)
-  const [sourceName, setSourceName] = useState('')
   const [url, setUrl] = useState<string | null>(null)
-  const [status, setStatus] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState(text.draftGenerating)
+  const [busy, setBusy] = useState(true)
   const operation = useRef(0)
-  const urlRef = useRef<string | null>(null)
 
-  function revokeOutput() {
-    if (urlRef.current) URL.revokeObjectURL(urlRef.current)
-    urlRef.current = null
-    setUrl(null)
-  }
-
-  useEffect(() => () => {
-    operation.current++
-    if (urlRef.current) URL.revokeObjectURL(urlRef.current)
-  }, [])
-
-  async function selectSource(file: File | undefined) {
+  useEffect(() => {
     const request = ++operation.current
-    revokeOutput()
-    setSource(null)
-    setSourceName('')
-    if (!file) return
-    setBusy(true)
-    setStatus(text.working)
-    try {
-      if (file.size > 10 * 1024 * 1024) throw new Error('size')
-      const signature = new Uint8Array(await file.slice(0, 5).arrayBuffer())
-      if (new TextDecoder().decode(signature) !== '%PDF-') throw new Error('signature')
-      const bytes = new Uint8Array(await file.arrayBuffer())
-      await verifyPdfSource(bytes, template)
-      if (request !== operation.current) return
-      setSource(bytes)
-      setSourceName(file.name)
-      setStatus(text.verified)
-    } catch (error) {
-      if (request !== operation.current) return
-      const message = error instanceof Error && error.message === 'size'
-        ? text.pdfLimit
-        : error instanceof Error && error.message === 'signature'
-          ? text.pdfSignature
-          : `${text.sourceError} ${error instanceof Error ? error.message : ''}`.trim()
-      setStatus(message)
-    } finally {
-      if (request === operation.current) setBusy(false)
-    }
-  }
-
-  async function generateDiagnostic() {
-    if (!source) return
-    const request = ++operation.current
-    revokeOutput()
-    setBusy(true)
-    setStatus(text.generating)
-    try {
-      const mappedAnswers = Object.fromEntries(Object.entries(confirmation.answers).filter(([fieldId]) => {
-        const field = template.fields.find((item) => item.id === fieldId)
-        return field?.mapping?.kind === 'coordinate' && ['applicant', 'conditional'].includes(field.classification)
-      }))
-      const bytes = await createCalibrationPdf(source, template, confirmPdfAnswers(mappedAnswers))
-      if (request !== operation.current) return
+    let cancelled = false
+    let createdUrl: string | null = null
+    void createFictionalDiagnosticPdf(confirmation, template).then((bytes) => {
+      if (cancelled || request !== operation.current) return
       const next = URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer], { type: 'application/pdf' }))
-      urlRef.current = next
+      createdUrl = next
       setUrl(next)
-      setStatus(text.ready)
-    } catch (error) {
-      if (request === operation.current) {
-        setStatus(`${text.sourceError} ${error instanceof Error ? error.message : ''}`.trim())
+      setStatus(text.draftReady)
+    }).catch((error: unknown) => {
+      if (!cancelled && request === operation.current) {
+        setStatus(`${text.draftError} ${error instanceof Error ? error.message : ''}`.trim())
       }
-    } finally {
-      if (request === operation.current) setBusy(false)
+    }).finally(() => {
+      if (!cancelled && request === operation.current) setBusy(false)
+    })
+    return () => {
+      cancelled = true
+      if (createdUrl) URL.revokeObjectURL(createdUrl)
     }
-  }
-
-  function resetDiagnostic() {
-    operation.current++
-    revokeOutput()
-    setSource(null)
-    setSourceName('')
-    setBusy(false)
-    setStatus('')
-  }
+  }, [confirmation, language, template, text.draftError, text.draftReady])
 
   return (
     <section className="diagnostic-card telangana-diagnostic-output" aria-labelledby="telangana-output-title" lang={language}>
-      <h2 id="telangana-output-title">{text.diagnosticTitle}</h2>
-      <StatusMessage>{text.diagnosticNotice}</StatusMessage>
-      <StatusMessage>{text.pending}</StatusMessage>
-      <StatusMessage>{text.unmapped}</StatusMessage>
-      <label htmlFor="telangana-original-pdf">{text.selectPdf}</label>
-      <input id="telangana-original-pdf" type="file" accept=".pdf,application/pdf" disabled={busy} onChange={(event) => {
-        const file = event.currentTarget.files?.[0]
-        event.currentTarget.value = ''
-        void selectSource(file)
-      }} />
-      <p>{text.sourceHelp}</p>
-      {sourceName && <p>{text.fileLabel} {sourceName}</p>}
-      <p role="status" aria-live="polite">{status}</p>
-      <button className="button button-secondary" type="button" disabled={!source || busy} onClick={() => void generateDiagnostic()}>{text.generate}</button>
+      <h2 id="telangana-output-title">{text.draftTitle}</h2>
+      <StatusMessage>{text.draftNotice}</StatusMessage>
+      <p role="status" aria-live="polite">{busy ? text.draftGenerating : status}</p>
       {url && (
         <div className="telangana-diagnostic-links">
-          <a className="button button-secondary" href={url} target="_blank" rel="noreferrer">{text.open}</a>
-          <a className="button button-secondary" href={url} download="telangana-calibration-only.pdf">{text.download}</a>
+          <a className="button button-secondary" href={url} target="_blank" rel="noreferrer">{text.openPdf}</a>
+          <a className="button button-secondary" href={url} download="fictional-telangana-diagnostic.pdf">{text.downloadPdf}</a>
         </div>
       )}
-      <button className="button button-quiet" type="button" disabled={!source && !url} onClick={resetDiagnostic}>{text.reset}</button>
+      {url && <iframe className="telangana-draft-preview" title={text.draftTitle} src={url} />}
     </section>
   )
 }
@@ -251,7 +164,7 @@ export function TelanganaPreparationJourney({
   const [consentAcknowledged, setConsentAcknowledged] = useState(false)
   const [consented, setConsented] = useState(false)
   const [confirmation, setConfirmation] = useState<ApplicationConfirmation | null>(null)
-  const [templates, setTemplates] = useState<{ pdf: CompleteTemplate; conversation: ConversationTemplate } | null>(null)
+  const [templates, setTemplates] = useState<{ conversation: ConversationTemplate } | null>(null)
   const [templateError, setTemplateError] = useState('')
 
   const registerWorkflowLanguageUpdater = useCallback((updater: ((language: InterfaceLanguage) => void) | null) => {
@@ -266,7 +179,7 @@ export function TelanganaPreparationJourney({
     void loadDetailedTemplate('in-telangana-income-certificate').then((loaded) => {
       if (!loaded) throw new Error('The detailed Telangana template is unavailable.')
       const conversationTemplate = createTelanganaConversationDemoTemplate(loaded)
-      if (current) setTemplates({ pdf: loaded, conversation: conversationTemplate })
+      if (current) setTemplates({ conversation: conversationTemplate })
     }).catch((error: unknown) => {
       if (current) setTemplateError(error instanceof Error ? error.message : 'Unknown template loading error.')
     })
@@ -316,7 +229,7 @@ export function TelanganaPreparationJourney({
         reviewGroups={reviewGroups}
         onConfirmationChange={setConfirmation}
       />
-      {confirmation && <div className="page-container"><TelanganaDiagnosticOutput confirmation={confirmation} language={language} template={templates.pdf} /></div>}
+      {confirmation && <div className="page-container"><TelanganaFictionalOutput confirmation={confirmation} language={language} template={templates.conversation} /></div>}
     </div>
   )
 }

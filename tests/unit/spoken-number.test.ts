@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeIncomeWords, normalizeSpokenAmount } from '../../src/engine/spoken-number'
+import { normalizeIncomeWords, normalizePinCode, normalizeSpokenAmount, suggestIncomeWords } from '../../src/engine/spoken-number'
 
 describe('bounded spoken amount normalization', () => {
   it('converts only supported number words in the selected language', () => {
@@ -11,6 +11,7 @@ describe('bounded spoken amount normalization', () => {
     expect(normalizeSpokenAmount('పది వేల రూపాయలు', 'te-IN')).toEqual({ status: 'numeric', value: '10000' })
     expect(normalizeSpokenAmount('ఒక లక్ష రూపాయలు', 'te-IN')).toEqual({ status: 'numeric', value: '100000' })
     expect(normalizeSpokenAmount('సున్నా', 'te-IN')).toEqual({ status: 'numeric', value: '0' })
+    expect(normalizeSpokenAmount('చెప్పలేని మొత్తం', 'te-IN')).toEqual({ status: 'unsupported' })
     expect(normalizeSpokenAmount('२५', 'hi-IN')).toEqual({ status: 'numeric', value: '25' })
   })
 
@@ -26,5 +27,17 @@ describe('bounded spoken amount normalization', () => {
     expect(normalizeIncomeWords('दो लाख')).toEqual({ status: 'numeric', value: 200000 })
     expect(normalizeIncomeWords('about eighty thousand')).toEqual({ status: 'unsupported' })
     expect(normalizeIncomeWords('one thousand thousand')).toEqual({ status: 'unsupported' })
+  })
+
+  it('normalizes six-digit spoken PIN values and preserves leading zeroes', () => {
+    expect(normalizePinCode('zero zero zero zero zero zero')).toBe('000000')
+    expect(normalizePinCode('ఐదు సున్నా సున్నా సున్నా ఐదు ఎనిమిది')).toBe('500058')
+    expect(normalizePinCode('12345')).toBeNull()
+  })
+
+  it('provides only explicit reviewed amount-in-words suggestions', () => {
+    expect(suggestIncomeWords(80000, 'te-IN')).toBe('ఎనభై వేల రూపాయలు')
+    expect(suggestIncomeWords(10000, 'hi-IN')).toBe('दस हजार रुपये')
+    expect(suggestIncomeWords(85000, 'te-IN')).toBeNull()
   })
 })

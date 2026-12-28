@@ -20,6 +20,7 @@ import {
 import { measureAcceptedOcrFields } from '../engine/session-metrics'
 import { sessionCopy } from '../engine/session-copy'
 import type { ApplicationConfirmation, ConversationSession, ConversationTemplate, LocalizedText, ValueCandidate } from '../engine/session-types'
+import { formatDateForDisplay } from '../engine/date-normalization'
 import { BrowserRecognitionAdapter, BrowserSynthesisAdapter } from '../speech/browser-speech'
 import { fictionalDemoTemplate } from '../templates/demo'
 import { DocumentCapture } from './DocumentCapture'
@@ -36,6 +37,24 @@ function sourceLabel(source: ConversationSession['provenance'][string], language
   if (source === 'ocr') return sessionCopy[language].sourceOcr
   if (source === 'calculated') return sessionCopy[language].sourceCalculated
   return sessionCopy[language].sourceNone
+}
+
+function formatAnswerValue(value: string, field: ConversationSession['template']['fields'][number], session: ConversationSession): string {
+  if (field.type === 'date') return formatDateForDisplay(value, session.template.dateFormat)
+  if (field.type === 'currency' && Number.isSafeInteger(Number(value))) {
+    return new Intl.NumberFormat(session.conversationLanguage, { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(value))
+  }
+  return value
+}
+
+function voiceAnswerFeedback(
+  transcript: string,
+  value: string,
+  field: ConversationSession['template']['fields'][number],
+  session: ConversationSession,
+): string {
+  const copy = sessionCopy[session.conversationLanguage]
+  return `${copy.heard}: “${transcript}”. ${copy.understood}: “${formatAnswerValue(value, field, session)}”.`
 }
 
 interface ReviewGroup {
@@ -73,7 +92,6 @@ export function ConversationalApplication({
   const [session, setSession] = useState(() => createApplicationSession(template, initialLanguage))
   const [flow, setFlow] = useState<'entry' | 'document' | 'conversation'>('entry')
   const [metrics, setMetrics] = useState(() => ({
-    applicableQuestions: session.progress.total,
     acceptedOcrFields: 0,
     ocrCompletedFieldIds: [] as string[],
     questionsAvoided: 0,
@@ -86,6 +104,7 @@ export function ConversationalApplication({
   const [hasStarted, setHasStarted] = useState(false)
   const [listening, setListening] = useState(false)
   const [playbackFailed, setPlaybackFailed] = useState(false)
+  const [answerFeedback, setAnswerFeedback] = useState('')
   const [textDraft, setTextDraft] = useState('')
   const [status, setStatus] = useState(sessionCopy[conversationLanguage].statusReady)
   const [voiceVersion, setVoiceVersion] = useState(0)
@@ -131,6 +150,7 @@ export function ConversationalApplication({
     turnRef.current++
     setListening(false)
     setPlaybackFailed(false)
+    setAnswerFeedback('')
     const next = switchConversationLanguage(sessionRef.current, language)
     sessionRef.current = next
     setSession(next)
@@ -150,6 +170,8 @@ export function ConversationalApplication({
   }, [registerLanguageUpdater, updateConversationLanguage])
 
   const startRecognition = useCallback((questionId: string, language: InterfaceLanguage, turn: number) => {
+    const field = sessionRef.current.template.fields.find((item) => item.id === questionId)
+    if (!field) throw new Error(`Unknown conversation question ${questionId}.`)
     const result = recognition.start(language, {
       onResult: (event) => {
         if (turnRef.current !== turn || sessionRef.current.currentQuestionId !== questionId) return
@@ -167,15 +189,27 @@ export function ConversationalApplication({
         recognition.cancel()
         setListening(false)
         setPlaybackFailed(false)
-        setTextDraft('')
         setStatus(sessionCopy[language].statusProcessing)
         const next = submitSessionAnswer(sessionRef.current, answer, 'voice')
         sessionRef.current = next
         setSession(next)
+        const answerState = next.fieldStates[questionId]
+        if (answerState?.validation.status === 'invalid' || answerState?.validation.status === 'ambiguous') {
+          setMetrics((current) => ({ ...current, errorsOrConflictsDetected: current.errorsOrConflictsDetected + 1 }))
+          setTextDraft(answer)
+          setMode('text')
+          setActive(false)
+          setPlaybackFailed(false)
+          setAnswerFeedback(`${sessionCopy[language].heard}: “${answer}”. ${answerState.validation.status === 'ambiguous' ? sessionCopy[language].validationAmbiguous : sessionCopy[language].validationInvalid}`)
+          setStatus(answerState.validation.status === 'ambiguous' ? sessionCopy[language].validationAmbiguous : sessionCopy[language].validationInvalid)
+          return
+        }
+        setTextDraft('')
+        setAnswerFeedback(answerState?.value && answerState.originalTranscript
+          ? voiceAnswerFeedback(answerState.originalTranscript, answerState.value, field, next)
+          : '')
         if (next.phase !== 'collecting') setActive(false)
         if (next.pendingClarification === 'income-discrepancy') setStatus(sessionCopy[language].incomeMismatch)
-        else if (next.fieldStates[questionId]?.validation.status === 'invalid') setStatus(sessionCopy[language].validationInvalid)
-        else if (next.fieldStates[questionId]?.validation.status === 'ambiguous') setStatus(sessionCopy[language].validationAmbiguous)
         else setStatus(sessionCopy[language].statusAnswerSaved)
         if (next.phase === 'collecting' && next.currentQuestionId === questionId && activeRef.current && modeRef.current === 'voice') {
           setVoiceRequest((current) => current + 1)
@@ -253,11 +287,13 @@ export function ConversationalApplication({
     const recognitionError = recognition.cancel()
     const synthesisError = synthesis.stop()
     if (recognitionError || synthesisError) {
-      setPlaybackFailed(true)
-      setStatus(sessionCopy[language].statusPlaybackError)
+      window.setTimeout(() => {
+        if (turnRef.current !== turn) return
+        setPlaybackFailed(true)
+        setStatus(sessionCopy[language].statusPlaybackError)
+      }, 0)
       return
     }
-    setStatus(sessionCopy[language].statusVoiceWaiting)
     const spoken = synthesis.speak(localizedText(field.question, language), language, {
       onVoiceDetected: () => {
         if (turnRef.current === turn) setStatus(sessionCopy[language].statusVoiceDetected)
@@ -309,6 +345,7 @@ export function ConversationalApplication({
     setActive(true)
     setHasStarted(true)
     setPlaybackFailed(false)
+    setAnswerFeedback('')
     setStatus(copy.statusVoiceWaiting)
     setVoiceRequest((current) => current + 1)
   }
@@ -319,6 +356,7 @@ export function ConversationalApplication({
     setActive(false)
     setHasStarted(false)
     setPlaybackFailed(false)
+    setAnswerFeedback('')
     setStatus(copy.statusReady)
   }
 
@@ -331,6 +369,7 @@ export function ConversationalApplication({
     setActive(false)
     setMode('text')
     setPlaybackFailed(false)
+    setAnswerFeedback('')
     setFlow('document')
     onConfirmationChange?.(null)
   }
@@ -371,6 +410,7 @@ export function ConversationalApplication({
     setActive(false)
     setHasStarted(false)
     setPlaybackFailed(false)
+    setAnswerFeedback('')
     setStatus(sessionCopy[next.conversationLanguage].statusAnswerSaved)
   }
 
@@ -448,6 +488,10 @@ export function ConversationalApplication({
     const next = submitSessionAnswer(sessionRef.current, textDraft, 'manual-text')
     sessionRef.current = next
     setSession(next)
+    setAnswerFeedback('')
+    if (next.fieldStates[questionId]?.validation.status === 'invalid' || next.fieldStates[questionId]?.validation.status === 'ambiguous') {
+      setMetrics((current) => ({ ...current, errorsOrConflictsDetected: current.errorsOrConflictsDetected + 1 }))
+    }
     if (next.phase !== 'collecting') setActive(false)
     if (next.fieldStates[questionId]?.validation.status === 'valid') setPlaybackFailed(false)
     if (next.fieldStates[questionId]?.validation.status === 'invalid') setStatus(copy.validationInvalid)
@@ -455,6 +499,7 @@ export function ConversationalApplication({
     else if (next.pendingClarification === 'income-discrepancy') setStatus(copy.incomeMismatch)
     else {
       setTextDraft('')
+      setAnswerFeedback('')
       setStatus(copy.statusAnswerSaved)
     }
   }
@@ -497,11 +542,11 @@ export function ConversationalApplication({
     setActive(false)
     setHasStarted(false)
     setPlaybackFailed(false)
-    const next = applySession(resetApplicationSession)
+    applySession(resetApplicationSession)
+    setAnswerFeedback('')
     onConfirmationChange?.(null)
     setFlow('entry')
     setMetrics({
-      applicableQuestions: next.progress.total,
       acceptedOcrFields: 0,
       ocrCompletedFieldIds: [],
       questionsAvoided: 0,
@@ -616,6 +661,7 @@ export function ConversationalApplication({
           <h1 id="conversation-title">{session.phase === 'review' ? copy.reviewTitle : session.phase === 'confirmed' ? copy.confirmedTitle : localizedText(session.template.title, session.conversationLanguage)}</h1>
           <p><strong>{copy.documentLanguage}:</strong> {languageNames[session.documentLanguage]}. {visibleDocumentLanguageNote}</p>
           {session.phase === 'review' && <p>{copy.reviewIntro}</p>}
+          {answerFeedback && <StatusMessage>{answerFeedback}</StatusMessage>}
         </header>
 
         <div className="conversation-progress" aria-label={`${copy.progress}: ${session.progress.completed} / ${session.progress.total}`}>
@@ -634,7 +680,9 @@ export function ConversationalApplication({
                 <dl className="answer-review">{group.fields.map((field) => (
                   <div key={field.id}>
                     <dt>{localizedText(field.label, session.conversationLanguage)}</dt>
-                    <dd lang={session.conversationLanguage}>{session.finalConfirmation?.answers[field.id] || copy.missingValue}</dd>
+                    <dd lang={session.conversationLanguage}>{session.finalConfirmation?.answers[field.id]
+                      ? formatAnswerValue(session.finalConfirmation.answers[field.id]!, field, session)
+                      : copy.missingValue}</dd>
                     <dd>{sourceLabel(session.fieldStates[field.id]?.provenance ?? null, session.conversationLanguage)}</dd>
                     {session.fieldStates[field.id]?.acceptedCandidate?.evidence && (
                       <dd>
@@ -649,7 +697,9 @@ export function ConversationalApplication({
             <section className="session-metrics" aria-labelledby="session-metrics-title">
               <h2 id="session-metrics-title">{copy.metricsTitle}</h2>
               <dl>
-                <div><dt>{copy.metricsApplicable}</dt><dd>{metrics.applicableQuestions}</dd></div>
+                <div><dt>{copy.metricsApplicable}</dt><dd>{session.progress.total}</dd></div>
+                <div><dt>{copy.metricsAnswered}</dt><dd>{Object.values(session.fieldStates).filter((state) => state.answered && !state.skipped && state.provenance !== 'calculated').length}</dd></div>
+                <div><dt>{copy.metricsCalculated}</dt><dd>{Object.values(session.fieldStates).filter((state) => state.value !== null && state.provenance === 'calculated').length}</dd></div>
                 <div><dt>{copy.metricsOcrAccepted}</dt><dd>{metrics.acceptedOcrFields}</dd></div>
                 <div><dt>{copy.metricsAvoided}</dt><dd>{metrics.questionsAvoided}</dd></div>
                 <div><dt>{copy.metricsIssues}</dt><dd>{metrics.errorsOrConflictsDetected}</dd></div>

@@ -24,6 +24,7 @@ export const completeTemplateSchema = z.object({
   description: z.string().min(1),
   country: z.string().min(1),
   region: z.string().min(1),
+  dateFormat: z.enum(['DMY', 'MDY']),
   authority: z.string().min(1),
   sourceUrl: z.url(),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),

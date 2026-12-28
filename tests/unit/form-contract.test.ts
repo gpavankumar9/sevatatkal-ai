@@ -117,6 +117,23 @@ describe('PDF source and filling', () => {
     await expect(fillVerifiedPdf(bytes, { ...template, fields: [{ ...field, type: 'number', validation: { min: 0, max: 120 } }] }, confirmPdfAnswers({ [field.id]: '200' }))).rejects.toThrow('Invalid value')
   })
 
+  it('aggregates field validation and text-fit issues before drawing any PDF values', async () => {
+    const doc = await PDFDocument.create()
+    doc.addPage([612, 792])
+    const bytes = await doc.save()
+    const sha256 = createHash('sha256').update(bytes).digest('hex')
+    const tinyMapping = { kind: 'coordinate' as const, pageIndex: 0, x: 30, y: 30, width: 20, height: 15, fontSize: 8, alignment: 'left' as const, status: 'verified' as const }
+    const fields = [
+      { ...telanganaIncomeTemplate.fields[0]!, mapping: tinyMapping },
+      { ...telanganaIncomeTemplate.fields[1]!, type: 'number' as const, validation: { min: 0, max: 10 }, mapping: { ...tinyMapping, x: 60 } },
+    ]
+    const template = { ...telanganaIncomeTemplate, sha256, incomeReconciliation: undefined, fields }
+    await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({
+      [fields[0]!.id]: 'A'.repeat(100),
+      [fields[1]!.id]: '100',
+    }))).rejects.toThrow(/PDF preflight failed:[\s\S]*Value for gender exceeds the mapped area[\s\S]*Invalid value for date-of-birth/)
+  })
+
   it('marks only the explicitly selected verified checkbox or choice', async () => {
     const doc = await PDFDocument.create()
     doc.addPage([612, 792])

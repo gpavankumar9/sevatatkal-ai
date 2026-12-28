@@ -1,10 +1,6 @@
 import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { PDFDocument } from 'pdf-lib'
-
-const localTelanganaPdf = join(process.cwd(), 'local-forms', 'IncomeGeneralApplicationForm.pdf')
 
 type MockSpeechState = {
   recognitions: Array<{ lang: string; onresult: ((event: Event & { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null }>
@@ -46,7 +42,7 @@ async function completeFictionalTextConversation(page: import('@playwright/test'
     ['why do you need this certificate', 'Fictional evaluation'],
     ['land or buildings', '0'],
     ['receive any income from a business', 'no'],
-    ['combined salary income', '0'],
+    ['combined annual salary income', '0'],
     ['income from daily-wage work', 'no'],
     ['other sources', '0'],
   ]
@@ -118,7 +114,7 @@ for (const fixture of languageSamples) {
     console.log(`[Increment 2C.2] ${fixture.language} accepted OCR values: ${acceptedOcrValues.join('; ')}`)
     if (fixture.language === 'English') {
       await page.screenshot({ path: testInfo.outputPath('telangana-2c2-final-review.png'), fullPage: true })
-      const diagnostic = page.getByRole('region', { name: 'Local source and calibration diagnostic' })
+      const diagnostic = page.getByRole('region', { name: 'Fictional draft PDF preview' })
       await expect(diagnostic).toBeVisible()
       await page.getByRole('button', { name: 'Scan another document' }).click()
       await expect(diagnostic).toHaveCount(0)
@@ -151,7 +147,7 @@ test('confirmed review controls clear after editing, language change and reset',
   await completeFictionalTextConversation(page)
   await page.getByRole('button', { name: 'Confirm fictional test record' }).click()
 
-  const diagnostic = page.getByRole('region', { name: 'Local source and calibration diagnostic' })
+  const diagnostic = page.getByRole('region', { name: 'Fictional draft PDF preview' })
   await expect(diagnostic).toBeVisible()
   await page.getByRole('button', { name: 'Edit answer' }).click()
   await expect(diagnostic).toHaveCount(0)
@@ -218,34 +214,31 @@ test('Telangana voice starts only after activation and accepts mocked speech', a
   await expect(page.locator('.current-question h2')).toContainText('date of birth')
 })
 
-test('confirmed fictional journey creates a local calibration preview only', async ({ page }, testInfo) => {
-  test.skip(!existsSync(localTelanganaPdf), 'Local government PDF is not available; it is not included in CI.')
+test('confirmed fictional journey creates a synthetic fictional PDF preview only', async ({ page }, testInfo) => {
   await enterFictionalJourney(page)
   await page.getByRole('button', { name: 'Type answers' }).click()
   await completeFictionalTextConversation(page)
   await page.getByRole('button', { name: 'Confirm fictional test record' }).click()
-  const diagnostic = page.getByRole('region', { name: 'Local source and calibration diagnostic' })
+  const diagnostic = page.getByRole('region', { name: 'Fictional draft PDF preview' })
   await expect(diagnostic).toBeVisible()
-  await diagnostic.getByLabel('Select the exact local official source PDF').setInputFiles(localTelanganaPdf)
-  await expect(diagnostic.getByText('Source checksum, page count, geometry, rotation and AcroForm field count match.', { exact: false })).toBeVisible()
-  await diagnostic.getByRole('button', { name: 'Create calibration-only diagnostic' }).click()
-  await expect(diagnostic.getByText('Calibration-only diagnostic created.', { exact: false })).toBeVisible()
-  await expect(diagnostic.getByRole('link', { name: /Open diagnostic PDF to inspect or print/ })).toBeVisible()
-  await expect(diagnostic.getByRole('link', { name: 'Download diagnostic PDF' })).toBeVisible()
-  await page.screenshot({ path: testInfo.outputPath('telangana-2c2-calibration-output.png'), fullPage: true })
+  await expect(diagnostic.getByText('Fictional PDF preview is ready.', { exact: false })).toBeVisible({ timeout: 30_000 })
+  await expect(diagnostic.getByRole('link', { name: 'Open PDF to print' })).toBeVisible()
+  await expect(diagnostic.getByRole('link', { name: 'Download fictional PDF' })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('telangana-2c2-fictional-pdf-preview.png'), fullPage: true })
   const download = page.waitForEvent('download')
-  await diagnostic.getByRole('link', { name: 'Download diagnostic PDF' }).click()
+  await diagnostic.getByRole('link', { name: 'Download fictional PDF' }).click()
   const stream = await (await download).createReadStream()
-  if (!stream) throw new Error('Calibration diagnostic download did not produce a readable file.')
+  if (!stream) throw new Error('Synthetic fictional PDF download did not produce a readable file.')
   const chunks: Buffer[] = []
   for await (const chunk of stream) chunks.push(Buffer.from(chunk))
   const output = Buffer.concat(chunks)
   const pdf = await PDFDocument.load(output)
-  expect(pdf.getPageCount()).toBe(1)
+  expect(pdf.getPageCount()).toBeGreaterThan(0)
   expect(pdf.getForm().getFields()).toHaveLength(0)
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const parsed = await getDocument({ data: new Uint8Array(output), useSystemFonts: true }).promise
   const content = await (await parsed.getPage(1)).getTextContent()
   const text = content.items.filter((item) => 'str' in item).map((item) => 'str' in item ? item.str : '').join(' ')
-  expect(text).toContain('CALIBRATION ONLY')
+  expect(text).toContain('FICTIONAL DIAGNOSTIC SUMMARY')
+  expect(text).toContain('NOT A GOVERNMENT FORM')
 })

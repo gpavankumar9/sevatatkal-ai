@@ -11,7 +11,7 @@ The tagline and positioning describe the direction of the product, not the curre
 
 ## Current prototype
 
-The application includes a public shell, multilingual interface selection (English, Telugu and Hindi), a small form library, a fictional sample workflow, browser voice/text interaction, local diagnostic PDF tooling and safe QR service posters. The consent-gated `/dev/telangana-demo` exercises shared OCR, conversation, income reconciliation and review components with fictional values, but provides only calibration diagnostics. It does not activate a public or government application workflow.
+The application includes a public shell, multilingual interface selection (English, Telugu and Hindi), a small form library, a fictional sample workflow, browser voice/text interaction, local diagnostic PDF tooling and safe QR service posters. The consent-gated `/dev/telangana-demo` exercises shared OCR, conversation, income reconciliation and review components with fictional values, and can generate a synthetic fictional summary PDF after confirmation. The separate `/dev/readiness` route provides calibration diagnostics. Neither route activates a public or government application workflow.
 
 ## Out of scope
 

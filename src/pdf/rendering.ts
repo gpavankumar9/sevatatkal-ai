@@ -29,20 +29,50 @@ export async function createTextOverlayRenderer() {
     const context = canvas.getContext('2d')
     if (!context) throw new Error('Canvas text rendering is unavailable in this browser.')
     context.scale(scale, scale)
-    context.font = `${fontSize}px SevaTatkalTelugu, SevaTatkalDevanagari, SevaTatkalNoto`
     context.textBaseline = 'alphabetic'
-    const metrics = context.measureText(text)
-    const left = Math.max(0, metrics.actualBoundingBoxLeft)
-    const right = Math.max(metrics.width, metrics.actualBoundingBoxRight)
-    const top = metrics.actualBoundingBoxAscent
-    const bottom = metrics.actualBoundingBoxDescent
-    if (![left, right, top, bottom].every(Number.isFinite) || right + left > width - 8 || top + bottom > height - 4) {
-      throw new Error(`${label} is too long to fit. Shorten it before generating the PDF.`)
+    const availableWidth = width - 8
+    const paragraphs = text.trim().split(/\s+/u)
+    if (!text.trim() || availableWidth <= 0 || height <= 0) throw new Error(`${label} has no usable text area.`)
+
+    let fitted: { lines: string[]; size: number; lineHeight: number } | null = null
+    const minimumSize = Math.max(4, Math.min(fontSize, 6))
+    for (let size = fontSize; size >= minimumSize; size -= 0.5) {
+      context.font = `${size}px SevaTatkalTelugu, SevaTatkalDevanagari, SevaTatkalNoto`
+      const lines: string[] = []
+      let line = ''
+      let canFit = true
+      for (const word of paragraphs) {
+        if (context.measureText(word).width > availableWidth) {
+          canFit = false
+          break
+        }
+        const proposed = line ? `${line} ${word}` : word
+        if (line && context.measureText(proposed).width > availableWidth) {
+          lines.push(line)
+          line = word
+        } else {
+          line = proposed
+        }
+      }
+      if (!canFit) continue
+      if (line) lines.push(line)
+      const lineHeight = size * 1.25
+      if (lines.length * lineHeight <= height - 4) {
+        fitted = { lines, size, lineHeight }
+        break
+      }
     }
-    const space = width - 8 - right - left
-    const offset = alignment === 'center' ? space / 2 : alignment === 'right' ? space : 0
+    if (!fitted) throw new Error(`${label} is too long to fit. Shorten it before generating the PDF.`)
+
+    context.font = `${fitted.size}px SevaTatkalTelugu, SevaTatkalDevanagari, SevaTatkalNoto`
+    const totalHeight = fitted.lines.length * fitted.lineHeight
+    const firstBaseline = (height - totalHeight) / 2 + fitted.size * 0.9
     context.fillStyle = '#142d3d'
-    context.fillText(text, 4 + left + offset, (height + top - bottom) / 2)
+    fitted.lines.forEach((line, index) => {
+      const lineWidth = context.measureText(line).width
+      const offset = alignment === 'center' ? (availableWidth - lineWidth) / 2 : alignment === 'right' ? availableWidth - lineWidth : 0
+      context.fillText(line, 4 + offset, firstBaseline + index * fitted.lineHeight)
+    })
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((result) => result ? resolve(result) : reject(new Error('Could not render the text overlay.')), 'image/png')
     })

@@ -161,10 +161,31 @@ describe('application session engine', () => {
     expect(invalid.draftAnswers.age).toBeUndefined()
   })
 
+  it('normalizes regional DOB and spoken PIN values while retaining the original voice transcript', () => {
+    const fields = telanganaConversationDemoTemplate.fields.filter((field) => ['date-of-birth', 'pin-code'].includes(field.id))
+    const template: ConversationTemplate = { ...telanganaConversationDemoTemplate, templateId: 'regional-input-test', fields }
+    let session = createApplicationSession(template, 'te-IN')
+    session = submitSessionAnswer(session, '14 February 1992', 'voice')
+    expect(session.draftAnswers['date-of-birth']).toBe('1992-02-14')
+    expect(session.fieldStates['date-of-birth']?.originalTranscript).toBe('14 February 1992')
+    expect(session.currentQuestionId).toBe('pin-code')
+
+    session = submitSessionAnswer(session, 'ఐదు సున్నా సున్నా సున్నా ఐదు ఎనిమిది', 'voice')
+    expect(session.draftAnswers['pin-code']).toBe('500058')
+    expect(session.fieldStates['pin-code']?.originalTranscript).toBe('ఐదు సున్నా సున్నా సున్నా ఐదు ఎనిమిది')
+    expect(session.phase).toBe('review')
+
+    const tomorrow = new Date()
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    const futureValue = `${String(tomorrow.getDate()).padStart(2, '0')}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${tomorrow.getFullYear()}`
+    const future = submitSessionAnswer(createApplicationSession(template, 'te-IN'), futureValue, 'manual-text')
+    expect(future.validation['date-of-birth']).toMatchObject({ status: 'invalid' })
+  })
+
   it('rejects manually entered PIN codes that are not exactly six digits', () => {
     let session = completeDemo(createApplicationSession(fictionalDemoTemplate, 'en-US'))
     session = updateSessionField(session, 'pinCode', '12345')
-    expect(session.validation.pinCode).toEqual({ status: 'invalid', message: 'Enter exactly six digits for the PIN code.' })
+    expect(session.validation.pinCode).toEqual({ status: 'invalid', message: 'Enter a six-digit PIN code, or say each digit clearly.' })
     expect(isApplicationConfirmable(session)).toBe(false)
   })
 
@@ -225,6 +246,11 @@ describe('application session engine', () => {
     expect(session.fieldStates['business-income-present']?.value).toBe('yes')
     expect(isFieldApplicable(telanganaConversationDemoTemplate.fields.find((field) => field.id === 'business-income')!, session.fieldStates)).toBe(true)
     expect(session.incomeReconciliation?.categories.business.status).toBe('missing')
+
+    session = updateSessionField(session, 'business-income', '0')
+    expect(isFieldApplicable(telanganaConversationDemoTemplate.fields.find((field) => field.id === 'business-description')!, session.fieldStates)).toBe(false)
+    session = updateSessionField(session, 'business-income', '100')
+    expect(isFieldApplicable(telanganaConversationDemoTemplate.fields.find((field) => field.id === 'business-description')!, session.fieldStates)).toBe(true)
   })
 
   it('blocks final confirmation until income words are supported and match the declared amount', () => {
@@ -268,6 +294,21 @@ describe('application session engine', () => {
 
     session = updateSessionField(session, 'words', 'approximately eighty thousand')
     expect(session.incomeWordsConsistency?.status).toBe('invalid')
+    expect(isApplicationConfirmable(session)).toBe(false)
+  })
+
+  it('suggests supported income words and never overwrites a manually edited phrase', () => {
+    let session = createApplicationSession(telanganaConversationDemoTemplate, 'te-IN')
+    session = updateSessionField(session, 'annual-income-figures', '80000')
+    expect(session.draftAnswers['annual-income-words']).toBe('ఎనభై వేల రూపాయలు')
+    expect(session.provenance['annual-income-words']).toBe('calculated')
+    expect(session.incomeWordsConsistency).toMatchObject({ status: 'ready', matchesAmount: true, parsedAmount: 80000 })
+
+    session = updateSessionField(session, 'annual-income-words', 'ఎనభై వేల రూపాయలు')
+    session = updateSessionField(session, 'annual-income-figures', '85000')
+    expect(session.draftAnswers['annual-income-words']).toBe('ఎనభై వేల రూపాయలు')
+    expect(session.provenance['annual-income-words']).toBe('manual-text')
+    expect(session.incomeWordsConsistency).toMatchObject({ status: 'ready', matchesAmount: false, parsedAmount: 80000 })
     expect(isApplicationConfirmable(session)).toBe(false)
   })
 

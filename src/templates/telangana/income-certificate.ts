@@ -77,6 +77,7 @@ export const telanganaIncomeTemplate = completeTemplateSchema.parse({
   description: 'Preliminary developer-only field inventory; no coordinate mapping is independently verified.',
   country: 'India',
   region: 'Telangana',
+  dateFormat: 'DMY',
   authority: 'Telangana CCLA / MeeSeva',
   sourceUrl: 'https://ccla.telangana.gov.in/pdf/downloadForms/7.Income%20General%20Application%20Form.pdf',
   sha256: '8cf8af22caa17bebebd1b1b634b8dd79d1e1726bcac0b4a86ede0ffbbfc8b522',
