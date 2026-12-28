@@ -3,9 +3,9 @@ import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 const fixtures = [
-  { index: 0, name: 'English fictional sample', title: 'Meera Example' },
-  { index: 1, name: 'Telugu fictional sample', title: 'Meera Example' },
-  { index: 2, name: 'Hindi fictional sample', title: 'Meera Example' },
+  { index: 0, name: 'English fictional sample', title: 'Meera Example', completion: 'Text recognition complete.' },
+  { index: 1, name: 'Telugu fictional sample', title: 'Meera Example', completion: 'Text recognition complete.' },
+  { index: 2, name: 'Hindi fictional sample', title: 'Meera Example', completion: 'Text recognition complete.' },
 ] as const
 
 async function chooseValue(page: import('@playwright/test').Page, field: string, value: string): Promise<boolean> {
@@ -35,9 +35,13 @@ for (const fixture of fixtures) {
     await page.goto('/apply/demo')
     await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
     await page.getByRole('button', { name: 'Load fictional sample' }).nth(fixture.index).click()
-    await expect(page.getByRole('img', { name: 'Selected fictional document image preview' })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Selected fictional document image preview' })).toBeVisible({ timeout: 30_000 })
     await page.getByRole('button', { name: 'Extract and review fields' }).click()
     await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 240_000 })
+    await expect(page.locator('.public-document-status').getByRole('status')).toContainText(fixture.completion)
+    await expect(page.getByText('OCR models have not been loaded.')).toHaveCount(0)
+    await expect(page.getByText('No recognition has been run.')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Continue without document' })).toHaveCount(1)
 
     expect(await chooseValue(page, 'Full name', fixture.title)).toBe(true)
     expect(await chooseValue(page, 'District', 'Demo District')).toBe(true)

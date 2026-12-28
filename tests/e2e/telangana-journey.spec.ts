@@ -118,6 +118,17 @@ for (const fixture of languageSamples) {
     console.log(`[Increment 2C.2] ${fixture.language} accepted OCR values: ${acceptedOcrValues.join('; ')}`)
     if (fixture.language === 'English') {
       await page.screenshot({ path: testInfo.outputPath('telangana-2c2-final-review.png'), fullPage: true })
+      const diagnostic = page.getByRole('region', { name: 'Local source and calibration diagnostic' })
+      await expect(diagnostic).toBeVisible()
+      await page.getByRole('button', { name: 'Scan another document' }).click()
+      await expect(diagnostic).toHaveCount(0)
+      await page.getByRole('button', { name: 'Load fictional sample' }).first().click()
+      await page.getByRole('button', { name: 'Extract and review fields' }).click()
+      await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 240_000 })
+      await expect(page.getByRole('button', { name: 'Continue without document' })).toHaveCount(1)
+      await page.getByRole('radio', { name: 'Use this document value' }).first().check()
+      await page.getByRole('button', { name: 'Accept reviewed information and continue' }).click()
+      await expect(diagnostic).toHaveCount(0)
     }
   })
 }
@@ -132,6 +143,28 @@ test('Telangana entry supports optional text-only and accessible mobile use', as
   await page.getByLabel('Your answer').fill('Fictional locality')
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page.locator('.current-question h2')).toContainText('date of birth')
+})
+
+test('confirmed review controls clear after editing, language change and reset', async ({ page }) => {
+  await enterFictionalJourney(page)
+  await page.getByRole('button', { name: 'Type answers' }).click()
+  await completeFictionalTextConversation(page)
+  await page.getByRole('button', { name: 'Confirm fictional test record' }).click()
+
+  const diagnostic = page.getByRole('region', { name: 'Local source and calibration diagnostic' })
+  await expect(diagnostic).toBeVisible()
+  await page.getByRole('button', { name: 'Edit answer' }).click()
+  await expect(diagnostic).toHaveCount(0)
+  await page.getByRole('button', { name: 'Confirm fictional test record' }).click()
+  await expect(diagnostic).toBeVisible()
+
+  await page.getByLabel('Interface language').selectOption('te-IN')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'te-IN')
+  await expect(page.getByRole('heading', { name: 'మీ సమాధానాలను పరిశీలించండి' })).toBeVisible()
+  await expect(diagnostic).toHaveCount(0)
+  await page.getByRole('button', { name: 'నమూనాను రీసెట్ చేయండి' }).click()
+  await expect(page.getByRole('heading', { name: 'ఎలా ప్రారంభించాలో ఎంచుకోండి' })).toBeVisible()
+  await expect(page.getByText('Fictional first name')).toHaveCount(0)
 })
 
 test('Telangana voice starts only after activation and accepts mocked speech', async ({ page }) => {

@@ -451,7 +451,16 @@ export function updateSessionField(session: ConversationSession, fieldId: string
 
 export function switchConversationLanguage(session: ConversationSession, language: InterfaceLanguage): ConversationSession {
   if (!session.template.interactionLanguages.includes(language)) throw new Error(`Template ${session.selectedTemplateId} does not support ${language}.`)
-  if (session.phase === 'confirmed' || session.conversationLanguage === language) return session
+  if (session.conversationLanguage === language) return session
+  if (session.phase === 'confirmed') {
+    return {
+      ...session,
+      conversationLanguage: language,
+      phase: 'review',
+      finalConfirmation: null,
+      generatedPdfSnapshot: null,
+    }
+  }
   return { ...session, conversationLanguage: language }
 }
 

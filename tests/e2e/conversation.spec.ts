@@ -10,17 +10,24 @@ type MockWindow = Window & {
     recognitions: MockRecognition[]
     eventOrder: string[]
     permissionDenied: boolean
+    synthesisFailures: number
     emit: (transcript: string, isFinal?: boolean, recognitionIndex?: number) => void
   }
 }
 
-async function installSpeechMocks(page: Page, options: { recognition?: boolean; synthesis?: boolean } = {}) {
+async function installSpeechMocks(page: Page, options: { recognition?: boolean; synthesis?: boolean; synthesisFailures?: number } = {}) {
   await page.addInitScript((config) => {
     type MockResult = { 0: { transcript: string }; isFinal: boolean }
     type MockResultEvent = Event & { results: ArrayLike<MockResult> }
     type MockErrorEvent = Event & { error: string }
     const host = window as MockWindow
-    host.__mockSpeech = { recognitions: [], eventOrder: [], permissionDenied: false, emit: () => undefined }
+    host.__mockSpeech = {
+      recognitions: [],
+      eventOrder: [],
+      permissionDenied: false,
+      synthesisFailures: config.synthesisFailures,
+      emit: () => undefined,
+    }
 
     if (config.recognition) {
       class MockRecognition {
@@ -71,6 +78,7 @@ async function installSpeechMocks(page: Page, options: { recognition?: boolean; 
       class MockUtterance {
         lang = ''
         voice: SpeechSynthesisVoice | null = null
+        onstart: ((event: SpeechSynthesisEvent) => void) | null = null
         onend: ((event: SpeechSynthesisEvent) => void) | null = null
         onerror: ((event: SpeechSynthesisErrorEvent) => void) | null = null
         constructor(public text: string) {}
@@ -96,14 +104,26 @@ async function installSpeechMocks(page: Page, options: { recognition?: boolean; 
           host.__mockSpeech.eventOrder.push('synthesis-start')
           document.documentElement.dataset.spokenLanguage = utterance.lang
           document.documentElement.dataset.spokenQuestion = utterance.text
-          window.setTimeout(() => utterance.onend?.(new Event('end') as SpeechSynthesisEvent), 0)
+          if (host.__mockSpeech.synthesisFailures > 0) {
+            host.__mockSpeech.synthesisFailures--
+            window.setTimeout(() => utterance.onerror?.({ error: 'synthesis-failed' } as SpeechSynthesisErrorEvent), 0)
+            return
+          }
+          window.setTimeout(() => {
+            utterance.onstart?.(new Event('start') as SpeechSynthesisEvent)
+            utterance.onend?.(new Event('end') as SpeechSynthesisEvent)
+          }, 0)
         },
       })
     } else {
       Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: undefined })
       Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: undefined })
     }
-  }, { recognition: options.recognition !== false, synthesis: options.synthesis !== false })
+  }, {
+    recognition: options.recognition !== false,
+    synthesis: options.synthesis !== false,
+    synthesisFailures: options.synthesisFailures ?? 0,
+  })
 }
 
 async function answerAllByVoice(page: Page, language: string, answers: string[]) {
@@ -156,6 +176,20 @@ test('English voice conversation accepts final results and ignores stale events'
   expect(accessibility.violations).toEqual([])
 })
 
+test('recoverable synthesis failure retries once before automatically listening', async ({ page }) => {
+  await installSpeechMocks(page, { synthesisFailures: 1 })
+  await page.goto('/apply/demo')
+  await chooseVoiceEntry(page)
+
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBeGreaterThan(0)
+  const starts = await page.evaluate(() =>
+    (window as MockWindow).__mockSpeech.eventOrder.filter((item) => item === 'synthesis-start').length,
+  )
+  expect(starts).toBe(2)
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.recognitionLanguage)).toBe('en-US')
+  expect(await page.locator('.conversation-progress').innerText()).toContain('0 / 8')
+})
+
 test('Telugu conversation keeps output language separate', async ({ page }) => {
   await installSpeechMocks(page)
   await page.goto('/apply/demo')
@@ -203,11 +237,29 @@ test('unsupported speech playback still allows tap-to-speak', async ({ page }) =
   await page.goto('/apply/demo')
   await chooseVoiceEntry(page)
   await expect(page.getByRole('status')).toContainText('Speech playback is unavailable')
+  await expect(page.getByLabel('Your answer')).toBeVisible()
   await page.getByRole('button', { name: 'Tap to speak' }).click()
   await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBeGreaterThan(0)
   await page.evaluate(() => (window as MockWindow).__mockSpeech.emit('Fictional Person', true))
   await expect(page.getByRole('heading', { name: 'What is your date of birth? Use YYYY-MM-DD.' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Tap to speak' })).toBeVisible()
+})
+
+test('permanent playback failure exposes text and tap-to-speak without losing the question', async ({ page }) => {
+  await installSpeechMocks(page, { synthesisFailures: 2 })
+  await page.goto('/apply/demo')
+  await chooseVoiceEntry(page)
+  await expect(page.getByRole('status')).toContainText('Question audio failed. Tap to speak or switch to text')
+  await expect(page.locator('.current-question h2')).toContainText('What is your full name?')
+  await expect(page.getByLabel('Your answer')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Tap to speak' })).toBeEnabled()
+
+  await page.getByLabel('Your answer').fill('Fictional Voice Recovery')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.locator('.conversation-progress')).toContainText('1 / 8')
+  await expect(page.locator('.current-question h2')).toContainText('date of birth')
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBeGreaterThan(0)
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.spokenQuestion)).toContain('date of birth')
 })
 
 test('pause and resume restart voice for the current unanswered question', async ({ page }) => {

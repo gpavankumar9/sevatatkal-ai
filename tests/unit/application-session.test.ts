@@ -363,6 +363,19 @@ describe('application session engine', () => {
     expect(isApplicationConfirmable(session)).toBe(true)
   })
 
+  it('reopens the review and invalidates confirmation when the language changes', () => {
+    let session = confirmApplication(completeDemo(createApplicationSession(fictionalDemoTemplate, 'en-US')))
+    session = attachGeneratedPdfSnapshot(session, new Uint8Array([1, 2, 3]))
+
+    session = switchConversationLanguage(session, 'te-IN')
+
+    expect(session.conversationLanguage).toBe('te-IN')
+    expect(session.phase).toBe('review')
+    expect(session.finalConfirmation).toBeNull()
+    expect(session.generatedPdfSnapshot).toBeNull()
+    expect(session.draftAnswers.name).toBe('Alice Example')
+  })
+
   it('requires review completion and resets all applicant values in memory', () => {
     let session = createApplicationSession(fictionalDemoTemplate, 'hi-IN')
     expect(isApplicationConfirmable(session)).toBe(false)
@@ -405,10 +418,19 @@ describe('application session engine', () => {
       pinCode: { value: '000000', source: 'manual-text' },
       location: { value: 'Sample Town', source: 'manual-text' },
     }
-    for (const [language, spokenAmount] of [['en-US', 'twenty five'], ['hi-IN', 'पाँच'], ['te-IN', 'పది']] as const) {
+    const amounts = [
+      ['en-US', 'twenty five', '25'],
+      ['hi-IN', 'पाँच', '5'],
+      ['te-IN', 'పది', '10'],
+      ['te-IN', 'ఎనభై వేల రూపాయలు', '80000'],
+      ['te-IN', 'పది వేల రూపాయలు', '10000'],
+      ['te-IN', 'ఒక లక్ష రూపాయలు', '100000'],
+      ['te-IN', 'సున్నా', '0'],
+    ] as const
+    for (const [language, spokenAmount, expected] of amounts) {
       const session = createApplicationSession(fictionalDemoTemplate, language, answers)
       const next = submitSessionAnswer(session, spokenAmount, 'voice')
-      expect(next.draftAnswers.income).toBe(language === 'en-US' ? '25' : language === 'hi-IN' ? '5' : '10')
+      expect(next.draftAnswers.income).toBe(expected)
       expect(next.provenance.income).toBe('voice')
     }
   })
@@ -424,7 +446,7 @@ describe('application session engine', () => {
       location: { value: 'Sample Town', source: 'manual-text' as const },
     }
     const session = createApplicationSession(fictionalDemoTemplate, 'en-US', values)
-    const next = submitSessionAnswer(session, 'one hundred', 'voice')
+    const next = submitSessionAnswer(session, 'approximately one hundred', 'voice')
     expect(next.currentQuestionId).toBe('income')
     expect(next.validation.income).toMatchObject({ status: 'invalid' })
     expect(next.validation.income?.message).toContain('could not reliably understand')

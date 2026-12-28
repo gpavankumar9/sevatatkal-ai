@@ -61,6 +61,7 @@ const copy = {
     errorGeneric: 'OCR could not process this image. Retry or continue without scanning.',
     progressModel: 'Loading selected language models',
     progressRecognition: 'Recognizing image text',
+    recognitionComplete: 'Text recognition complete. Review the extracted information below.',
     resultTitle: 'Review extracted information',
     resultIntro: 'Check the source image. OCR can be wrong. Nothing is added to the application until you accept this review.',
     fieldSource: 'Source: selected fictional document',
@@ -130,6 +131,7 @@ const copy = {
     errorGeneric: 'ఈ చిత్రాన్ని OCR ద్వారా చదవలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా స్కాన్ లేకుండా కొనసాగించండి.',
     progressModel: 'ఎంచుకున్న భాషా నమూనాలు లోడ్ అవుతున్నాయి',
     progressRecognition: 'చిత్రంలోని అక్షరాలను గుర్తిస్తోంది',
+    recognitionComplete: 'పాఠ్య గుర్తింపు పూర్తైంది. వెలికితీసిన వివరాలను క్రింద పరిశీలించండి.',
     resultTitle: 'వెలికితీసిన వివరాలను సమీక్షించండి',
     resultIntro: 'మూల చిత్రాన్ని పరిశీలించండి. OCR తప్పు కావచ్చు. ఈ సమీక్షను అంగీకరించే వరకు ఏదీ దరఖాస్తులో చేరదు.',
     fieldSource: 'మూలం: ఎంచుకున్న కల్పిత పత్రం',
@@ -199,6 +201,7 @@ const copy = {
     errorGeneric: 'OCR इस छवि को संसाधित नहीं कर सका। फिर प्रयास करें या स्कैन के बिना जारी रखें।',
     progressModel: 'चुने हुए भाषा मॉडल लोड हो रहे हैं',
     progressRecognition: 'छवि का पाठ पहचाना जा रहा है',
+    recognitionComplete: 'पाठ पहचान पूरी हुई। नीचे निकाली गई जानकारी की समीक्षा करें।',
     resultTitle: 'निकाली गई जानकारी की समीक्षा करें',
     resultIntro: 'मूल छवि जाँचें। OCR गलत हो सकता है। इस समीक्षा को स्वीकार करने तक कुछ भी आवेदन में नहीं जोड़ा जाएगा।',
     fieldSource: 'स्रोत: चुना हुआ काल्पनिक दस्तावेज़',
@@ -506,7 +509,7 @@ export function DocumentCapture({
           candidate.normalizedValue ?? candidate.originalValue,
         ])))
         setEditedByUser({})
-        setStatus(text.resultTitle)
+        setStatus(text.recognitionComplete)
       } else {
         setStatus(text.noText)
       }
@@ -677,8 +680,8 @@ export function DocumentCapture({
         </div>
         <div className="public-document-status" aria-busy={busy}>
           <p role="status" aria-live="polite">{status}</p>
-          <p>{stage === 'models' ? text.progressModel : text.modelIdle}</p>
-          <p>{stage === 'recognition' ? text.progressRecognition : text.recognitionIdle}</p>
+          {busy && <p>{stage === 'models' ? text.progressModel : text.modelIdle}</p>}
+          {busy && <p>{stage === 'recognition' ? text.progressRecognition : text.recognitionIdle}</p>}
           {busy && <progress aria-label={stage === 'models' ? text.progressModel : stage === 'recognition' ? text.progressRecognition : text.preparing} max={1} value={progress?.progress ?? 0} />}
           {result?.status === 'success' && result.engineConfidence !== null && (
             <p>{text.docConfidence}: {result.engineConfidence.toFixed(1)} / 100 {text.uncalibrated}</p>
@@ -770,9 +773,11 @@ export function DocumentCapture({
       )}
       {mapping && result?.status === 'success' && mapping.candidates.length === 0 && <p role="status">{text.noCandidates}</p>}
       {result?.status === 'no-text' && <p role="status">{text.noText}</p>}
-      <div className="public-document-actions public-document-footer-actions">
-        <button type="button" className="button button-secondary" onClick={onContinueWithoutDocument}>{text.continueWithout}</button>
-      </div>
+      {!(mapping && result?.status === 'success') && (
+        <div className="public-document-actions public-document-footer-actions">
+          <button type="button" className="button button-secondary" onClick={onContinueWithoutDocument}>{text.continueWithout}</button>
+        </div>
+      )}
     </div>
   )
 }

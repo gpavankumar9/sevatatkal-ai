@@ -123,29 +123,34 @@ export function SpeechLab({ language, transcript, setTranscript }: {
 
   function speak() {
     const cancelError = recognition.cancel()
+    const playbackError = synthesis.stop()
     recognitionActive.current = false
     setRecognitionState('ready')
-    if (cancelError) {
-      setPlaybackStatus(`Could not stop recognition: ${cancelError}.`)
+    if (cancelError || playbackError) {
+      setPlaybackStatus(`Could not stop speech before playback: ${cancelError ?? playbackError}.`)
       return
     }
     const result = synthesis.speak(languages[language].question, language, {
+      onVoiceDetected: (voice) => setPlaybackStatus(`Matching voice detected: ${voice.name} (${voice.lang}; ${voice.localService ? 'local' : 'remote'}).`),
+      onStart: () => setPlaybackStatus('Playing question…'),
+      onRetry: () => setPlaybackStatus('Playback failed to start. Retrying once…'),
       onEnd: () => setPlaybackStatus('Playback finished.'),
-      onError: (error) => setPlaybackStatus(`Playback error: ${error}.`),
+      onError: (error) => setPlaybackStatus(error === 'voice-unavailable'
+        ? `No ${languages[language].name} speech voice became available. Recognition and text remain available.`
+        : error === 'playback-timeout'
+          ? 'Playback timed out. Retry the question or use recognition and text.'
+          : `Playback failed (${error}). Retry the question or use recognition and text.`),
     })
     if (result.status === 'unsupported') {
       setPlaybackStatus('Speech synthesis is unavailable in this browser.')
-      return
-    }
-    if (result.status === 'voice-unavailable') {
-      setPlaybackStatus(`No ${languages[language].name} speech voice available on this device.`)
       return
     }
     if (result.status === 'error') {
       setPlaybackStatus(`Playback error: ${result.message}.`)
       return
     }
-    setPlaybackStatus('Playing question…')
+    if (result.status === 'pending') setPlaybackStatus(`Checking for a matching ${languages[language].name} voice…`)
+    else if (result.status === 'already-speaking') setPlaybackStatus('This question is already playing.')
   }
 
   const localService = capabilities.localService === true ? 'local' : 'remote'
@@ -154,13 +159,15 @@ export function SpeechLab({ language, transcript, setTranscript }: {
       <h2 id="speech-lab-heading">2. Speak or type applicant information</h2>
       <p>Microphone use is optional and starts only when you tap to speak. Browser speech recognition may send audio to an external provider. Use fictional data only.</p>
       <p>Browser recognition API: <strong>{supported ? 'Available' : 'Unavailable'}</strong></p>
-      <p>{!capabilities.supported ? 'Speech synthesis is unavailable in this browser.' : capabilities.matchingVoice
-        ? `${languages[language].name} voice available: ${capabilities.voiceName} (${language}; ${localService}).`
-        : `No ${languages[language].name} speech voice available on this device.`}</p>
+      <p>{!capabilities.supported ? 'Speech synthesis is unavailable in this browser.' : capabilities.discoveryError
+        ? `Speech voice discovery failed: ${capabilities.discoveryError}`
+        : capabilities.matchingVoice
+          ? `${languages[language].name} voice available: ${capabilities.voiceName} (${language}; ${localService}).`
+          : `No ${languages[language].name} speech voice available on this device.`}</p>
       <p><strong>Sample question:</strong> <span lang={language}>{languages[language].question}</span></p>
       <div className="lab-actions">
-        <button type="button" className="button button-secondary" disabled={!capabilities.matchingVoice || !capabilities.supported} onClick={speak}>Listen to question</button>
-        <button type="button" className="button button-secondary" disabled={!capabilities.matchingVoice || !capabilities.supported} onClick={speak}>Repeat question</button>
+        <button type="button" className="button button-secondary" disabled={!capabilities.supported} onClick={speak}>Listen to question</button>
+        <button type="button" className="button button-secondary" disabled={!capabilities.supported} onClick={speak}>Repeat question</button>
         <button type="button" className="button button-secondary" onClick={() => { const error = synthesis.stop(); setPlaybackStatus(error ? `Could not stop playback: ${error}.` : 'Playback stopped.') }}>Stop playback</button>
       </div>
       <p role="status">{playbackStatus}</p>

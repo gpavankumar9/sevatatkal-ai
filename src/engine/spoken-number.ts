@@ -106,6 +106,9 @@ export function normalizeSpokenAmount(input: string, language: InterfaceLanguage
   const parsedDigits = parseIncomeAmount(input)
   if (parsedDigits.status === 'valid') return { status: 'numeric', value: String(parsedDigits.amount) }
 
+  const parsedWords = parseWordsForLanguage(input, language)
+  if (parsedWords !== null) return { status: 'numeric', value: String(parsedWords) }
+
   const normalized = input.normalize('NFKC').toLocaleLowerCase().trim()
     .replace(/(?:rupees?|inr|रुपये|रुपया|रुपए|రూపాయలు|రూపాయి)$/u, '')
     .trim()

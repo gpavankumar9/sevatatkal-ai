@@ -43,7 +43,7 @@ The developer-only `/dev/document-intelligence` route retains a separate browser
 
 ## Speech
 
-The public conversation uses separate reusable browser recognition and synthesis adapters. Each adapter detects its own browser capability. Recognition applies the selected BCP-47 language, accepts only final non-empty results, invalidates stale events, and can be cancelled before playback. Browser behavior and service locality vary; the UI retains text input and tap-to-speak fallbacks.
+The public conversation uses separate reusable browser recognition and synthesis adapters. Each adapter detects its own browser capability. Recognition applies the selected BCP-47 language, accepts only final non-empty results, invalidates stale events, and can be cancelled before playback. Synthesis waits briefly for `voiceschanged`, matches only the requested language, reports voice detection/start/completion/failure, retries one recoverable failure, and bounds discovery and playback time. Cancellation invalidates callbacks and never triggers retry. A failed or missing voice leaves the question in place with text and tap-to-speak recovery. Browser behavior and service locality vary; the UI retains text input and tap-to-speak fallbacks.
 
 The developer speech/PDF diagnostics remain separate. Their historic extraction and PDF workflows are not the public session engine and do not make a government template ready for use.
 
