@@ -10,18 +10,18 @@ export type DateNormalizationResult =
   | { status: 'ambiguous' }
 
 const monthNumbers: Readonly<Record<string, number>> = {
-  january: 1, jan: 1, 'जनवरी': 1, 'జనవరి': 1,
-  february: 2, feb: 2, 'फरवरी': 2, 'फ़रवरी': 2, 'ఫిబ్రవరి': 2,
-  march: 3, mar: 3, 'मार्च': 3, 'మార్చి': 3,
+  january: 1, jan: 1, 'जनवरी': 1, 'जेनवरी': 1, 'జనవరి': 1, 'జనవరీ': 1,
+  february: 2, feb: 2, 'फरवरी': 2, 'फ़रवरी': 2, 'ఫిబ్రవరి': 2, 'ఫిబ్రవరీ': 2,
+  march: 3, mar: 3, 'मार्च': 3, 'మార్చి': 3, 'మార్చ్': 3,
   april: 4, apr: 4, 'अप्रैल': 4, 'ఏప్రిల్': 4,
   may: 5, 'मई': 5, 'మే': 5,
   june: 6, jun: 6, 'जून': 6, 'జూన్': 6,
-  july: 7, jul: 7, 'जुलाई': 7, 'జూలై': 7,
-  august: 8, aug: 8, 'अगस्त': 8, 'ఆగస్టు': 8,
-  september: 9, sep: 9, sept: 9, 'सितंबर': 9, 'సెప్టెంబర్': 9,
-  october: 10, oct: 10, 'अक्टूबर': 10, 'అక్టోబర్': 10,
-  november: 11, nov: 11, 'नवंबर': 11, 'నవంబర్': 11,
-  december: 12, dec: 12, 'दिसंबर': 12, 'డిసెంబర్': 12,
+  july: 7, jul: 7, 'जुलाई': 7, 'जुलै': 7, 'జూలై': 7,
+  august: 8, aug: 8, 'अगस्त': 8, 'ఆగస్టు': 8, 'ఆగస్ట్': 8,
+  september: 9, sep: 9, sept: 9, 'सितंबर': 9, 'सितम्बर': 9, 'సెప్టెంబర్': 9, 'సెప్టెంబరు': 9,
+  october: 10, oct: 10, 'अक्टूबर': 10, 'अक्तूबर': 10, 'అక్టోబర్': 10, 'అక్టోబరు': 10,
+  november: 11, nov: 11, 'नवंबर': 11, 'नवम्बर': 11, 'నవంబర్': 11, 'నవంబరు': 11,
+  december: 12, dec: 12, 'दिसंबर': 12, 'दिसम्बर': 12, 'డిసెంబర్': 12, 'డిసెంబరు': 12,
 }
 
 const englishDateOrdinals: Readonly<Record<string, number>> = {
@@ -45,20 +45,61 @@ function validParts(day: number, month: number, year: number): string | null {
 
 function parseYearWords(input: string): number | null {
   const normalized = normalizeIndianDigits(input.normalize('NFKC').toLocaleLowerCase().trim())
-  const direct = /^\d{4}$/u.test(normalized) ? Number(normalized) : parseSpokenCardinalNumber(normalized)
-  if (direct !== null) return direct
   const words = normalized.split(/\s+/u)
+  if (!normalized || words.length > 5) return null
+  if (words.some((word) => /^\d+$/u.test(word))) {
+    return words.length === 1 && /^\d{4}$/u.test(words[0]!) ? Number(words[0]) : null
+  }
+  const direct = parseSpokenCardinalNumber(normalized)
+  if (direct !== null && direct >= 1000 && direct <= 9999) return direct
   if (words.length < 2 || words.length > 4) return null
-  return parseSpokenCardinalNumber(`${words[0]} hundred ${words.slice(1).join(' ')}`)
+  const firstWord = words[0]!
+  const firstValue = spokenWordValue(firstWord)
+  if (firstValue === null || firstValue < 10 || firstValue > 19) return null
+  const expanded = parseSpokenCardinalNumber(`${firstWord} hundred ${words.slice(1).join(' ')}`)
+  return expanded !== null && expanded >= 1000 && expanded <= 9999 ? expanded : null
 }
 
 function parseCalendarNumber(input: string): number | null {
-  const ordinal = input.toLocaleLowerCase().replace(/[,،]$/u, '')
+  const ordinal = input.toLocaleLowerCase().replace(/^[,،؛:]+|[,،؛:.!?؟]+$/gu, '').trim()
   if (englishDateOrdinals[ordinal] !== undefined) return englishDateOrdinals[ordinal]!
+  const spacedOrdinal = ordinal.replace(/\s+/gu, '-')
+  if (englishDateOrdinals[spacedOrdinal] !== undefined) return englishDateOrdinals[spacedOrdinal]!
   const numericOrdinal = ordinal.match(/^(\d{1,2})(?:st|nd|rd|th)$/u)
   if (numericOrdinal) return Number(numericOrdinal[1])
-  if (/^\d{1,4}$/u.test(input)) return Number(input)
+  if (/^\d{1,2}$/u.test(ordinal)) return Number(ordinal)
   return parseSpokenCardinalNumber(input)
+}
+
+function spokenWordValue(word: string): number | null {
+  const value = parseSpokenCardinalNumber(word)
+  return value === null || !Number.isInteger(value) ? null : value
+}
+
+function cleanDateToken(token: string): string {
+  return token.replace(/^[,،؛:]+|[,،؛:.!?؟]+$/gu, '').trim()
+}
+
+function parseMonthFirstDate(afterMonth: readonly string[], month: number): DateNormalizationResult {
+  const commaIndex = afterMonth.findIndex((token) => /[,،]/u.test(token))
+  const splits: number[] = commaIndex >= 0
+    ? [commaIndex + 1]
+    : afterMonth.map((_, index) => index + 1).slice(0, -1)
+  const matches = new Map<string, string>()
+  let invalidCalendarDate = false
+  for (const split of splits) {
+    const dayText = afterMonth.slice(0, split).map(cleanDateToken).filter(Boolean).join(' ')
+    const yearText = afterMonth.slice(split).map(cleanDateToken).filter(Boolean).join(' ')
+    const day = parseCalendarNumber(dayText)
+    const year = parseYearWords(yearText)
+    if (day === null || year === null) continue
+    const date = validParts(day, month, year)
+    if (date) matches.set(date, date)
+    else invalidCalendarDate = true
+  }
+  if (matches.size === 1) return { status: 'valid', iso: [...matches.keys()][0]! }
+  if (matches.size === 0 && invalidCalendarDate) return { status: 'invalid' }
+  return { status: 'ambiguous' }
 }
 
 export function normalizeDateInput(input: string, format: RegionalDateFormat): DateNormalizationResult {
@@ -84,32 +125,22 @@ export function normalizeDateInput(input: string, format: RegionalDateFormat): D
   }
 
   const tokens = normalized.toLocaleLowerCase().split(/\s+/u)
-  const monthIndex = tokens.findIndex((token) => Object.hasOwn(monthNumbers, token.replace(/[,:،]/gu, '')))
+  const monthIndex = tokens.findIndex((token) => Object.hasOwn(monthNumbers, cleanDateToken(token)))
   if (monthIndex < 0) return { status: 'invalid' }
-  const month = monthNumbers[tokens[monthIndex]!.replace(/[,:،]/gu, '')]
+  const month = monthNumbers[cleanDateToken(tokens[monthIndex]!)]
   const before = tokens.slice(0, monthIndex).filter((token) => token !== ',' && token !== '،')
-  const after = tokens.slice(monthIndex + 1).filter((token) => token !== 'నెల' && token !== 'माह')
-  let dayText: string
-  let yearText: string
+  const after = tokens.slice(monthIndex + 1).filter((token) => !['నెల', 'माह'].includes(cleanDateToken(token)))
   if (before.length) {
-    dayText = before.join(' ')
-    yearText = after.join(' ')
-  } else {
-    const commaIndex = after.findIndex((token) => token === ',' || token === '،' || token.endsWith(',') || token.endsWith('،'))
-    if (commaIndex >= 0) {
-      dayText = after.slice(0, commaIndex + 1).join(' ').replace(/[,،]/gu, '').trim()
-      yearText = after.slice(commaIndex + 1).join(' ')
-    } else {
-      dayText = after[0] ?? ''
-      yearText = after.slice(1).join(' ')
-    }
+    const dayText = before.map(cleanDateToken).filter(Boolean).join(' ')
+    const yearText = after.map(cleanDateToken).filter(Boolean).join(' ')
+    const day = parseCalendarNumber(dayText)
+    const year = parseYearWords(yearText)
+    if (day === null || year === null) return { status: 'ambiguous' }
+    const result = validParts(day, month, year)
+    return result ? { status: 'valid', iso: result } : { status: 'invalid' }
   }
 
-  const day = parseCalendarNumber(dayText.replace(/[,،]/gu, '').trim())
-  const year = parseYearWords(yearText.replace(/[,،]/gu, '').trim())
-  if (day === null || year === null) return { status: 'ambiguous' }
-  const result = validParts(day, month, year)
-  return result ? { status: 'valid', iso: result } : { status: 'invalid' }
+  return parseMonthFirstDate(after, month)
 }
 
 export function formatDateForDisplay(value: string, format: RegionalDateFormat): string {

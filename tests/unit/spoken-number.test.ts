@@ -19,6 +19,13 @@ describe('bounded spoken amount normalization', () => {
     expect(normalizeSpokenAmount('approximately one hundred', 'en-US')).toEqual({ status: 'unsupported' })
     expect(normalizeSpokenAmount('twenty twenty', 'en-US')).toEqual({ status: 'unsupported' })
     expect(normalizeSpokenAmount('പതിനായിരം', 'te-IN')).toEqual({ status: 'unsupported' })
+    expect(normalizeSpokenAmount('one thousand - five hundred', 'en-US')).toEqual({ status: 'unsupported' })
+    expect(normalizeSpokenAmount('one thousand and', 'en-US')).toEqual({ status: 'unsupported' })
+    expect(normalizeSpokenAmount('twenty zero', 'en-US')).toEqual({ status: 'unsupported' })
+    expect(normalizeSpokenAmount('ten thousand zero', 'en-US')).toEqual({ status: 'unsupported' })
+    expect(normalizeSpokenAmount('one thousand and five hundred', 'en-US')).toEqual({ status: 'numeric', value: '1500' })
+    expect(normalizeSpokenAmount('five lakh fifty eight', 'en-US')).toEqual({ status: 'numeric', value: '500058' })
+    expect(normalizeSpokenAmount('ఐదు లక్షల యాభై ఎనిమిది', 'te-IN')).toEqual({ status: 'numeric', value: '500058' })
   })
 
   it('reconciles supported income-in-words phrases without transliterating or guessing', () => {
@@ -32,6 +39,7 @@ describe('bounded spoken amount normalization', () => {
   it('normalizes six-digit spoken PIN values and preserves leading zeroes', () => {
     expect(normalizePinCode('zero zero zero zero zero zero')).toBe('000000')
     expect(normalizePinCode('ఐదు సున్నా సున్నా సున్నా ఐదు ఎనిమిది')).toBe('500058')
+    expect(normalizePinCode('five 0 zero ० five eight')).toBe('500058')
     expect(normalizePinCode('12345')).toBeNull()
   })
 

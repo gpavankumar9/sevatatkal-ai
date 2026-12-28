@@ -54,6 +54,7 @@ export const completeTemplateSchema = z.object({
     dateKind: z.literal('date-of-birth').optional(),
     validation: z.object({ min: z.number().optional(), max: z.number().optional() }).optional(),
     choices: z.array(z.string().min(1)).min(1).optional(),
+    choiceLabels: z.partialRecord(language, z.record(z.string(), z.string().min(1))).optional(),
     required: z.enum(['required', 'optional', 'unknown']),
     classification: z.enum(['applicant', 'calculated', 'conditional', 'declaration', 'signature', 'official', 'outside-mvp']),
     dependencies: z.array(z.string()),

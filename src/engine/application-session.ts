@@ -46,6 +46,9 @@ export function conversationTemplateFromComplete(template: CompleteTemplate): Co
     title: { 'en-US': template.title },
     documentLanguage: template.documentLanguage,
     dateFormat: template.dateFormat,
+    currencyCode: template.country.toLowerCase().includes('india')
+      ? 'INR'
+      : template.country.toLowerCase().includes('united states') ? 'USD' : undefined,
     interactionLanguages: template.interactionLanguages,
     fields: template.fields.map((field) => ({
       id: field.id,
@@ -59,7 +62,10 @@ export function conversationTemplateFromComplete(template: CompleteTemplate): Co
       dependencies: field.dependencies,
       conditions: field.conditions,
       choices: field.choices,
+      choiceLabels: field.choiceLabels,
       dateKind: field.dateKind,
+      questionId: field.conversation?.questionId,
+      audio: field.conversation?.audio,
       min: field.validation?.min,
       max: field.validation?.max,
       skippable: field.conversation?.skippable,
@@ -97,6 +103,34 @@ interface NormalizedFieldInput {
   validation: ValueValidation
 }
 
+const descriptionFieldIds = new Set(['business-description', 'daily-wage-description', 'other-income-description'])
+const nonDescriptionAnswers = new Set([
+  'no', 'none', 'nil', 'n/a', 'na', 'not applicable', 'not provided', 'no income',
+  'नहीं', 'कोई नहीं', 'कुछ नहीं', 'शून्य', 'शून्य रुपये', 'आय नहीं', 'लागू नहीं', 'उपलब्ध नहीं',
+  'కాదు', 'లేదు', 'ఏమీ లేదు', 'సున్నా', 'శూన్యం', 'సున్నా రూపాయలు', 'ఆదాయం లేదు', 'వర్తించదు',
+])
+
+function isNonDescriptionAnswer(value: string): boolean {
+  const normalized = normalizeIndianDigits(value.normalize('NFKC').toLocaleLowerCase().trim())
+    .replace(/[.!?؟।॥,;:]+$/u, '')
+    .replace(/\s+/gu, ' ')
+  if (!normalized || nonDescriptionAnswers.has(normalized)) return true
+  if (/^[+-−]?\s*[\p{N}\s,./-]+$/u.test(normalized)) return true
+  return normalizeIncomeWords(normalized, ['en-US', 'hi-IN', 'te-IN']).status === 'numeric'
+}
+
+function normalizeStructuredSpeechValue(field: ConversationFieldDefinition, value: string): string {
+  let normalized = value.normalize('NFKC').trim()
+  if (field.documentField === 'houseNumber' || field.id === 'house-number') {
+    normalized = normalized.replace(/(\d)[.,]?\s+(?:dash|डैश|డాష్|డ్యాష్)\s+(\d)/giu, '$1-$2')
+  }
+  if (field.documentField === 'houseNumber' || field.documentField === 'pinCode'
+    || ['house-number', 'ration-card-number', 'district', 'locality-landmark', 'mandal', 'ward-village'].includes(field.id)) {
+    normalized = normalized.replace(/[\s.!?؟।॥,;:]+$/u, '').trim()
+  }
+  return normalized
+}
+
 function comparableChoice(value: string): string {
   return value.normalize('NFKC').toLocaleLowerCase().trim().replace(/[.!?؟]+$/u, '')
 }
@@ -106,9 +140,12 @@ function normalizeAndValidateField(
   rawValue: string,
   dateFormat: RegionalDateFormat,
   language: InterfaceLanguage,
+  source: ValueProvenance | null = null,
 ): NormalizedFieldInput {
   const copy = sessionCopy[language]
-  const raw = rawValue.normalize('NFKC').trim()
+  const raw = source === 'voice'
+    ? normalizeStructuredSpeechValue(field, rawValue)
+    : rawValue.normalize('NFKC').trim()
   if (!raw) {
     const result = validateValue('', { required: field.required !== 'optional' })
     return { value: '', validation: { status: result.status, message: result.status === 'valid' ? null : result.message } }
@@ -132,13 +169,22 @@ function normalizeAndValidateField(
       return { value: '', validation: { status: result.status, message: result.status === 'valid' ? null : result.message } }
     }
     if (date.status === 'ambiguous') return { value: raw, validation: { status: 'ambiguous', message: copy.dateAmbiguous } }
-    if (date.status === 'invalid') return { value: raw, validation: { status: 'invalid', message: copy.dateInvalid } }
+    if (date.status === 'invalid') {
+      return {
+        value: raw,
+        validation: { status: 'invalid', message: dateFormat === 'DMY' ? copy.dateInvalid : copy.dateInvalidMdy },
+      }
+    }
     if (field.dateKind === 'date-of-birth') {
       const age = calculateAgeOnDate(date.iso, new Date())
       if (age === null) return { value: raw, validation: { status: 'invalid', message: copy.futureDate } }
       if (age > 120) return { value: raw, validation: { status: 'invalid', message: copy.ageOutOfRange } }
     }
     return { value: date.iso, validation: { status: 'valid', message: null } }
+  }
+
+  if (descriptionFieldIds.has(field.id) && isNonDescriptionAnswer(raw)) {
+    return { value: raw, validation: { status: 'invalid', message: copy.incomeDescriptionInvalid } }
   }
 
   if (field.documentField === 'pinCode') {
@@ -420,7 +466,7 @@ export function createApplicationSession(
     if (field.classification === 'calculated' || field.type === 'calculated') {
       throw new Error(`Calculated field ${fieldId} cannot be initialized from an applicant value.`)
     }
-    const normalized = normalizeAndValidateField(field, initial.value, template.dateFormat, conversationLanguage)
+    const normalized = normalizeAndValidateField(field, initial.value, template.dateFormat, conversationLanguage, initial.source)
     fieldStates[fieldId] = fieldState(normalized.value, normalized.validation.status === 'valid', initial.source, normalized.validation)
   }
 
@@ -462,7 +508,7 @@ export function submitSessionAnswer(session: ConversationSession, value: string,
   const field = session.template.fields.find((item) => item.id === session.currentQuestionId)
   if (!field) throw new Error(`Unknown current question ${session.currentQuestionId}.`)
 
-  const normalized = normalizeAndValidateField(field, value, session.template.dateFormat, session.conversationLanguage)
+  const normalized = normalizeAndValidateField(field, value, session.template.dateFormat, session.conversationLanguage, source)
   const validation = normalized.validation
   const state = fieldState(
     normalized.value,

@@ -8,6 +8,7 @@ const yesNoField = (
   question: { 'en-US': string; 'te-IN': string },
 ): ConversationFieldDefinition => ({
   id,
+  questionId: `q-${id}`,
   label,
   question,
   help: {
@@ -47,6 +48,7 @@ export function createTelanganaConversationDemoTemplate(completeTemplate: Comple
   )
   const otherIncomeDescription: ConversationFieldDefinition = {
     id: 'other-income-description',
+    questionId: 'q-other-income-description',
     label: { 'en-US': 'Other income source description', 'te-IN': 'ఇతర ఆదాయ వనరు వివరాలు' },
     question: { 'en-US': 'What is the source of this other income?', 'te-IN': 'ఈ ఇతర ఆదాయానికి మూలం ఏమిటి?' },
     help: {

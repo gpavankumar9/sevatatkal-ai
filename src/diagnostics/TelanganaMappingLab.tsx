@@ -7,25 +7,25 @@ import { confirmPdfAnswers, type ConfirmedPdfAnswers } from '../engine/session-t
 const fictionalAnswers: Readonly<Record<string, string>> = {
   gender: 'Female',
   'date-of-birth': '1959-04-15',
-  'locality-landmark': 'Example locality',
-  district: 'Example district',
+  'locality-landmark': 'బడంగ్‌పేట్',
+  district: 'రంగారెడ్డి',
   'pin-code': '500001',
   'annual-income-figures': '80000',
-  'annual-income-words': 'Eighty thousand',
-  'certificate-purpose': 'Personal records',
+  'annual-income-words': 'ఎనభై వేల రూపాయలు',
+  'certificate-purpose': 'కల్పిత వ్యక్తిగత అవసరం',
   'land-building-income': '20000',
   'business-description': 'Example shop',
   'business-income': '15000',
   'salary-income': '30000',
   'daily-wage-description': 'Example work',
   'daily-wage-income': '15000',
-  mandal: 'Example mandal',
-  'ward-village': 'Test ward',
-  'house-number': '12-3',
+  mandal: 'కల్పిత మండలం',
+  'ward-village': 'బడంగ్‌పేట్',
+  'house-number': '16-101',
   'ration-card-number': '123456789',
   'other-income': '0',
-  'opening-blank-1': 'Example One',
-  'opening-blank-2': 'Example Two',
+  'opening-blank-1': 'లక్ష్మి',
+  'opening-blank-2': 'రవి',
 }
 
 export default function TelanganaMappingLab() {
@@ -107,7 +107,7 @@ export default function TelanganaMappingLab() {
   return (
     <section className="diagnostic-card lab" aria-labelledby="telangana-heading">
       <h2 id="telangana-heading">Telangana mapping readiness</h2>
-      <p>Original PDF remains on your device. This engineering screen is not an application workflow.</p>
+      <p>Original PDF remains on your device. This engineering screen is not an application workflow. Loaded sample names are fictional placeholders; the two opening-blank roles are unverified.</p>
       <label htmlFor="telangana-source">Select local Telangana PDF</label>
       <input ref={inputRef} id="telangana-source" type="file" accept=".pdf,application/pdf" onChange={(event) => void check(event.target.files?.[0])} />
       <p role="status">{status}</p>
@@ -129,7 +129,7 @@ export default function TelanganaMappingLab() {
         </div>
       ))}
       <div className="lab-actions">
-        <button type="button" className="button button-secondary" onClick={() => { setAnswers({ ...fictionalAnswers }); setConfirmed(null); clearCalibration() }}>Load fictional test data</button>
+        <button type="button" className="button button-secondary" onClick={() => { setAnswers({ ...fictionalAnswers }); setConfirmed(null); clearCalibration() }}>Load fictional Telugu calibration values</button>
         <button type="button" className="button button-secondary" onClick={() => { setConfirmed(confirmPdfAnswers(answers)); clearCalibration() }}>Confirm test values</button>
         <button type="button" className="button button-secondary" onClick={clearSession}>Clear test session</button>
       </div>

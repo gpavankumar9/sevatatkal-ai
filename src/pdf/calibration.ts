@@ -43,12 +43,19 @@ export async function createCalibrationPdf(bytes: Uint8Array, input: CompleteTem
         const image = await pdf.embedPng(await overlay(validation.value, field.id, mapping.width, mapping.height, mapping.fontSize, mapping.alignment))
         page.drawImage(image, { x: mapping.x, y: mapping.y, width: mapping.width, height: mapping.height })
       } else {
-        const width = font.widthOfTextAtSize(validation.value, mapping.fontSize)
-        const height = font.heightAtSize(mapping.fontSize)
-        if (width > mapping.width || height > mapping.height) throw new Error(`Test value for ${field.id} exceeds the mapped area.`)
+        let fontSize = mapping.fontSize
+        let width = font.widthOfTextAtSize(validation.value, fontSize)
+        while (width > mapping.width && fontSize > 4) {
+          fontSize = Math.max(4, fontSize - 0.5)
+          width = font.widthOfTextAtSize(validation.value, fontSize)
+        }
+        const height = font.heightAtSize(fontSize)
+        if (width > mapping.width || height > mapping.height) {
+          throw new Error(`Test value for ${field.id} exceeds the mapped area even at the minimum font size.`)
+        }
         const offset = mapping.alignment === 'center' ? (mapping.width - width) / 2 : mapping.alignment === 'right' ? mapping.width - width : 0
-        const descent = height - font.heightAtSize(mapping.fontSize, { descender: false })
-        page.drawText(validation.value, { x: mapping.x + offset, y: mapping.y + (mapping.height - height) / 2 + descent, size: mapping.fontSize, font })
+        const descent = height - font.heightAtSize(fontSize, { descender: false })
+        page.drawText(validation.value, { x: mapping.x + offset, y: mapping.y + (mapping.height - height) / 2 + descent, size: fontSize, font })
       }
     }
     for (let y = 0; y < height; y += 50) {

@@ -99,13 +99,25 @@ function stripCurrency(input: string): string {
 }
 
 function parseNumberPhrase(input: string): number | null {
-  const cleaned = normalizeIndianDigits(input.normalize('NFKC').toLocaleLowerCase())
+  const normalized = normalizeIndianDigits(input.normalize('NFKC').toLocaleLowerCase()).trim()
+  if (/(?:^|\s)[+−–—-](?:\s|$)/u.test(normalized)) return null
+  const cleaned = normalized
+    .replace(/(?<=\p{L})-(?=\p{L})/gu, ' ')
     .replace(/[,.،]/gu, ' ')
-    .replace(/[-–—]/gu, ' ')
     .replace(/\s+/gu, ' ')
     .trim()
-  const tokens = cleaned.split(' ').filter((token) => token && token !== 'and' && token !== 'మరియు')
+  const rawTokens = cleaned.split(' ').filter(Boolean)
+  const connectors = new Set(['and', 'మరియు'])
+  if (rawTokens.some((token, index) => connectors.has(token)
+    && (index === 0 || index === rawTokens.length - 1 || connectors.has(rawTokens[index - 1]!) || connectors.has(rawTokens[index + 1]!)))) {
+    return null
+  }
+  const tokens = rawTokens.filter((token) => !connectors.has(token))
   if (!tokens.length || tokens.length > 12) return null
+  if (tokens.length > 1 && tokens.some((token) => {
+    const wordValue = spokenNumbers[token]
+    return wordValue === 0 || /^\d+$/u.test(token) && Number(token) === 0
+  })) return null
 
   let total = 0n
   let group = 0n
@@ -161,7 +173,9 @@ export function parseSpokenCardinalNumber(input: string): number | null {
 }
 
 export function spokenDigitValue(token: string): number | undefined {
-  return digitValues[normalizeIndianDigits(token.normalize('NFKC').toLocaleLowerCase().trim())]
+  const normalized = normalizeIndianDigits(token.normalize('NFKC').toLocaleLowerCase().trim())
+  if (/^\d$/u.test(normalized)) return Number(normalized)
+  return digitValues[normalized]
 }
 
 function parseAmount(input: string): number | null {

@@ -28,6 +28,8 @@ export interface ConversationFieldDefinition {
   choiceLabels?: Readonly<Record<string, LocalizedText>>
   choiceAliases?: Readonly<Record<string, readonly string[]>>
   dateKind?: 'date-of-birth'
+  questionId?: string
+  audio?: Partial<Record<InterfaceLanguage, string>>
   min?: number
   max?: number
   skippable?: 'yes' | 'no' | 'unknown'
@@ -62,6 +64,7 @@ export interface ConversationTemplate {
   title: LocalizedText
   documentLanguage: InterfaceLanguage
   dateFormat: RegionalDateFormat
+  currencyCode?: string
   interactionLanguages: readonly InterfaceLanguage[]
   fields: readonly ConversationFieldDefinition[]
   incomeReconciliation?: IncomeReconciliationConfig

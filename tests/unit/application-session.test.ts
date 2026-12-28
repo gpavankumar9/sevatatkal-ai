@@ -253,6 +253,74 @@ describe('application session engine', () => {
     expect(isFieldApplicable(telanganaConversationDemoTemplate.fields.find((field) => field.id === 'business-description')!, session.fieldStates)).toBe(true)
   })
 
+  it('rejects placeholder income descriptions but lets all positive categories be corrected in place', () => {
+    const cases = [
+      { amount: 'business-income', description: 'business-description', presence: 'business-income-present', replacement: 'దుకాణం అమ్మకాలు' },
+      { amount: 'daily-wage-income', description: 'daily-wage-description', presence: 'daily-wage-income-present', replacement: 'వ్యవసాయ కూలి పని' },
+      { amount: 'other-income', description: 'other-income-description', presence: null, replacement: 'పొరుగు సేవలు' },
+    ] as const
+    for (const item of cases) {
+      const selectedIds = [item.presence, item.amount, item.description].filter((id): id is string => id !== null)
+      const template: ConversationTemplate = {
+        ...telanganaConversationDemoTemplate,
+        templateId: `description-${item.description}`,
+        fields: telanganaConversationDemoTemplate.fields.filter((field) => selectedIds.includes(field.id)),
+        incomeReconciliation: undefined,
+      }
+      let session = createApplicationSession(template, 'te-IN')
+      if (item.presence) session = submitSessionAnswer(session, 'అవును', 'voice')
+      session = submitSessionAnswer(session, '20000', 'voice')
+      session = submitSessionAnswer(session, 'సున్నా', 'voice')
+      expect(session.currentQuestionId).toBe(item.description)
+      expect(session.fieldStates[item.description]).toMatchObject({
+        value: 'సున్నా',
+        answered: false,
+        originalTranscript: 'సున్నా',
+        validation: { status: 'invalid', message: expect.stringContaining('సానుకూల ఆదాయం') },
+      })
+      session = submitSessionAnswer(session, item.replacement, 'voice')
+      expect(session.fieldStates[item.description]).toMatchObject({ value: item.replacement, answered: true, validation: { status: 'valid' } })
+      expect(session.phase).toBe('review')
+    }
+
+    const template: ConversationTemplate = {
+      ...telanganaConversationDemoTemplate,
+      templateId: 'income-description-placeholders',
+      fields: telanganaConversationDemoTemplate.fields.filter((field) => ['other-income', 'other-income-description'].includes(field.id)),
+      incomeReconciliation: undefined,
+    }
+    let session = createApplicationSession(template, 'en-US')
+    session = submitSessionAnswer(session, '20000', 'manual-text')
+    for (const placeholder of ['no', 'none', 'N/A', '12345']) {
+      session = submitSessionAnswer(session, placeholder, 'manual-text')
+      expect(session.fieldStates['other-income-description']?.validation.status).toBe('invalid')
+    }
+  })
+
+  it('normalizes structured voice punctuation without changing names or source transcripts', () => {
+    const fields = telanganaConversationDemoTemplate.fields.filter((field) => ['district', 'pin-code', 'house-number'].includes(field.id))
+    const template: ConversationTemplate = {
+      ...telanganaConversationDemoTemplate,
+      templateId: 'structured-speech-fields',
+      fields,
+      incomeReconciliation: undefined,
+    }
+    let session = createApplicationSession(template, 'te-IN')
+    session = submitSessionAnswer(session, 'రంగారెడ్డి.', 'voice')
+    expect(session.draftAnswers.district).toBe('రంగారెడ్డి')
+    expect(session.fieldStates.district?.originalTranscript).toBe('రంగారెడ్డి.')
+    session = submitSessionAnswer(session, 'five 0 zero zero five eight.', 'voice')
+    expect(session.draftAnswers['pin-code']).toBe('500058')
+    expect(session.fieldStates['pin-code']?.originalTranscript).toBe('five 0 zero zero five eight.')
+    session = submitSessionAnswer(session, '16. డాష్ 101.', 'voice')
+    expect(session.draftAnswers['house-number']).toBe('16-101')
+    expect(session.fieldStates['house-number']?.originalTranscript).toBe('16. డాష్ 101.')
+
+    const nameSession = submitSessionAnswer(createApplicationSession(fictionalDemoTemplate, 'en-US'), 'Asha Example.', 'voice')
+    expect(nameSession.draftAnswers.name).toBe('Asha Example.')
+    expect(nameSession.fieldStates.name?.originalTranscript).toBe('Asha Example.')
+  })
+
   it('blocks final confirmation until income words are supported and match the declared amount', () => {
     const template: ConversationTemplate = {
       ...fictionalDemoTemplate,

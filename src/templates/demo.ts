@@ -9,6 +9,7 @@ export const fictionalDemoTemplate: ConversationTemplate = {
   },
   documentLanguage: 'en-US',
   dateFormat: 'DMY',
+  currencyCode: 'INR',
   interactionLanguages: ['en-US', 'te-IN', 'hi-IN'],
   fields: [
     {
@@ -45,6 +46,10 @@ export const fictionalDemoTemplate: ConversationTemplate = {
       classification: 'applicant',
       dependencies: [],
       choices: ['Woman', 'Man'],
+      choiceLabels: {
+        Woman: { 'en-US': 'Woman', 'te-IN': 'మహిళ', 'hi-IN': 'महिला' },
+        Man: { 'en-US': 'Man', 'te-IN': 'పురుషుడు', 'hi-IN': 'पुरुष' },
+      },
     },
     {
       id: 'houseNumber',

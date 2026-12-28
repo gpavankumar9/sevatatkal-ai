@@ -19,8 +19,8 @@ test('mapping lab rejects an unrelated file and exposes calibration only', async
   await expect(lab.getByRole('status')).toContainText('checksum does not match')
   await expect(lab.getByRole('button', { name: 'Generate actual government draft' })).toHaveCount(0)
   await expect(lab.getByLabel(/District/)).toBeEmpty()
-  await lab.getByRole('button', { name: 'Load fictional test data' }).click()
-  await expect(lab.getByLabel(/District/)).toHaveValue('Example district')
+  await lab.getByRole('button', { name: 'Load fictional Telugu calibration values' }).click()
+  await expect(lab.getByLabel(/District/)).toHaveValue('రంగారెడ్డి')
   await lab.getByRole('button', { name: 'Confirm test values' }).click()
   await expect(lab.getByText('Test values confirmed for review.', { exact: false })).toBeVisible()
   await expect(lab.getByRole('button', { name: 'Generate actual government draft' })).toHaveCount(0)
@@ -32,19 +32,28 @@ test('mapping lab rejects an unrelated file and exposes calibration only', async
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })
 
-test('local source produces calibration-only output and never a completed draft', async ({ page }) => {
+test('local source renders Telugu sample values into calibration-only output and never a completed draft', async ({ page }, testInfo) => {
   test.skip(!existsSync(localPdf), 'Local government PDF is not available; it is not included in CI.')
   await page.goto('/dev/readiness')
   const lab = page.getByRole('region', { name: 'Telangana mapping readiness' })
   await lab.getByLabel('Select local Telangana PDF').setInputFiles(localPdf)
   await expect(lab.getByRole('status')).toContainText('Checksum, page count, size, rotation and AcroForm field count match')
-  await lab.getByRole('button', { name: 'Load fictional test data' }).click()
+  await lab.getByRole('button', { name: 'Load fictional Telugu calibration values' }).click()
+  await expect(lab.getByLabel(/District/)).toHaveValue('రంగారెడ్డి')
+  await expect(lab.getByLabel(/Ward or village/)).toHaveValue('బడంగ్‌పేట్')
+  await expect(lab.getByLabel(/First opening blank/)).toHaveValue('లక్ష్మి')
+  await expect(lab.getByLabel(/Second opening blank/)).toHaveValue('రవి')
+  await expect(lab.getByLabel(/Annual income in words/)).toHaveValue('ఎనభై వేల రూపాయలు')
+  await expect(lab.getByLabel(/House number/)).toHaveValue('16-101')
   await lab.getByRole('button', { name: 'Confirm test values' }).click()
   await lab.getByRole('button', { name: 'Create calibration PDF' }).click()
   await expect(lab.getByRole('status')).toContainText('Calibration PDF ready')
+  await page.screenshot({ path: testInfo.outputPath('telangana-2c2-3-calibration-pdf-ready.png'), fullPage: true })
   const download = page.waitForEvent('download')
   await lab.getByRole('link', { name: 'Download calibration PDF' }).click()
-  const stream = await (await download).createReadStream()
+  const downloadedFile = await download
+  await downloadedFile.saveAs(testInfo.outputPath('telangana-2c2-3-original-calibration.pdf'))
+  const stream = await downloadedFile.createReadStream()
   const chunks: Buffer[] = []
   for await (const chunk of stream) chunks.push(Buffer.from(chunk))
   const pdf = await PDFDocument.load(Buffer.concat(chunks))
@@ -69,6 +78,51 @@ test('local source produces calibration-only output and never a completed draft'
   await expect(lab.getByRole('link', { name: 'Download calibration PDF' })).toHaveCount(0)
   await lab.getByRole('button', { name: 'Clear test session' }).click()
   await expect(lab.getByRole('link', { name: 'Download calibration PDF' })).toHaveCount(0)
+})
+
+test('shared Telugu text renderer fits mapped rectangles and rejects genuine overflow', async ({ page }, testInfo) => {
+  await page.goto('/dev/readiness')
+  const result = await page.evaluate(async () => {
+    const { createTextOverlayRenderer } = await import('/src/pdf/rendering.ts')
+    const render = await createTextOverlayRenderer()
+    const samples = [
+      ['రంగారెడ్డి జిల్లా', 'district', 75, 12],
+      ['బడంగ్‌పేట్', 'ward-village', 50, 12],
+      ['Rangareddy జిల్లా', 'mixed-script', 75, 12],
+    ] as const
+    const images = []
+    for (const [text, label, width, height] of samples) {
+      images.push(await render(text, label, width, height, 8, 'left'))
+    }
+    let overflowError = ''
+    try {
+      await render('A'.repeat(200), 'long-word', 50, 12, 8, 'left')
+    } catch (error) {
+      overflowError = error instanceof Error ? error.message : String(error)
+    }
+    const image = new Image()
+    image.src = `data:image/png;base64,${btoa(String.fromCharCode(...images[0]!))}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Canvas image inspection is unavailable.')
+    context.drawImage(image, 0, 0)
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+    const visiblePixels = Array.from({ length: pixels.length / 4 }, (_, index) => pixels[index * 4 + 3]!)
+      .filter((alpha) => alpha > 0).length
+    const preview = document.createElement('img')
+    preview.alt = 'Telugu text fitting sample'
+    preview.src = image.src
+    preview.style.cssText = 'background:#fff;border:1px solid #999;image-rendering:auto;max-width:100%'
+    document.body.append(preview)
+    return { imageSizes: images.map((bytes) => bytes.length), visiblePixels, overflowError }
+  })
+  expect(result.imageSizes.every((size) => size > 100)).toBe(true)
+  expect(result.visiblePixels).toBeGreaterThan(0)
+  expect(result.overflowError).toContain('long-word is too long to fit')
+  await page.screenshot({ path: testInfo.outputPath('telangana-2c2-3-telugu-overlay.png'), fullPage: true })
 })
 
 test('verified synthetic mappings render Indic overlays and reject unsupported glyphs', async ({ page }) => {

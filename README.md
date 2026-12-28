@@ -34,7 +34,7 @@ Posters use the current trusted app origin by default. Localhost posters display
 
 ## Conversation and privacy
 
-- Start voice explicitly; questions play before recognition starts. Final, non-empty results progress automatically.
+- Start voice explicitly; questions play before recognition starts. The browser voice is used first; when that language's voice is unavailable or playback fails, an owner-provided local recording may be used. No recordings have been supplied yet, so the fallback remains unavailable until assets are reviewed and added.
 - Text entry is always available. Browser recognition and speech playback are detected independently; recognition may use an external provider and is not claimed to be local.
 - Answers, provenance, validation and review state stay in transient in-memory session state. Refresh or ending the session does not restore applicant data.
 - The fictional demo accepts fictional JPEG/PNG samples for browser-local OCR. Review and explicitly accept all selected values before they can answer demo questions; conflicting, invalid and unmapped values are not accepted automatically.
@@ -54,7 +54,7 @@ Posters use the current trusted app origin by default. Localhost posters display
 - `/dev/telangana-demo` - consent-gated fictional OCR/conversation/income/review journey with a synthetic fictional PDF summary
 - `/dev/document-intelligence` - developer-only browser-local OCR lab with fictional samples
 
-The developer diagnostics remain separate from public session data. The public demo and developer OCR lab process JPEG/PNG images with a local browser worker and retain images and recognized text only in page memory. OCR assets are prepared from installed packages by `predev` and `prebuild`; generated `public/ocr/` files are ignored by Git. See [Document Intelligence](docs/document-intelligence.md), the [Increment 2A validation guide](docs/increment-2a-validation.md), [OCR accuracy evaluation](docs/ocr-evaluation.md), [Increment 2B validation](docs/increment-2b-validation.md), [QR service access](docs/qr-service-access.md), and [Increment 2C.1 validation](docs/increment-2c1-validation.md). Run `npm run evaluate:ocr` for the opt-in, real-browser fixture/configuration benchmark; it takes several minutes and runs local OCR only.
+The developer diagnostics remain separate from public session data. The public demo and developer OCR lab process JPEG/PNG images with a local browser worker and retain images and recognized text only in page memory. OCR assets are prepared from installed packages by `predev` and `prebuild`; generated `public/ocr/` files are ignored by Git. See [Document Intelligence](docs/document-intelligence.md), the [Increment 2A validation guide](docs/increment-2a-validation.md), [OCR accuracy evaluation](docs/ocr-evaluation.md), [Increment 2B validation](docs/increment-2b-validation.md), [QR service access](docs/qr-service-access.md), [Increment 2C.1 validation](docs/increment-2c1-validation.md), [local audio recording inventory](docs/audio-recording-inventory.md), and [Increment 2C.2.3 validation](docs/increment-2c2-3-validation.md). Run `npm run evaluate:ocr` for the opt-in, real-browser fixture/configuration benchmark; it takes several minutes and runs local OCR only.
 
 ## Telangana readiness
 

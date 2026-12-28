@@ -9,8 +9,8 @@ const applicantFields = [
 ] as const
 
 const preliminaryFields = [
-  { id: 'opening-blank-1', label: 'Opening sentence: first name blank (role unverified)', te: 'మొదటి వాక్యంలో మొదటి పేరు ఖాళీ (పాత్ర ధృవీకరించలేదు)', type: 'text', classification: 'applicant', candidate: { x: 115, y: 635, width: 170 } },
-  { id: 'opening-blank-2', label: 'Opening sentence: second name blank (role unverified)', te: 'మొదటి వాక్యంలో రెండవ పేరు ఖాళీ (పాత్ర ధృవీకరించలేదు)', type: 'text', classification: 'applicant', candidate: { x: 310, y: 635, width: 125 } },
+  { id: 'opening-blank-1', label: 'First opening blank (role unverified)', te: 'మొదటి వాక్యంలోని మొదటి ఖాళీ (పాత్ర ధృవీకరించలేదు)', type: 'text', classification: 'applicant', candidate: { x: 115, y: 635, width: 170 } },
+  { id: 'opening-blank-2', label: 'Second opening blank (role unverified)', te: 'మొదటి వాక్యంలోని రెండవ ఖాళీ (పాత్ర ధృవీకరించలేదు)', type: 'text', classification: 'applicant', candidate: { x: 310, y: 635, width: 125 } },
   { id: 'mandal', label: 'Mandal', te: 'మండలం', type: 'address', classification: 'applicant', candidate: { x: 225, y: 616, width: 145 } },
   { id: 'ward-village', label: 'Ward or village', te: 'వార్డు లేదా గ్రామం', type: 'address', classification: 'applicant', candidate: { x: 445, y: 616, width: 50 } },
   { id: 'house-number', documentField: 'houseNumber', label: 'House number', te: 'ఇంటి నంబర్', type: 'address', classification: 'applicant', candidate: { x: 265, y: 596, width: 135 } },
@@ -32,8 +32,8 @@ const preliminaryFields = [
 ] as const
 
 const questions: Readonly<Record<string, { en: string; te: string }>> = {
-  'opening-blank-1': { en: 'What name belongs in the first blank? Its role still needs review.', te: 'మొదటి ఖాళీలో ఏ పేరు రాయాలి? ఈ పాత్రను ఇంకా ధృవీకరించాలి.' },
-  'opening-blank-2': { en: 'What name belongs in the second blank? Its role still needs review.', te: 'రెండవ ఖాళీలో ఏ పేరు రాయాలి? ఈ పాత్రను ఇంకా ధృవీకరించాలి.' },
+  'opening-blank-1': { en: 'This first opening blank has no verified name or relationship role. Enter a fictional placeholder, or skip it.', te: 'మొదటి ఖాళీలోని పేరు లేదా సంబంధ పాత్ర ధృవీకరించబడలేదు. కల్పిత స్థానపదాన్ని నమోదు చేయండి లేదా దాటవేయండి.' },
+  'opening-blank-2': { en: 'This second opening blank has no verified name or relationship role. Enter a fictional placeholder, or skip it.', te: 'రెండవ ఖాళీలోని పేరు లేదా సంబంధ పాత్ర ధృవీకరించబడలేదు. కల్పిత స్థానపదాన్ని నమోదు చేయండి లేదా దాటవేయండి.' },
   mandal: { en: 'Which mandal do you live in?', te: 'మీరు ఏ మండలంలో నివసిస్తున్నారు?' },
   'ward-village': { en: 'What is your ward or village?', te: 'మీ వార్డు లేదా గ్రామం పేరు ఏమిటి?' },
   'house-number': { en: 'What is your house number?', te: 'మీ ఇంటి నంబర్ ఏమిటి?' },
@@ -124,7 +124,18 @@ export const telanganaIncomeTemplate = completeTemplateSchema.parse({
     required: 'unknown',
     classification: field.classification,
     dependencies: [],
-    conversation: { questionId: `q-${field.id}`, skippable: 'unknown', clarification: { 'en-US': 'Please clarify your answer.', 'te-IN': 'దయచేసి మీ జవాబును స్పష్టంగా చెప్పండి.' } },
+    conversation: {
+      questionId: `q-${field.id}`,
+      skippable: ['opening-blank-1', 'opening-blank-2'].includes(field.id) ? 'yes' : 'unknown',
+      clarification: {
+        'en-US': ['opening-blank-1', 'opening-blank-2'].includes(field.id)
+          ? 'The name and relationship role are unverified. Use a fictional placeholder or skip this field.'
+          : 'Please clarify your answer.',
+        'te-IN': ['opening-blank-1', 'opening-blank-2'].includes(field.id)
+          ? 'పేరు మరియు సంబంధ పాత్ర ధృవీకరించబడలేదు. కల్పిత స్థానపదాన్ని ఉపయోగించండి లేదా ఈ ఫీల్డ్‌ను దాటవేయండి.'
+          : 'దయచేసి మీ జవాబును స్పష్టంగా చెప్పండి.',
+      },
+    },
     order: applicantFields.length + index,
     outputLanguage: null,
     conversionReview: true,
