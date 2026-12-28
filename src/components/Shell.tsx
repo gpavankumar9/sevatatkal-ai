@@ -6,7 +6,7 @@ export function Brand() {
   return (
     <Link className="brand" to="/">
       <span className="brand-mark" aria-hidden="true"><span /></span>
-      <span><strong>FormBridge</strong><small>AI</small></span>
+      <span><strong>SevaTatkal</strong><small>AI</small></span>
     </Link>
   )
 }

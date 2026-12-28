@@ -89,7 +89,7 @@ function Home({ language }: { language: InterfaceLanguage }) {
 
       <section className="privacy-section" aria-labelledby="privacy-heading">
         <div><p className="section-kicker">Privacy approach</p><h2 id="privacy-heading">Your answers stay with you</h2></div>
-        <p>FormBridge does not require an account and does not save applicant details in this prototype. Browser speech recognition may use an external provider. Text input is always available.</p>
+        <p>SevaTatkal AI does not require an account and does not save applicant details in this prototype. Browser speech recognition may use an external provider. Text input is always available.</p>
       </section>
     </>
   )
@@ -209,7 +209,7 @@ function SampleExperience() {
 function ReviewPage() { return <div className="page-container simple-page"><h1>Answer review</h1><StatusMessage>Start the sample experience to create answers you can review.</StatusMessage><Link className="button button-primary" to="/apply/demo">Try sample experience</Link></div> }
 function CompletePage() { return <div className="page-container simple-page"><p className="section-kicker">Sample complete</p><h1>Your answers were reviewed</h1><p>This prototype has not generated or submitted a government application.</p><Link className="button button-primary" to="/forms">Explore forms</Link></div> }
 function HelpPage() { return <div className="page-container simple-page"><h1>Help</h1><p>Choose a form, use voice or text, and review every answer. Microphone access is optional.</p><StatusMessage>For real government assistance, use the official source linked from each form.</StatusMessage></div> }
-function AboutPage() { return <div className="page-container simple-page"><h1>About FormBridge AI</h1><p>FormBridge AI is an independent accessibility prototype for preparing government and NGO application drafts.</p></div> }
+function AboutPage() { return <div className="page-container simple-page"><h1>About SevaTatkal AI</h1><p>SevaTatkal AI is an independent Social Good prototype with a long-term direction: accessible public services through QR, voice and document intelligence. The current prototype supports voice and text guidance for a small form library; QR scanning and OCR-based document intelligence are not implemented.</p><p>It is not affiliated with any government authority and cannot approve or expedite applications.</p></div> }
 function PrivacyPage() { return <div className="page-container simple-page"><h1>Privacy</h1><p>This prototype uses fictional information only. Applicant answers remain in transient browser memory. Browser speech recognition may process audio with an external provider.</p></div> }
 function NotFound() { return <div className="page-container simple-page"><h1>Page unavailable</h1><p>This route is not part of the current prototype.</p><Link className="button button-primary" to="/">Return home</Link></div> }
 

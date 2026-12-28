@@ -53,7 +53,7 @@ export function PdfLab({ language, confirmed }: { language: InterfaceLanguage; c
       <p role="status" aria-live="polite">{status}</p>
       <div className="lab-actions">
         <button type="button" className="button button-primary" disabled={busy} onClick={generate}>{busy ? 'Generating…' : 'Generate filled PDF'}</button>
-        {url && <><a className="button button-secondary" href={url} target="_blank" rel="noreferrer">Open generated PDF</a><a className="button button-secondary" href={url} download={`formbridge-synthetic-${language}.pdf`}>Download generated PDF</a></>}
+        {url && <><a className="button button-secondary" href={url} target="_blank" rel="noreferrer">Open generated PDF</a><a className="button button-secondary" href={url} download={`sevatatkal-synthetic-${language}.pdf`}>Download generated PDF</a></>}
       </div>
       <p>Indic shaping and positioning require manual visual verification; successful generation does not establish correct rendering.</p>
     </section>

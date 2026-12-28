@@ -1,13 +1,25 @@
-# Product Scope
+# SevaTatkal AI Product Scope
 
-## MVP
+## Product identity
 
-Support three government forms, browser voice and text input, deterministic validation, PDF mapping, PDF download, supporting-document guidance, and language selection.
+- **Category:** Social Good
+- **Tagline:** Scan. Speak. Apply.
+- **Mission:** Simplifying paperwork. Empowering every citizen.
+- **Positioning:** Accessible public services through QR, voice and document intelligence.
+
+The tagline and positioning describe the direction of the product, not the current feature set. QR scanning and OCR-based document intelligence are not implemented.
+
+## Current prototype
+
+The application includes a public shell, multilingual interface selection (English, Telugu and Hindi), a small form library, a fictional sample workflow, browser voice/text interaction, and local diagnostic PDF tooling. Diagnostics are not a public-ready government application workflow.
 
 ## Out of scope
 
-No arbitrary PDF interpretation, government portal integration, verification services, signatures, accounts, database storage, document upload storage, RAG, or mobile applications.
+No government portal integration, verification services, signatures, accounts, applicant database storage, document upload storage, RAG, or mobile applications. The prototype is not affiliated with a government authority and does not claim to approve or expedite applications.
 
-## Future vision
+## Product principles
 
-A configuration-driven form-completion platform supporting additional countries and industries.
+- Preserve accessible, plain-language and multilingual interaction.
+- Keep data handling explicit and minimize applicant data exposure.
+- Publish only form flows whose sources, scope, field mappings and rendering have been verified.
+- Treat QR and document-intelligence capabilities as gated roadmap work, not assumed features.

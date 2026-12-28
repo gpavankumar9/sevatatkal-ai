@@ -3,7 +3,11 @@ import AxeBuilder from '@axe-core/playwright'
 
 test('home and form library are accessible', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Paperwork made simple.' })).toBeVisible()
+  await expect(page).toHaveTitle('SevaTatkal AI | Scan. Speak. Apply.')
+  await expect(page.getByRole('banner').getByRole('link', { name: 'SevaTatkal AI' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Simplifying paperwork. Empowering every citizen.' })).toBeVisible()
+  await expect(page.getByText('Social Good · Scan. Speak. Apply.')).toBeVisible()
+  await expect(page.getByText(/QR scanning and OCR-based document intelligence are roadmap items, not current features/)).toBeVisible()
   await page.getByRole('link', { name: 'Find a form' }).first().click()
   await expect(page.getByRole('heading', { name: 'Find an application' })).toBeVisible()
   await expect(page.getByText('Telangana Income Certificate')).toBeVisible()
@@ -33,9 +37,9 @@ test('sample experience is navigable', async ({ page }) => {
 test('capture desktop and mobile product screenshots', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/')
-  await page.screenshot({ path: 'public/screenshots/formbridge-desktop.png', fullPage: true })
+  await page.screenshot({ path: 'public/screenshots/sevatatkal-desktop.png', fullPage: true })
 
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/forms')
-  await page.screenshot({ path: 'public/screenshots/formbridge-mobile.png', fullPage: true })
+  await page.screenshot({ path: 'public/screenshots/sevatatkal-mobile.png', fullPage: true })
 })

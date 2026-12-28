@@ -1,4 +1,4 @@
-# FormBridge AI Design System
+# SevaTatkal AI Design System
 
 ## Design principles
 

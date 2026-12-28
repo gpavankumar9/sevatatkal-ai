@@ -1,6 +1,12 @@
-# FormBridge AI
+# SevaTatkal AI
 
-An independent, accessible, multilingual prototype for helping users review government application forms through voice or text. Increment 0 establishes a technical foundation; it does not implement the complete conversational form engine.
+**Scan. Speak. Apply.**
+
+**Simplifying paperwork. Empowering every citizen.**
+
+SevaTatkal AI is an independent Social Good prototype, positioned around accessible public services through QR, voice and document intelligence. Today, this prototype provides voice/text guidance for a small set of form drafts. QR scanning and OCR-based document intelligence are roadmap items and are not implemented.
+
+The project is not affiliated with any government authority and cannot approve or expedite applications. It retains an enterprise-style design system with accessible, multilingual public pages.
 
 ## Supported forms
 
@@ -38,9 +44,9 @@ Government PDFs belong in `local-forms/`, which is excluded from Git until redis
 - Generated PDFs must remain unsigned drafts.
 - The project is not affiliated with any government authority.
 
-## Status
+## Current status
 
-Increment 0.2 provides the public product shell, form library, form detail states, multilingual interface selector, and a fictional sample workflow. AWS deployment, real government PDF field mapping, and visual Unicode validation remain manual or approval-gated work.
+The current release provides the public product shell, form library, form detail states, multilingual interface selector, and a fictional sample workflow. No OCR or QR workflows are implemented. AWS deployment, real government PDF field mapping, and visual Unicode validation remain manual or approval-gated work.
 
 ## Routes
 
@@ -55,4 +61,6 @@ The diagnostics route contains a speech-to-PDF proof of concept. Its transcript 
 
 Increment 1A remains **incomplete and not public-ready**: the developer lab can generate an unsigned, incomplete fictional Telangana draft using 21 positions inspected on a rendered Latin sample. The roles of its two opening name blanks are unverified. Independent user verification, Indic rendering review and the remaining field mappings are pending. See [Telangana inventory](docs/forms/telangana-income-certificate.md) and [Increment 1A validation](docs/increment-1a-validation.md). Run `npm run test:telangana-local` with the original PDF in `local-forms/`.
 
-# formbridge-ai
+See the [product roadmap](docs/product-roadmap.md) for staged plans and readiness gates.
+
+# sevatatkal-ai

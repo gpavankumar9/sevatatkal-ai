@@ -4,9 +4,9 @@ export async function createTextOverlayRenderer() {
   if (typeof document === 'undefined' || !('fonts' in document) || typeof FontFace === 'undefined') throw new Error('This browser cannot load the required Noto fonts.')
   const fonts: ReturnType<typeof fontkit.create>[] = []
   for (const [family, file] of [
-    ['FormBridgeNoto', 'NotoSans.ttf'],
-    ['FormBridgeTelugu', 'NotoSansTelugu.ttf'],
-    ['FormBridgeDevanagari', 'NotoSansDevanagari.ttf'],
+    ['SevaTatkalNoto', 'NotoSans.ttf'],
+    ['SevaTatkalTelugu', 'NotoSansTelugu.ttf'],
+    ['SevaTatkalDevanagari', 'NotoSansDevanagari.ttf'],
   ]) {
     const response = await fetch(`${import.meta.env.BASE_URL}fonts/${file}`)
     if (!response.ok) throw new Error(`Could not load required font ${file}.`)
@@ -29,7 +29,7 @@ export async function createTextOverlayRenderer() {
     const context = canvas.getContext('2d')
     if (!context) throw new Error('Canvas text rendering is unavailable in this browser.')
     context.scale(scale, scale)
-    context.font = `${fontSize}px FormBridgeTelugu, FormBridgeDevanagari, FormBridgeNoto`
+    context.font = `${fontSize}px SevaTatkalTelugu, SevaTatkalDevanagari, SevaTatkalNoto`
     context.textBaseline = 'alphabetic'
     const metrics = context.measureText(text)
     const left = Math.max(0, metrics.actualBoundingBoxLeft)
