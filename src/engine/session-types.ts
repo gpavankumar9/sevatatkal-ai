@@ -14,6 +14,7 @@ export interface FieldCondition {
 
 export interface ConversationFieldDefinition {
   id: string
+  documentField?: 'name' | 'dateOfBirth' | 'gender' | 'houseNumber' | 'district' | 'pinCode'
   label: LocalizedText
   question: LocalizedText
   help: LocalizedText
@@ -48,12 +49,24 @@ export interface ValueValidation {
   message: string | null
 }
 
+export interface OcrCandidateEvidence {
+  sourceType: 'ocr'
+  originalValue: string
+  normalizedValue: string
+  sourceDocumentId: string
+  ocrRunId: string
+  validationStatus: ValidationStatus
+  documentConfidence: { scope: 'document'; score: number } | null
+  editedByUser: boolean
+}
+
 export interface ValueCandidate {
   id: string
   fieldId: string
   value: string
   source: ValueProvenance
   confidence?: number
+  evidence?: OcrCandidateEvidence
 }
 
 export interface ConversationFieldState {
@@ -63,6 +76,7 @@ export interface ConversationFieldState {
   validation: ValueValidation
   provenance: ValueProvenance | null
   candidates: readonly ValueCandidate[]
+  acceptedCandidate: ValueCandidate | null
 }
 
 export interface CandidateValueContext {
@@ -78,9 +92,11 @@ export interface ApplicationConfirmation {
   readonly status: 'confirmed'
   readonly answers: Readonly<Record<string, string>>
   readonly provenance: Readonly<Record<string, ValueProvenance | null>>
+  readonly documentEvidence: Readonly<Record<string, OcrCandidateEvidence | null>>
 }
 
 export interface ConversationSession {
+  readonly sessionId: string
   readonly selectedTemplateId: string
   readonly template: ConversationTemplate
   readonly conversationLanguage: InterfaceLanguage

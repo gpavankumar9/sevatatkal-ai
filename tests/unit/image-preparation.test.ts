@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   ImageInputFailure,
   MAX_IMAGE_FILE_BYTES,
+  inspectImageFile,
   prepareImageForOcr,
   preprocessPixels,
   readEncodedImageDimensions,
@@ -69,5 +70,12 @@ describe('OCR image input validation', () => {
       0,
       24_000_000,
     )).rejects.toMatchObject({ category: 'pixel-limit' })
+  })
+
+  it('rejects missing encoded dimensions and oversized files during preview prevalidation', async () => {
+    const headerOnly = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], { type: 'image/png' }) as File
+    await expect(inspectImageFile(headerOnly)).rejects.toMatchObject({ category: 'decode-failed' })
+    const large = new Blob([new Uint8Array(MAX_IMAGE_FILE_BYTES + 1)], { type: 'image/jpeg' }) as File
+    await expect(inspectImageFile(large)).rejects.toMatchObject({ category: 'file-too-large' })
   })
 })

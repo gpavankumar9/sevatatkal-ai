@@ -276,6 +276,6 @@ These are not identities, documents or realistic government templates. They broa
 
 ## Increment 2B recommendation
 
-The tested clean synthetic profiles meet the 95% exact-field target with correctly selected languages and orientation. That target is not met for every configuration (wrong language, wrong rotation and Indic single-line crops all failed), and the fixtures do not establish real-document or camera accuracy. **Do not integrate automatic OCR field insertion in Increment 2B.** Keep OCR as a candidate source requiring explicit user review, preserve original text/image context, reject ambiguous/missing values, and independently validate each real document mapping before any public workflow is enabled.
+The tested clean synthetic profiles meet the 95% exact-field target with correctly selected languages and orientation. That target is not met for every configuration (wrong language, wrong rotation and Indic single-line crops all failed), and the fixtures do not establish real-document or camera accuracy. The resulting design recommendation was to integrate OCR only as a candidate source requiring explicit human review, preserve original text/provenance, reject ambiguous/missing values, and independently validate each real document mapping before any public workflow is enabled. Increment 2B implements that review-gated contract only in the fictional demo; it does not enable any real application or automatic acceptance.
 
 No public session integration, QR behavior, AWS resources, commits or pushes were introduced.

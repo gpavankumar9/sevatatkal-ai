@@ -4,7 +4,7 @@
 
 - **One configuration-driven session engine:** language and form differences belong in configuration and localized copy, not duplicated workflows.
 - **Separate interface and document languages:** a user's conversation choice never changes the source/output document language.
-- **Draft values with provenance:** voice, manual text, OCR suggestion and calculated values have explicit source types. OCR is not implemented.
+- **Draft values with provenance:** voice, manual text, OCR suggestion and calculated values have explicit source types. At Increment 1C, OCR was not implemented.
 - **Candidate proposals do not overwrite:** trusted components may propose typed candidates; conflicts remain visible until explicitly resolved.
 - **Question selection follows applicability:** prepopulated valid fields are skipped; protected/calculated fields are not asked; conditional questions require configured conditions.
 - **Single final review and confirmation:** public demo confirmation is not a legal signature or government submission. Any later edit invalidates confirmation and the generated-PDF snapshot.
@@ -15,7 +15,7 @@
 
 ## Accepted for Increment 2A
 
-- **Browser-local OCR diagnostics only:** Tesseract.js runs in a Web Worker with same-origin worker, WASM and language data. OCR output remains in the lab and is not proposed to the application session.
+- **Browser-local OCR diagnostics:** Tesseract.js runs in a Web Worker with same-origin worker, WASM and language data. At 2A delivery, output remained in the lab; Increment 2B adds review-gated proposals to the fictional demo only.
 - **Optional synthetic-only document input:** JPEG/PNG are accepted up to 10 MB, with encoded-dimension preflight when available, a 24-million decoded-pixel default ceiling, user-controlled crop and rotation, and no PDF/arbitrary-file support.
 - **No persistence or upload:** Tesseract caching is disabled, generated models are loaded only for selected languages, and files/results remain transient. Clear/navigation revokes object URLs and disposes workers.
-- **OCR output is advisory:** engine confidence is not a probability; text remains editable and requires human verification. No automatic candidate acceptance or public field mapping is added.
+- **OCR output is advisory:** engine confidence is not a probability; text remains editable and requires human verification. Increment 2B preserves explicit bulk review and does not enable real-form mappings.

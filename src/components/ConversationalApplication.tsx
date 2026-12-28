@@ -5,6 +5,7 @@ import {
   confirmApplication,
   createApplicationSession,
   endApplicationConversation,
+  acceptValueCandidates,
   isApplicationConfirmable,
   isFieldApplicable,
   localizedText,
@@ -18,8 +19,10 @@ import {
 } from '../engine/application-session'
 import { sessionCopy } from '../engine/session-copy'
 import type { ConversationSession } from '../engine/session-types'
+import type { ValueCandidate } from '../engine/session-types'
 import { BrowserRecognitionAdapter, BrowserSynthesisAdapter } from '../speech/browser-speech'
 import { fictionalDemoTemplate } from '../templates/demo'
+import { DocumentCapture } from './DocumentCapture'
 
 const languageNames: Record<InterfaceLanguage, string> = {
   'en-US': 'English',
@@ -40,6 +43,15 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
   registerLanguageUpdater: (updater: ((language: InterfaceLanguage) => void) | null) => void
 }) {
   const [session, setSession] = useState(() => createApplicationSession(fictionalDemoTemplate, conversationLanguage))
+  const [flow, setFlow] = useState<'entry' | 'document' | 'conversation'>('entry')
+  const [metrics, setMetrics] = useState(() => ({
+    applicableQuestions: session.progress.total,
+    acceptedOcrFields: 0,
+    questionsAvoided: 0,
+    errorsOrConflictsDetected: 0,
+    startedAt: performance.now(),
+    completionSeconds: null as number | null,
+  }))
   const [mode, setMode] = useState<'voice' | 'text'>('text')
   const [active, setActive] = useState(false)
   const [hasStarted, setHasStarted] = useState(false)
@@ -88,7 +100,9 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
     setSession(next)
     setStatus(recognitionError || synthesisError
       ? sessionCopy[language].statusRecognitionError
-      : sessionCopy[language].statusReady)
+      : activeRef.current && modeRef.current === 'voice' && next.phase === 'collecting'
+        ? sessionCopy[language].statusSpeaking
+        : sessionCopy[language].statusReady)
     if (activeRef.current && modeRef.current === 'voice' && next.phase === 'collecting') {
       setVoiceRequest((current) => current + 1)
     }
@@ -127,6 +141,9 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
         else if (next.fieldStates[questionId]?.validation.status === 'ambiguous') setStatus(sessionCopy[language].validationAmbiguous)
         else setStatus(sessionCopy[language].statusAnswerSaved)
         if (next.phase === 'collecting' && next.currentQuestionId === questionId && activeRef.current && modeRef.current === 'voice') {
+          setVoiceRequest((current) => current + 1)
+        } else if (next.phase === 'collecting' && activeRef.current && modeRef.current === 'voice') {
+          setStatus(sessionCopy[language].statusSpeaking)
           setVoiceRequest((current) => current + 1)
         }
       },
@@ -203,7 +220,6 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
       setStatus(sessionCopy[language].statusPlaybackError)
       return
     }
-    setStatus(sessionCopy[language].statusSpeaking)
     const spoken = synthesis.speak(localizedText(field.question, language), language, {
       onEnd: () => {
         if (turnRef.current !== turn || !activeRef.current || modeRef.current !== 'voice') return
@@ -226,11 +242,70 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
   }, [active, mode, session.phase, session.currentQuestionId, session.conversationLanguage, voiceRequest, recognition, synthesis, startRecognition, session.template])
 
   function startConversation() {
+    setFlow('conversation')
     setMode('voice')
     setActive(true)
     setHasStarted(true)
     setStatus(copy.statusSpeaking)
     setVoiceRequest((current) => current + 1)
+  }
+
+  function startTextAnswers() {
+    setFlow('conversation')
+    setMode('text')
+    setActive(false)
+    setHasStarted(false)
+    setStatus(copy.statusReady)
+  }
+
+  function openDocumentFlow() {
+    turnRef.current++
+    clearRecognitionTimeout()
+    recognition.cancel()
+    synthesis.stop()
+    setListening(false)
+    setActive(false)
+    setMode('text')
+    setFlow('document')
+  }
+
+  function continueWithoutDocument() {
+    turnRef.current++
+    setFlow('conversation')
+    setMode('text')
+    setActive(false)
+    setStatus(sessionCopy[sessionRef.current.conversationLanguage].statusReady)
+  }
+
+  function acceptReviewedDocumentValues(
+    candidates: readonly ValueCandidate[],
+    replaceExistingFieldIds: readonly string[],
+    details: { conflictCount: number; invalidCount: number },
+  ) {
+    const previous = sessionRef.current
+    const next = acceptValueCandidates(previous, candidates, replaceExistingFieldIds)
+    sessionRef.current = next
+    setSession(next)
+    const accepted = candidates.filter((candidate) =>
+      next.fieldStates[candidate.fieldId]?.acceptedCandidate?.id === candidate.id,
+    )
+    const avoided = accepted.filter((candidate) => {
+      const field = previous.template.fields.find((item) => item.id === candidate.fieldId)
+      return field?.required !== 'optional'
+        && !previous.fieldStates[candidate.fieldId]?.answered
+        && next.fieldStates[candidate.fieldId]?.answered
+    }).length
+    setMetrics((current) => ({
+      ...current,
+      acceptedOcrFields: current.acceptedOcrFields + accepted.length,
+      questionsAvoided: current.questionsAvoided + avoided,
+      errorsOrConflictsDetected: current.errorsOrConflictsDetected + details.conflictCount + details.invalidCount,
+    }))
+    setFlow('conversation')
+    setMode('text')
+    setActive(false)
+    setHasStarted(false)
+    setStatus(sessionCopy[next.conversationLanguage].statusAnswerSaved)
   }
 
   function tapToSpeak() {
@@ -259,12 +334,16 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
 
   function resumeConversation() {
     setActive(true)
-    if (mode === 'voice') setVoiceRequest((current) => current + 1)
+    if (mode === 'voice') {
+      setStatus(copy.statusSpeaking)
+      setVoiceRequest((current) => current + 1)
+    }
     else setStatus(copy.statusReady)
   }
 
   function repeatQuestion() {
     setListening(false)
+    setStatus(copy.statusSpeaking)
     setVoiceRequest((current) => current + 1)
   }
 
@@ -291,6 +370,7 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
     setMode('voice')
     setActive(true)
     setHasStarted(true)
+    setStatus(copy.statusSpeaking)
     setVoiceRequest((current) => current + 1)
   }
 
@@ -347,12 +427,25 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
     setMode('text')
     setActive(false)
     setHasStarted(false)
-    applySession(resetApplicationSession)
+    const next = applySession(resetApplicationSession)
+    setFlow('entry')
+    setMetrics({
+      applicableQuestions: next.progress.total,
+      acceptedOcrFields: 0,
+      questionsAvoided: 0,
+      errorsOrConflictsDetected: 0,
+      startedAt: performance.now(),
+      completionSeconds: null,
+    })
     setStatus(sessionCopy[sessionRef.current.conversationLanguage].statusReady)
   }
 
   function confirmSample() {
     applySession(confirmApplication)
+    setMetrics((current) => ({
+      ...current,
+      completionSeconds: Math.max(0, (performance.now() - current.startedAt) / 1000),
+    }))
     setActive(false)
     setStatus(copy.confirmedTitle)
   }
@@ -382,6 +475,41 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
     isFieldApplicable(field, session.fieldStates) || (field.classification === 'calculated' && session.fieldStates[field.id]?.value != null),
   )
 
+  if (flow === 'entry') {
+    return (
+      <div className="page-container simple-page public-application-entry">
+        <p className="section-kicker">{copy.demoTitle}</p>
+        <h1>{copy.startOptionsTitle}</h1>
+        <p>{copy.startOptionsIntro}</p>
+        <StatusMessage>{copy.demoNotice}</StatusMessage>
+        <div className="public-entry-options" role="group" aria-label={copy.startOptionsTitle}>
+          <button type="button" className="button button-primary" onClick={openDocumentFlow}>{copy.scanDocumentOption}</button>
+          <button type="button" className="button button-secondary" onClick={startConversation}>{copy.voiceOption}</button>
+          <button type="button" className="button button-secondary" onClick={startTextAnswers}>{copy.textOption}</button>
+        </div>
+      </div>
+    )
+  }
+
+  if (flow === 'document') {
+    return (
+      <div className="page-container">
+        <p>{copy.resetPrivacyNotice}</p>
+        <button type="button" className="button button-quiet" onClick={resetSession}>{copy.resetSession}</button>
+        <DocumentCapture
+          key={session.sessionId}
+          language={session.conversationLanguage}
+          template={session.template}
+          sessionId={session.sessionId}
+          getCurrentSessionId={() => sessionRef.current.sessionId}
+          fieldStates={session.fieldStates}
+          onAccept={acceptReviewedDocumentValues}
+          onContinueWithoutDocument={continueWithoutDocument}
+        />
+      </div>
+    )
+  }
+
   return (
     <div className="page-container experience-layout conversation-layout">
       <aside className="experience-aside">
@@ -404,6 +532,7 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
           <progress aria-label={copy.progress} max={Math.max(session.progress.total, 1)} value={session.progress.completed} />
         </div>
         <button type="button" className="button button-quiet" onClick={resetSession}>{copy.resetSession}</button>
+        <button type="button" className="button button-secondary" onClick={openDocumentFlow}>{copy.scanAnotherDocument}</button>
 
         {session.phase === 'confirmed' ? (
           <>
@@ -412,8 +541,25 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
               <div key={field.id}>
                 <dt>{localizedText(field.label, session.conversationLanguage)}</dt>
                 <dd lang={session.conversationLanguage}>{session.finalConfirmation?.answers[field.id] || copy.missingValue}</dd>
+                <dd>{sourceLabel(session.fieldStates[field.id]?.provenance ?? null, session.conversationLanguage)}</dd>
+                {session.fieldStates[field.id]?.acceptedCandidate?.evidence && (
+                  <dd>
+                    {copy.documentEvidenceSource}: {session.fieldStates[field.id]?.acceptedCandidate?.evidence?.sourceDocumentId}
+                    <br />{copy.originalOcrValue}: {session.fieldStates[field.id]?.acceptedCandidate?.evidence?.originalValue}
+                  </dd>
+                )}
               </div>
             ))}</dl>
+            <section className="session-metrics" aria-labelledby="session-metrics-title">
+              <h2 id="session-metrics-title">{copy.metricsTitle}</h2>
+              <dl>
+                <div><dt>{copy.metricsApplicable}</dt><dd>{metrics.applicableQuestions}</dd></div>
+                <div><dt>{copy.metricsOcrAccepted}</dt><dd>{metrics.acceptedOcrFields}</dd></div>
+                <div><dt>{copy.metricsAvoided}</dt><dd>{metrics.questionsAvoided}</dd></div>
+                <div><dt>{copy.metricsIssues}</dt><dd>{metrics.errorsOrConflictsDetected}</dd></div>
+                <div><dt>{copy.metricsDuration}</dt><dd>{metrics.completionSeconds?.toFixed(1) ?? '—'}</dd></div>
+              </dl>
+            </section>
             <button type="button" className="button button-secondary" onClick={() => applySession(reopenApplicationReview)}>{copy.editAnswer}</button>
           </>
         ) : session.phase === 'review' ? (
@@ -428,16 +574,29 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
                 return (
                   <div className="conversation-review-field" key={field.id}>
                     <label htmlFor={inputId}>{localizedText(field.label, session.conversationLanguage)}</label>
-                    <input
-                      id={inputId}
-                      value={state.value ?? ''}
-                      inputMode={field.type === 'number' || field.type === 'currency' ? 'numeric' : 'text'}
-                      aria-invalid={invalid}
-                      aria-describedby={`${inputId}-help${invalid ? ` ${validationId}` : ''}`}
-                      onChange={(event) => applySession((current) => updateSessionField(current, field.id, event.target.value))}
-                    />
+                    {field.choices ? (
+                      <select id={inputId} value={state.value ?? ''} disabled={field.classification === 'calculated' || field.type === 'calculated'} aria-invalid={invalid} aria-describedby={`${inputId}-help${invalid ? ` ${validationId}` : ''}`} onChange={(event) => applySession((current) => updateSessionField(current, field.id, event.target.value))}>
+                        <option value="">{copy.missingValue}</option>
+                        {field.choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
+                      </select>
+                    ) : (
+                      <input
+                        id={inputId}
+                        type={field.type === 'date' ? 'date' : 'text'}
+                        value={state.value ?? ''}
+                        inputMode={field.type === 'number' || field.type === 'currency' ? 'numeric' : 'text'}
+                        readOnly={field.classification === 'calculated' || field.type === 'calculated'}
+                        aria-readonly={field.classification === 'calculated' || field.type === 'calculated'}
+                        aria-invalid={invalid}
+                        aria-describedby={`${inputId}-help${invalid ? ` ${validationId}` : ''}`}
+                        onChange={(event) => applySession((current) => updateSessionField(current, field.id, event.target.value))}
+                      />
+                    )}
                     <small id={`${inputId}-help`} lang={session.conversationLanguage}>{localizedText(field.help, session.conversationLanguage)}</small>
                     <small>{sourceLabel(state.provenance, session.conversationLanguage)}</small>
+                    {state.acceptedCandidate?.evidence && (
+                      <small>{copy.documentEvidenceSource}: {state.acceptedCandidate.evidence.sourceDocumentId}; {copy.originalOcrValue}: {state.acceptedCandidate.evidence.originalValue}</small>
+                    )}
                     {invalid && <small id={validationId} role="alert">{state.validation.status === 'ambiguous' ? copy.validationAmbiguous : copy.validationInvalid}</small>}
                   </div>
                 )
@@ -482,14 +641,21 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
                 {mode === 'text' && (
                   <form className="conversation-text-form" onSubmit={(event) => { event.preventDefault(); submitTextAnswer() }}>
                     <label className="answer-label" htmlFor="conversation-answer">{copy.answerLabel}</label>
-                    <textarea
-                      id="conversation-answer"
-                      lang={session.conversationLanguage}
-                      inputMode={currentField.type === 'number' || currentField.type === 'currency' ? 'numeric' : 'text'}
-                      value={textDraft}
-                      onChange={(event) => setTextDraft(event.target.value)}
-                      aria-describedby="conversation-answer-help"
-                    />
+                    {currentField.choices ? (
+                      <select id="conversation-answer" lang={session.conversationLanguage} value={textDraft} onChange={(event) => setTextDraft(event.target.value)} aria-describedby="conversation-answer-help">
+                        <option value="">{copy.missingValue}</option>
+                        {currentField.choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
+                      </select>
+                    ) : (
+                      <textarea
+                        id="conversation-answer"
+                        lang={session.conversationLanguage}
+                        inputMode={currentField.type === 'number' || currentField.type === 'currency' ? 'numeric' : 'text'}
+                        value={textDraft}
+                        onChange={(event) => setTextDraft(event.target.value)}
+                        aria-describedby="conversation-answer-help"
+                      />
+                    )}
                     <small id="conversation-answer-help" lang={session.conversationLanguage}>{localizedText(currentField.help, session.conversationLanguage)}</small>
                     <button className="button button-primary" type="submit" disabled={!textDraft.trim()}>{copy.submitResponse}</button>
                   </form>

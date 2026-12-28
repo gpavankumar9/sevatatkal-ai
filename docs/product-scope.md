@@ -7,7 +7,7 @@
 - **Mission:** Simplifying paperwork. Empowering every citizen.
 - **Positioning:** Accessible public services through QR, voice and document intelligence.
 
-The tagline and positioning describe the direction of the product, not the current feature set. QR scanning and OCR-based document intelligence are not implemented.
+The tagline and positioning describe the direction of the product, not the current feature set. QR scanning is not implemented. Browser-local OCR is available only in the fictional public demo and developer diagnostics; it is not connected to any real government application.
 
 ## Current prototype
 

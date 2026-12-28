@@ -38,6 +38,7 @@ export const completeTemplateSchema = z.object({
   }).optional(),
   fields: z.array(z.object({
     id: z.string().min(1),
+    documentField: z.enum(['name', 'dateOfBirth', 'gender', 'houseNumber', 'district', 'pinCode']).optional(),
     originalLabel: z.string().min(1),
     label: translation,
     question: translation,

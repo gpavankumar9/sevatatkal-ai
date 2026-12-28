@@ -1,5 +1,6 @@
 import type { InterfaceLanguage } from '../i18n'
 import { normalizeIndianDigits, parseIncomeAmount, reconcileAnnualIncome, type IncomeCategory, type IncomeReconciliationResult } from './income-reconciliation'
+import { normalizeSpokenAmount } from './spoken-number'
 import type { CompleteTemplate } from './form-contract'
 import { validateValue } from './validation'
 import type {
@@ -9,6 +10,7 @@ import type {
   ConversationFieldState,
   ConversationSession,
   ConversationTemplate,
+  OcrCandidateEvidence,
   ValueCandidate,
   ValueProvenance,
   ValueValidation,
@@ -16,8 +18,10 @@ import type {
 
 export type InitialSessionValues = Readonly<Record<string, { value: string; source: ValueProvenance }>>
 
+let sessionSequence = 0
+
 function fieldState(value: string | null, answered: boolean, source: ValueProvenance | null, validation: ValueValidation): ConversationFieldState {
-  return { value, answered, skipped: false, provenance: source, validation, candidates: [] }
+  return { value, answered, skipped: false, provenance: source, validation, candidates: [], acceptedCandidate: null }
 }
 
 function initialFieldState(): ConversationFieldState {
@@ -36,6 +40,7 @@ export function conversationTemplateFromComplete(template: CompleteTemplate): Co
     interactionLanguages: template.interactionLanguages,
     fields: template.fields.map((field) => ({
       id: field.id,
+      documentField: field.documentField,
       label: field.label,
       question: field.question,
       help: field.help,
@@ -73,7 +78,19 @@ function validateField(field: ConversationFieldDefinition, rawValue: string): Va
     max: field.max,
     choices: field.choices,
   })
+  if (result.status === 'valid' && field.type === 'date') {
+    const match = result.value.match(/^(\d{4})-(\d{2})-(\d{2})$/u)
+    if (!match) return { status: 'invalid', message: 'Enter a valid calendar date in YYYY-MM-DD format.' }
+    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+    if (date.getUTCFullYear() !== Number(match[1]) || date.getUTCMonth() !== Number(match[2]) - 1 || date.getUTCDate() !== Number(match[3])) {
+      return { status: 'invalid', message: 'Enter a valid calendar date in YYYY-MM-DD format.' }
+    }
+  }
   return { status: result.status, message: result.status === 'valid' ? null : result.message }
+}
+
+export function validateConversationFieldValue(field: ConversationFieldDefinition, rawValue: string): ValueValidation {
+  return validateField(field, rawValue)
 }
 
 function isFieldAnswered(state: ConversationFieldState): boolean {
@@ -90,6 +107,7 @@ function conditionMatches(condition: NonNullable<ConversationFieldDefinition['co
 }
 
 export function isFieldApplicable(field: ConversationFieldDefinition, states: Readonly<Record<string, ConversationFieldState>>): boolean {
+  if (field.type === 'calculated' || field.classification === 'calculated') return false
   if (field.classification !== 'applicant' && field.classification !== 'conditional') return false
   if (field.classification === 'conditional' && !field.conditions?.length) return false
   return (field.conditions ?? []).every((condition) => conditionMatches(condition, states))
@@ -206,11 +224,15 @@ export function createApplicationSession(
   for (const [fieldId, initial] of Object.entries(initialValues)) {
     const field = template.fields.find((item) => item.id === fieldId)
     if (!field) throw new Error(`Unknown field ${fieldId} in initial session values.`)
+    if (field.classification === 'calculated' || field.type === 'calculated') {
+      throw new Error(`Calculated field ${fieldId} cannot be initialized from an applicant value.`)
+    }
     const validation = validateField(field, initial.value)
     fieldStates[fieldId] = fieldState(initial.value, validation.status === 'valid', initial.source, validation)
   }
 
   return refreshSession({
+    sessionId: `demo-session-${++sessionSequence}`,
     selectedTemplateId: template.templateId,
     template,
     conversationLanguage,
@@ -247,8 +269,22 @@ export function submitSessionAnswer(session: ConversationSession, value: string,
   const field = session.template.fields.find((item) => item.id === session.currentQuestionId)
   if (!field) throw new Error(`Unknown current question ${session.currentQuestionId}.`)
 
-  const validation = validateField(field, value)
-  const state = fieldState(validation.status === 'valid' ? value.trim() : value, validation.status === 'valid', validation.status === 'valid' && value.trim() ? source : null, validation)
+  let submittedValue = value
+  let validation: ValueValidation | undefined
+  if (source === 'voice' && field.type === 'currency') {
+    const spoken = normalizeSpokenAmount(value, session.conversationLanguage)
+    if (spoken.status === 'numeric') submittedValue = spoken.value
+    else {
+      const clarification: Record<InterfaceLanguage, string> = {
+        'en-US': 'I could not reliably understand that amount. Say a supported number word or switch to typing digits.',
+        'te-IN': 'ఆ మొత్తాన్ని నమ్మకంగా అర్థం చేసుకోలేకపోయాను. మద్దతు ఉన్న సంఖ్యా పదాన్ని చెప్పండి లేదా అంకెలను టైప్ చేయండి.',
+        'hi-IN': 'राशि स्पष्ट रूप से समझ नहीं आई। समर्थित संख्या शब्द बोलें या अंक टाइप करें।',
+      }
+      validation = { status: 'invalid', message: clarification[session.conversationLanguage] }
+    }
+  }
+  if (validation === undefined) validation = validateField(field, submittedValue)
+  const state = fieldState(validation.status === 'valid' ? submittedValue.trim() : submittedValue, validation.status === 'valid', validation.status === 'valid' && submittedValue.trim() ? source : null, validation)
   const next = refreshSession({
     ...session,
     fieldStates: { ...session.fieldStates, [field.id]: state },
@@ -269,6 +305,7 @@ export function skipCurrentQuestion(session: ConversationSession): ConversationS
     validation: { status: 'valid', message: null },
     provenance: null,
     candidates: [],
+    acceptedCandidate: null,
   }
   return refreshSession({
     ...session,
@@ -289,6 +326,7 @@ export function updateSessionField(session: ConversationSession, fieldId: string
     validation,
     provenance: value.trim() ? 'manual-text' : null,
     candidates: [],
+    acceptedCandidate: null,
   }
   if (previous.validation.status === 'ambiguous' && !value.trim()) state.answered = false
   const next = refreshSession({
@@ -324,15 +362,21 @@ export function reopenApplicationReview(session: ConversationSession): Conversat
 
 export function proposeValueCandidates(session: ConversationSession, proposals: readonly ValueCandidate[]): ConversationSession {
   let states = { ...session.fieldStates }
+  const candidateIds = new Set(Object.values(states).flatMap((state) => state.candidates.map((candidate) => candidate.id)))
   for (const proposal of proposals) {
+    if (candidateIds.has(proposal.id)) throw new Error(`Duplicate value candidate ID ${proposal.id}.`)
+    candidateIds.add(proposal.id)
     const field = session.template.fields.find((item) => item.id === proposal.fieldId)
     if (!field || !isFieldApplicable(field, states)) throw new Error(`Candidate field ${proposal.fieldId} is not applicable.`)
     const validation = validateField(field, proposal.value)
     if (validation.status !== 'valid') throw new Error(`Candidate ${proposal.id} is invalid for ${proposal.fieldId}.`)
+    if (proposal.evidence && proposal.evidence.validationStatus !== 'valid') {
+      throw new Error(`Candidate ${proposal.id} has unresolved document validation.`)
+    }
     const state = states[field.id]
     const candidates = [...state.candidates, proposal]
     const conflictingValues = new Set(candidates.map((candidate) => candidate.value.trim()))
-    const conflictsWithAnswer = state.answered && state.value !== proposal.value.trim()
+    const conflictsWithAnswer = state.value !== null && state.value.trim() !== proposal.value.trim()
     const hasConflict = conflictingValues.size > 1 || conflictsWithAnswer
     states = {
       ...states,
@@ -364,6 +408,7 @@ export function acceptValueCandidate(session: ConversationSession, candidateId: 
     validation,
     provenance: candidate.source,
     candidates: [],
+    acceptedCandidate: candidate,
   }
   return triggerIncomeClarification(refreshSession({
     ...session,
@@ -372,9 +417,66 @@ export function acceptValueCandidate(session: ConversationSession, candidateId: 
   }))
 }
 
-export async function collectValueCandidates(session: ConversationSession, provider: CandidateValueProvider): Promise<ConversationSession> {
+export function acceptValueCandidates(
+  session: ConversationSession,
+  proposals: readonly ValueCandidate[],
+  replaceExistingFieldIds: readonly string[] = [],
+): ConversationSession {
+  if (!proposals.length) return session
+  const candidateIds = new Set<string>()
+  const fieldIds = new Set<string>()
+  const replaceExisting = new Set(replaceExistingFieldIds)
+  for (const proposal of proposals) {
+    if (candidateIds.has(proposal.id)) throw new Error(`Duplicate value candidate ID ${proposal.id}.`)
+    if (fieldIds.has(proposal.fieldId)) throw new Error(`Bulk acceptance requires one selected candidate per field: ${proposal.fieldId}.`)
+    candidateIds.add(proposal.id)
+    fieldIds.add(proposal.fieldId)
+    const state = session.fieldStates[proposal.fieldId]
+    if (state?.value !== null && state?.value !== undefined && state.value.trim() !== proposal.value.trim() && !replaceExisting.has(proposal.fieldId)) {
+      throw new Error(`Explicit replacement approval is required for ${proposal.fieldId}.`)
+    }
+  }
+  if ([...replaceExisting].some((fieldId) => !fieldIds.has(fieldId))) {
+    throw new Error('Replacement approval must target a selected candidate field.')
+  }
+
+  let next = proposeValueCandidates(session, proposals)
+  for (const proposal of proposals) {
+    const existing = session.fieldStates[proposal.fieldId]
+    if (existing?.value !== null && existing?.value !== undefined && existing.value.trim() === proposal.value.trim()) continue
+    next = acceptValueCandidate(next, proposal.id)
+  }
+
+  const cleanedStates: Record<string, ConversationFieldState> = { ...next.fieldStates }
+  for (const [fieldId, state] of Object.entries(cleanedStates)) {
+    if (!state.candidates.length) continue
+    const field = session.template.fields.find((item) => item.id === fieldId)
+    cleanedStates[fieldId] = {
+      ...state,
+      candidates: [],
+      validation: state.value !== null && field
+        ? validateField(field, state.value)
+        : state.validation.status === 'ambiguous'
+          ? { status: 'missing', message: null }
+          : state.validation,
+    }
+  }
+  return refreshSession({
+    ...next,
+    fieldStates: cleanedStates,
+    ...invalidateConfirmation(),
+  })
+}
+
+export async function collectValueCandidates(
+  session: ConversationSession,
+  provider: CandidateValueProvider,
+  getCurrentSession: () => ConversationSession,
+): Promise<ConversationSession> {
   const candidates = await provider.propose({ template: session.template, session })
-  return proposeValueCandidates(session, candidates)
+  const current = getCurrentSession()
+  if (current.sessionId !== session.sessionId || current !== session) return current
+  return proposeValueCandidates(current, candidates)
 }
 
 export function isApplicationConfirmable(session: ConversationSession): boolean {
@@ -382,24 +484,28 @@ export function isApplicationConfirmable(session: ConversationSession): boolean 
     && session.missingFieldIds.length === 0
     && session.invalidFieldIds.length === 0
     && session.ambiguousFieldIds.length === 0
-    && session.incomeReconciliation?.matchesDeclared !== false
+    && (session.incomeReconciliation === null
+      || (session.incomeReconciliation.status === 'ready' && session.incomeReconciliation.matchesDeclared === true))
 }
 
 export function confirmApplication(session: ConversationSession): ConversationSession {
   if (!isApplicationConfirmable(session)) throw new Error('Resolve missing, invalid, ambiguous, or unreconciled fields before final confirmation.')
   const answers: Record<string, string> = {}
   const provenance: Record<string, ValueProvenance | null> = {}
+  const documentEvidence: Record<string, OcrCandidateEvidence | null> = {}
   for (const field of session.template.fields) {
     const state = session.fieldStates[field.id]
     if (state?.answered && state.validation.status === 'valid' && state.value !== null) {
       answers[field.id] = state.value
       provenance[field.id] = state.provenance
+      documentEvidence[field.id] = state.acceptedCandidate?.evidence ?? null
     }
   }
   const finalConfirmation: ApplicationConfirmation = Object.freeze({
     status: 'confirmed',
     answers: Object.freeze(answers),
     provenance: Object.freeze(provenance),
+    documentEvidence: Object.freeze(documentEvidence),
   })
   return { ...session, phase: 'confirmed', currentQuestionId: null, pendingClarification: null, finalConfirmation }
 }

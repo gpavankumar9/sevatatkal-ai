@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   acceptValueCandidate,
+  acceptValueCandidates,
   attachGeneratedPdfSnapshot,
+  collectValueCandidates,
   confirmApplication,
   createApplicationSession,
   isApplicationConfirmable,
@@ -17,6 +19,13 @@ import { fictionalDemoTemplate } from '../../src/templates/demo'
 
 function answer(session: ReturnType<typeof createApplicationSession>, value: string) {
   return submitSessionAnswer(session, value, 'manual-text')
+}
+
+function completeDemo(session: ReturnType<typeof createApplicationSession>) {
+  for (const value of ['Alice Example', '1992-02-14', 'Woman', '17', 'Demo District', '000000', 'Boston', '45', '0']) {
+    session = answer(session, value)
+  }
+  return session
 }
 
 function conditionalTemplate(): ConversationTemplate {
@@ -97,8 +106,8 @@ describe('application session engine', () => {
     expect(session.selectedTemplateId).toBe('fictional-demo')
     expect(session.conversationLanguage).toBe('te-IN')
     expect(session.documentLanguage).toBe('en-US')
-    expect(session.currentQuestionId).toBe('location')
-    expect(session.progress).toEqual({ completed: 1, total: 4 })
+    expect(session.currentQuestionId).toBe('dateOfBirth')
+    expect(session.progress).toEqual({ completed: 1, total: 9 })
     const switched = switchConversationLanguage(session, 'hi-IN')
     expect(switched.conversationLanguage).toBe('hi-IN')
     expect(switched.documentLanguage).toBe('en-US')
@@ -108,7 +117,13 @@ describe('application session engine', () => {
   it('validates input and automatically selects the next unanswered question', () => {
     let session = createApplicationSession(fictionalDemoTemplate, 'en-US')
     session = answer(session, 'Fictional Person')
-    expect(session.currentQuestionId).toBe('location')
+    expect(session.currentQuestionId).toBe('dateOfBirth')
+    session = answer(session, '1992-02-14')
+    expect(session.currentQuestionId).toBe('gender')
+    session = answer(session, 'Woman')
+    session = answer(session, '17')
+    session = answer(session, 'Demo District')
+    session = answer(session, '000000')
     session = answer(session, 'Hyderabad')
     expect(session.currentQuestionId).toBe('age')
     session = answer(session, '१२')
@@ -119,7 +134,7 @@ describe('application session engine', () => {
     expect(session.invalidFieldIds).toContain('income')
     session = answer(session, '0')
     expect(session.phase).toBe('review')
-    expect(session.progress).toEqual({ completed: 4, total: 4 })
+    expect(session.progress).toEqual({ completed: 9, total: 9 })
   })
 
   it('asks conditional questions only when their condition is met', () => {
@@ -153,9 +168,73 @@ describe('application session engine', () => {
     expect(session.provenance.name).toBe('ocr')
   })
 
+  it('bulk accepts reviewed document candidates atomically and preserves existing values without replacement approval', () => {
+    const session = createApplicationSession(fictionalDemoTemplate, 'en-US', {
+      name: { value: 'Typed Example', source: 'manual-text' },
+    })
+    const candidate: ValueCandidate = {
+      id: 'ocr-run-name-1',
+      fieldId: 'name',
+      value: 'Document Example',
+      source: 'ocr',
+      evidence: {
+        sourceType: 'ocr',
+        originalValue: 'Document Example',
+        normalizedValue: 'Document Example',
+        sourceDocumentId: 'doc-1',
+        ocrRunId: 'run-1',
+        validationStatus: 'valid',
+        documentConfidence: { scope: 'document', score: 93 },
+        editedByUser: false,
+      },
+    }
+    expect(() => acceptValueCandidates(session, [candidate])).toThrow('Explicit replacement approval')
+    expect(session.draftAnswers.name).toBe('Typed Example')
+
+    const accepted = acceptValueCandidates(session, [candidate], ['name'])
+    expect(accepted.draftAnswers.name).toBe('Document Example')
+    expect(accepted.provenance.name).toBe('ocr')
+    expect(accepted.fieldStates.name?.acceptedCandidate?.evidence).toMatchObject({
+      sourceDocumentId: 'doc-1',
+      ocrRunId: 'run-1',
+      documentConfidence: { scope: 'document', score: 93 },
+    })
+    expect(accepted.currentQuestionId).toBe('dateOfBirth')
+  })
+
+  it('rejects duplicate candidate IDs and multiple bulk values for one field', () => {
+    const session = createApplicationSession(fictionalDemoTemplate, 'en-US')
+    const candidate: ValueCandidate = { id: 'same-id', fieldId: 'name', value: 'Example', source: 'ocr' }
+    expect(() => acceptValueCandidates(session, [candidate, candidate])).toThrow('Duplicate value candidate ID')
+    expect(() => acceptValueCandidates(session, [candidate, { ...candidate, id: 'other-id', value: 'Other' }])).toThrow('one selected candidate per field')
+  })
+
+  it('invalidates final confirmation after a reviewed document replacement', () => {
+    let session = confirmApplication(completeDemo(createApplicationSession(fictionalDemoTemplate, 'en-US')))
+    const candidate: ValueCandidate = { id: 'after-confirmation', fieldId: 'name', value: 'Updated Example', source: 'ocr' }
+    session = acceptValueCandidates(session, [candidate], ['name'])
+    expect(session.finalConfirmation).toBeNull()
+    expect(session.generatedPdfSnapshot).toBeNull()
+    expect(session.phase).toBe('review')
+  })
+
+  it('ignores asynchronous provider candidates after the session object changes', async () => {
+    const session = createApplicationSession(fictionalDemoTemplate, 'en-US')
+    let current = session
+    let resolveCandidates: ((candidates: readonly ValueCandidate[]) => void) | null = null
+    const pending = collectValueCandidates(session, {
+      propose: () => new Promise((resolve) => { resolveCandidates = resolve }),
+    }, () => current)
+    current = answer(current, 'Manual Example')
+    resolveCandidates?.([{ id: 'late-name', fieldId: 'name', value: 'Late OCR', source: 'ocr' }])
+    const result = await pending
+    expect(result).toBe(current)
+    expect(result.draftAnswers.name).toBe('Manual Example')
+    expect(result.fieldStates.name?.candidates).toHaveLength(0)
+  })
+
   it('allows corrections after confirmation and invalidates confirmation and PDF bytes', () => {
-    let session = createApplicationSession(fictionalDemoTemplate, 'en-US')
-    for (const value of ['Alice Example', 'Boston', '45', '0']) session = answer(session, value)
+    let session = completeDemo(createApplicationSession(fictionalDemoTemplate, 'en-US'))
     session = confirmApplication(session)
     session = attachGeneratedPdfSnapshot(session, new Uint8Array([1, 2, 3]))
     expect(session.generatedPdfSnapshot).toEqual(new Uint8Array([1, 2, 3]))
@@ -174,6 +253,65 @@ describe('application session engine', () => {
     expect(session.conversationLanguage).toBe('hi-IN')
     expect(session.draftAnswers).toEqual({})
     expect(session.currentQuestionId).toBe('name')
+  })
+
+  it('keeps calculated fields read-only and refuses applicant initialization for them', () => {
+    const session = createApplicationSession(incomeTemplate(), 'en-US')
+    expect(() => updateSessionField(session, 'total', '10')).toThrow('not editable')
+    expect(() => createApplicationSession(incomeTemplate(), 'en-US', {
+      total: { value: '10', source: 'manual-text' },
+    })).toThrow('Calculated field total')
+  })
+
+  it('does not confirm when optional income reconciliation is incomplete', () => {
+    const template = {
+      ...incomeTemplate(),
+      fields: incomeTemplate().fields.map((field) => ({ ...field, required: 'optional' as const })),
+    }
+    const initialValues = Object.fromEntries(template.fields
+      .filter((field) => field.classification !== 'calculated')
+      .map((field) => [field.id, { value: '', source: 'manual-text' as const }]))
+    const session = createApplicationSession(template, 'en-US', initialValues)
+    expect(session.phase).toBe('review')
+    expect(session.incomeReconciliation?.status).toBe('incomplete')
+    expect(isApplicationConfirmable(session)).toBe(false)
+  })
+
+  it('normalizes bounded spoken income amounts in each supported conversation language', () => {
+    const answers: Record<string, { value: string; source: 'manual-text' }> = {
+      name: { value: 'Fictional Example', source: 'manual-text' },
+      dateOfBirth: { value: '1992-02-14', source: 'manual-text' },
+      gender: { value: 'Woman', source: 'manual-text' },
+      houseNumber: { value: '17', source: 'manual-text' },
+      district: { value: 'Example District', source: 'manual-text' },
+      pinCode: { value: '000000', source: 'manual-text' },
+      location: { value: 'Sample Town', source: 'manual-text' },
+      age: { value: '40', source: 'manual-text' },
+    }
+    for (const [language, spokenAmount] of [['en-US', 'twenty five'], ['hi-IN', 'पाँच'], ['te-IN', 'పది']] as const) {
+      const session = createApplicationSession(fictionalDemoTemplate, language, answers)
+      const next = submitSessionAnswer(session, spokenAmount, 'voice')
+      expect(next.draftAnswers.income).toBe(language === 'en-US' ? '25' : language === 'hi-IN' ? '5' : '10')
+      expect(next.provenance.income).toBe('voice')
+    }
+  })
+
+  it('asks for clarification instead of guessing unsupported spoken amounts', () => {
+    const values = {
+      name: { value: 'Fictional Example', source: 'manual-text' as const },
+      dateOfBirth: { value: '1992-02-14', source: 'manual-text' as const },
+      gender: { value: 'Woman', source: 'manual-text' as const },
+      houseNumber: { value: '17', source: 'manual-text' as const },
+      district: { value: 'Example District', source: 'manual-text' as const },
+      pinCode: { value: '000000', source: 'manual-text' as const },
+      location: { value: 'Sample Town', source: 'manual-text' as const },
+      age: { value: '40', source: 'manual-text' as const },
+    }
+    const session = createApplicationSession(fictionalDemoTemplate, 'en-US', values)
+    const next = submitSessionAnswer(session, 'one hundred', 'voice')
+    expect(next.currentQuestionId).toBe('income')
+    expect(next.validation.income).toMatchObject({ status: 'invalid' })
+    expect(next.validation.income?.message).toContain('could not reliably understand')
   })
 })
 
@@ -201,6 +339,21 @@ describe('income reconciliation', () => {
     expect(result.matchesDeclared).toBe(false)
     expect(result.discrepancy).toBe(-100)
     expect(reconcileAnnualIncome({ categories: { ...categories, other: { value: null, applicable: true } }, declaredAnnualIncome: '900' }).calculatedTotal).toBeNull()
+  })
+
+  it('rejects a calculated total that exceeds safe integer precision', () => {
+    const maximum = String(Number.MAX_SAFE_INTEGER)
+    const categories = Object.fromEntries([
+      ['landAndBuildings', true],
+      ['business', true],
+      ['combinedSalary', true],
+      ['dailyWages', true],
+      ['other', true],
+    ].map(([category]) => [category, { value: maximum, applicable: true }])) as Parameters<typeof reconcileAnnualIncome>[0]['categories']
+    const result = reconcileAnnualIncome({ categories, declaredAnnualIncome: maximum })
+    expect(result.status).toBe('invalid')
+    expect(result.calculatedTotal).toBeNull()
+    expect(result.matchesDeclared).toBeNull()
   })
 
   it('asks once to clarify a declared-income discrepancy and blocks confirmation until reconciled', () => {

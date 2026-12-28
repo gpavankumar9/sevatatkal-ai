@@ -4,7 +4,7 @@
 
 **Simplifying paperwork. Empowering every citizen.**
 
-SevaTatkal AI is an independent Social Good prototype, positioned around accessible public services through QR, voice and document intelligence. The public experience offers one fictional, multilingual conversation demo. Browser-local OCR is available only in a developer diagnostics lab and does not fill public applications. QR entry is not implemented.
+SevaTatkal AI is an independent Social Good prototype, positioned around accessible public services through QR, voice and document intelligence. The public experience offers one fictional, multilingual demo with optional browser-local OCR, voice and text. OCR suggestions enter the shared session only after an explicit review; no real government application is enabled. QR entry is not implemented.
 
 The project is not affiliated with any government authority. It does not determine eligibility, submit government applications, or promise expedited approval. The enterprise-style design system is retained.
 
@@ -23,6 +23,7 @@ npm run lint
 npm run build
 npm run test
 npm run test:e2e
+npm run evaluate:ocr
 npm run inspect-pdfs
 npm run test:telangana-local
 ```
@@ -34,6 +35,7 @@ Government PDFs belong in ignored `local-forms/`; do not commit them. The Telang
 - Start voice explicitly; questions play before recognition starts. Final, non-empty results progress automatically.
 - Text entry is always available. Browser recognition and speech playback are detected independently; recognition may use an external provider and is not claimed to be local.
 - Answers, provenance, validation and review state stay in transient in-memory session state. Refresh or ending the session does not restore applicant data.
+- The fictional demo accepts fictional JPEG/PNG samples for browser-local OCR. Review and explicitly accept all selected values before they can answer demo questions; conflicting, invalid and unmapped values are not accepted automatically.
 - This prototype has no backend persistence, applicant analytics, or government submission. Use fictional information only.
 - Final confirmation is a prototype review, not a legal signature or government submission. Editing invalidates that confirmation and any associated PDF snapshot.
 
@@ -41,12 +43,12 @@ Government PDFs belong in ignored `local-forms/`; do not commit them. The Telang
 
 - `/` - product homepage
 - `/forms` and `/forms/:id` - form library and availability
-- `/apply/demo` - fictional sample; other IDs are gated or unavailable
+- `/apply/demo` - fictional sample with optional document scan, voice or text; other IDs are gated or unavailable
 - `/review`, `/complete`, `/help`, `/about`, `/privacy`
 - `/dev/readiness` - developer speech/PDF diagnostics and Telangana mapping lab
 - `/dev/document-intelligence` - developer-only browser-local OCR lab with fictional samples
 
-The developer diagnostics remain separate from the public conversation engine. The OCR lab accepts JPEG/PNG images or generated fictional samples, processes them in a local browser worker, and retains results only in page memory. It does not populate public fields or make real-form workflows verified or public-ready. OCR assets are prepared from installed packages by `predev` and `prebuild`; generated `public/ocr/` files are ignored by Git. See [Document Intelligence](docs/document-intelligence.md), the [Increment 2A validation guide](docs/increment-2a-validation.md), and the [OCR accuracy evaluation](docs/ocr-evaluation.md). Run `npm run evaluate:ocr` for the opt-in, real-browser fixture/configuration benchmark; it takes several minutes and runs local OCR only.
+The developer diagnostics remain separate from public session data. The public demo and developer OCR lab process JPEG/PNG images with a local browser worker and retain images and recognized text only in page memory. OCR assets are prepared from installed packages by `predev` and `prebuild`; generated `public/ocr/` files are ignored by Git. See [Document Intelligence](docs/document-intelligence.md), the [Increment 2A validation guide](docs/increment-2a-validation.md), [OCR accuracy evaluation](docs/ocr-evaluation.md), and [Increment 2B validation](docs/increment-2b-validation.md). Run `npm run evaluate:ocr` for the opt-in, real-browser fixture/configuration benchmark; it takes several minutes and runs local OCR only.
 
 ## Telangana readiness
 
@@ -54,4 +56,4 @@ The 21 existing coordinate mappings were preserved. Their status is limited to d
 
 ## Roadmap
 
-See [the product roadmap](docs/product-roadmap.md) for the completed 2A browser OCR lab, planned 2B extraction/session integration, 2C QR entry and gated Telangana verification, 3 Bihar/Massachusetts expansion, 4 impact/accessibility, and 5 AWS Amplify deployment and project submission. These are plans, not authorization to create AWS resources or enable public government workflows.
+See [the product roadmap](docs/product-roadmap.md) for completed 2A browser OCR and 2B reviewed document-to-session integration, planned 2C QR entry and gated Telangana verification, 3 Bihar/Massachusetts expansion, 4 impact/accessibility, and 5 AWS Amplify deployment and project submission. These plans are not authorization to create AWS resources or enable public government workflows.

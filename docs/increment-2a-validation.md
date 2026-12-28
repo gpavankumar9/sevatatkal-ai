@@ -52,4 +52,4 @@ These show the developer lab with the fictional English sample selected. They ar
 
 ## Increment 2B readiness
 
-The isolated local OCR lab, provider contracts and privacy lifecycle are in place. The corrected synthetic fixtures achieved strong exact-field results, but this does not establish real-world OCR reliability, and confidence is not calibrated. **Recommendation: proceed with Increment 2B design/prototyping only behind human review; do not automatically populate or accept OCR candidates.** Expand held-out photographed-document and manually reviewed Indic-language evaluation before relaxing that gate. Public government workflows remain gated.
+This validation report predates Increment 2B. Its recommendation was to proceed only behind human review, not to auto-accept OCR. Increment 2B implements that review-gated flow in the fictional demo; see [Increment 2B validation](increment-2b-validation.md). The corrected synthetic fixtures still do not establish real-world OCR reliability, confidence is not calibrated, and public government workflows remain gated.

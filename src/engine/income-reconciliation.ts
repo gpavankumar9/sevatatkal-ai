@@ -76,9 +76,9 @@ export function reconcileAnnualIncome(input: IncomeReconciliationInput): IncomeR
   const invalid = [...categoryValues, declaredAnnualIncome].some((value) => value.status === 'invalid')
   const allCategoriesKnown = categoryValues.every((value) => value.status === 'valid')
   const total = allCategoriesKnown
-    ? categoryValues.reduce((sum, value) => value.status === 'valid' ? sum + value.amount : sum, 0)
+    ? categoryValues.reduce((sum, value) => value.status === 'valid' ? sum + BigInt(value.amount) : sum, 0n)
     : null
-  const safeTotal = total !== null && Number.isSafeInteger(total) ? total : null
+  const safeTotal = total !== null && total <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(total) : null
   const totalOverflow = total !== null && safeTotal === null
   const matchesDeclared = safeTotal !== null && declaredAnnualIncome.status === 'valid'
     ? safeTotal === declaredAnnualIncome.amount
@@ -96,7 +96,11 @@ export function reconcileAnnualIncome(input: IncomeReconciliationInput): IncomeR
   }
 
   return {
-    status: invalid ? 'invalid' : allCategoriesKnown ? 'ready' : 'incomplete',
+    status: invalid
+      ? 'invalid'
+      : allCategoriesKnown && declaredAnnualIncome.status === 'valid'
+        ? 'ready'
+        : 'incomplete',
     categories,
     declaredAnnualIncome,
     calculatedTotal: safeTotal,

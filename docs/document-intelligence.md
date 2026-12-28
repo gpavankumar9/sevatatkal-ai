@@ -2,9 +2,9 @@
 
 ## Scope and boundary
 
-`/dev/document-intelligence` is a developer-only OCR lab. It accepts JPEG and PNG images, offers generated fictional fixtures, and runs Tesseract.js in a browser Web Worker. OCR is not connected to the public application session, does not create candidate values, and does not populate any form. Public real-form workflows remain gated. There is no QR feature, PDF input, cloud OCR API, backend, or applicant-data persistence.
+The public `/apply/demo` and developer `/dev/document-intelligence` routes share the Tesseract.js browser worker and image preparation. Public OCR is limited to the fictional demo: it creates untrusted document suggestions, not official application data. The user must inspect and explicitly accept selected valid values before the session uses them. All real-form workflows remain gated. There is no QR feature, PDF input, cloud OCR API, backend, or applicant-data persistence.
 
-Before file selection or camera input, the lab displays the fictional-only and browser-processing notice. It does not start speech recognition or request microphone access.
+Before public file selection or camera input, the UI warns: "Use fictional sample documents only. Do not upload real Aadhaar cards or sensitive personal documents. OCR processing takes place in this browser." Browser speech has separate privacy considerations and may use an external provider. OCR does not start speech recognition or request microphone access.
 
 ## Processing flow
 
@@ -14,9 +14,18 @@ Before file selection or camera input, the lab displays the fictional-only and b
 4. The user can set crop bounds and rotation. The image is cropped, rotated and downscaled to a maximum 2,600-pixel side in a canvas; a small-image and Laplacian sharpness heuristic provide non-calibrated quality warnings.
 5. A local worker loads the selected `eng`, `hin` and/or `tel` model files from this application's origin. `cacheMethod: 'none'` prevents Tesseract language-data caching.
 6. The actual engine result, language list, uncalibrated engine confidence, model-loading duration, recognition duration, image diagnostics, optional word bounds and typed status/error are validated with Zod. Text stays editable in the lab.
-7. Cancel, clear, refresh and leaving the route invalidate pending operations, release workers and revoke temporary object URLs.
+7. Public OCR maps only the fields explicitly supported by the selected template, then presents candidates, conflicts and validation warnings for consolidated review. One explicit bulk accept passes reviewed valid candidates to the session engine.
+8. Operations are guarded by session, document and run generation. Selecting another image, cancellation, retry, reset or route exit invalidates pending work; clear, refresh and unmount release workers and revoke temporary object URLs.
 
-Extracted text, images and OCR results are not logged, included in a URL, sent to analytics or transmitted in request bodies. Automated Playwright observation verified that extraction requests were same-origin and had no request body. Same-origin worker/WASM/model downloads are expected.
+Extracted text, images and OCR results are not logged, included in a URL, sent to analytics or transmitted in request bodies. Automated Playwright tests assert no applicant content is sent in requests. Same-origin worker/WASM/model downloads are expected.
+
+## Public field mapping and session contract
+
+`src/ocr/field-extraction.ts` parses bilingual labels separately from `src/ocr/document-field-mapper.ts`, which applies explicit `documentField` declarations in the demo template. The supported fields are full name, date of birth, gender, house number, district and PIN code. District is never treated as city, age is not inferred from birth date, and identity documents do not provide income.
+
+Each proposal carries a unique ID, target field, original OCR value, reviewed/normalized value, source document ID, OCR run ID, source type, validation state and document-scoped engine confidence. Document-level confidence is not a field-level probability. Equivalent recognized values may be grouped; values that differ remain conflicts. Different Indic/Latin-script name or district spellings are not transliterated, so a user must select or edit a candidate. Invalid, unresolved and unsupported values are excluded from bulk acceptance.
+
+The session engine stages a candidate batch before committing it, rejects duplicate IDs and multiple selected values for one field, applies shared field validation, preserves existing answers unless replacement is explicitly reviewed, retains provenance and invalidates previous final confirmation. Any failed batch leaves the original session unchanged. OCR results cannot decide field applicability or eligibility.
 
 ## Runtime assets and licensing
 
@@ -54,18 +63,4 @@ The real Tesseract engine was run in Playwright Chromium against generated fixtu
 
 These are measurements from the fixture-paired, one-worker Playwright evaluation, not a benchmark across machines. A later full browser-suite smoke run observed 620/1,751 ms (English), 344/2,659 ms (Hindi), and 403/2,307 ms (Telugu) for model/worker initialization and recognition; these separate-run timings vary with browser scheduling and cache state. Initialization is reported separately from recognition. The earlier Increment 2A Hindi/Telugu numbers were produced by positional fixture selection that did not match the sample order; Increment 2A.1 selects by fixture identity and supersedes those Indic measurements. These synthetic clean-document scores do not establish camera or real-document accuracy. See [the full OCR evaluation](ocr-evaluation.md) for field results, raw output, configuration sweeps and limits.
 
-## Increment 2B integration contract
-
-The shared session already exposes `CandidateValueProvider.propose(context)`, `ValueCandidate { id, fieldId, value, source, confidence? }`, `proposeValueCandidates()` and `acceptValueCandidate()`. OCR output should be mapped to proposals by a separately reviewed, typed mapper. Do not have the OCR provider mutate session fields.
-
-Before integration, resolve these cases explicitly:
-
-- **Confidence policy:** engine confidence is not calibrated; establish script/field-specific thresholds and retain human review.
-- **Duplicate candidate IDs:** generate deterministic unique IDs per OCR run/field and define replace-versus-append behavior.
-- **Conflicting values:** keep proposals visible and never overwrite existing confirmed/user-provided values automatically.
-- **Stale results:** associate async work with a session/run generation and ignore output after a newer scan, cancellation, route exit or reset.
-- **Reset cancellation:** cancel/terminate OCR on reset and invalidate any in-flight recognition before it can propose values.
-- **Confirmed values:** preserve user-confirmed values and require explicit user acceptance to replace one.
-- **Applicability and validation:** pass candidates through field validation and the shared engine's applicable-field rules; OCR cannot decide eligibility.
-
-No parts of that integration are implemented in Increment 2A.
+The general `CandidateValueProvider.propose(context)`, `proposeValueCandidates()` and `acceptValueCandidate()` APIs remain available. Public document integration uses the shared `ValueCandidate` provenance contract and atomic `acceptValueCandidates()` for one reviewed batch.

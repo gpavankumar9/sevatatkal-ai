@@ -134,19 +134,44 @@ function validateCrop(crop: CropSelection): void {
 type DecodedImage = { source: CanvasImageSource; width: number; height: number; close: () => void }
 
 async function decodeImage(file: File): Promise<DecodedImage> {
+  let objectUrl: string | null = null
   try {
     if (typeof createImageBitmap === 'function') {
       const bitmap = await createImageBitmap(file)
       return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() }
     }
-    const url = URL.createObjectURL(file)
+    objectUrl = URL.createObjectURL(file)
     const image = new Image()
-    image.src = url
+    image.src = objectUrl
     await image.decode()
-    return { source: image, width: image.naturalWidth, height: image.naturalHeight, close: () => URL.revokeObjectURL(url) }
+    return {
+      source: image,
+      width: image.naturalWidth,
+      height: image.naturalHeight,
+      close: () => {
+        if (objectUrl) URL.revokeObjectURL(objectUrl)
+      },
+    }
   } catch {
+    if (objectUrl) URL.revokeObjectURL(objectUrl)
     throw new ImageInputFailure('decode-failed')
   }
+}
+
+export async function inspectImageFile(
+  file: File,
+  maxDecodedPixels = DEFAULT_MAX_DECODED_PIXELS,
+): Promise<{ type: 'image/jpeg' | 'image/png'; width: number; height: number }> {
+  if (file.size > MAX_IMAGE_FILE_BYTES) throw new ImageInputFailure('file-too-large')
+  if (file.size <= 0) throw new ImageInputFailure('unsupported-file')
+  const contents = new Uint8Array(await file.arrayBuffer())
+  const type = validateImageHeader(file.type, file.size, contents.subarray(0, 8))
+  const dimensions = readEncodedImageDimensions(type, contents)
+  if (!dimensions || dimensions.width <= 0 || dimensions.height <= 0) {
+    throw new ImageInputFailure('decode-failed')
+  }
+  if (dimensions.width * dimensions.height > maxDecodedPixels) throw new ImageInputFailure('pixel-limit')
+  return { type, ...dimensions }
 }
 
 function sharpnessVariance(canvas: HTMLCanvasElement): number {
@@ -189,14 +214,7 @@ export async function prepareImageForOcr(
   const preprocessing = options.preprocessing ?? 'none'
   const upscaleFactor = options.upscaleFactor ?? 1
   validateCrop(crop)
-  if (file.size > MAX_IMAGE_FILE_BYTES) throw new ImageInputFailure('file-too-large')
-  if (file.size <= 0) throw new ImageInputFailure('unsupported-file')
-  const contents = new Uint8Array(await file.arrayBuffer())
-  const type = validateImageHeader(file.type, file.size, contents.subarray(0, 8))
-  const encodedDimensions = readEncodedImageDimensions(type, contents)
-  if (encodedDimensions && encodedDimensions.width * encodedDimensions.height > maxDecodedPixels) {
-    throw new ImageInputFailure('pixel-limit')
-  }
+  await inspectImageFile(file, maxDecodedPixels)
   const decoded = await decodeImage(file)
   try {
     if (decoded.width * decoded.height > maxDecodedPixels) throw new ImageInputFailure('pixel-limit')
