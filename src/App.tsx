@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { BrowserRouter, Link, Route, Routes, useParams } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import './App.css'
 import { AppFooter, AppHeader } from './components/Shell'
 import { ConversationalApplication } from './components/ConversationalApplication'
@@ -14,10 +14,12 @@ import { initialQrLanguage } from './qr/qr-service-registry'
 
 const TelanganaMappingLab = lazy(() => import('./diagnostics/TelanganaMappingLab'))
 const DocumentIntelligenceLab = lazy(() => import('./diagnostics/DocumentIntelligenceLab').then((module) => ({ default: module.DocumentIntelligenceLab })))
+const TelanganaPreparationJourney = lazy(() => import('./components/TelanganaPreparationJourney').then((module) => ({ default: module.TelanganaPreparationJourney })))
 
 const languageName: Record<string, string> = { 'te-IN': 'Telugu', 'hi-IN': 'Hindi', 'en-US': 'English' }
 
 function AppLayout() {
+  const location = useLocation()
   const [language, setLanguage] = useState<InterfaceLanguage>(() => initialQrLanguage(window.location.pathname, window.location.search))
   const sessionLanguageUpdater = useRef<((language: InterfaceLanguage) => void) | null>(null)
   const onLanguageChange = useCallback((next: InterfaceLanguage) => {
@@ -27,12 +29,16 @@ function AppLayout() {
   const registerLanguageUpdater = useCallback((updater: ((language: InterfaceLanguage) => void) | null) => {
     sessionLanguageUpdater.current = updater
   }, [])
+  const supportedLanguages: readonly InterfaceLanguage[] | undefined = location.pathname === '/dev/telangana-demo'
+    ? ['en-US', 'te-IN']
+    : undefined
+  const effectiveLanguage = supportedLanguages?.includes(language) ? language : supportedLanguages?.[0] ?? language
   useEffect(() => {
-    document.documentElement.lang = language
-  }, [language])
+    document.documentElement.lang = effectiveLanguage
+  }, [effectiveLanguage])
   return (
     <>
-      <AppHeader language={language} onLanguageChange={onLanguageChange} />
+      <AppHeader language={effectiveLanguage} onLanguageChange={onLanguageChange} supportedLanguages={supportedLanguages} />
       <main id="main-content">
         <Routes>
           <Route path="/" element={<Home language={language} />} />
@@ -47,6 +53,7 @@ function AppLayout() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/dev/readiness" element={<ReadinessPage />} />
+          <Route path="/dev/telangana-demo" element={<Suspense fallback={<p role="status">{effectiveLanguage === 'te-IN' ? 'తెలంగాణ అభివృద్ధి ప్రయోగాన్ని లోడ్ చేస్తోంది…' : 'Loading the Telangana development workflow…'}</p>}><TelanganaPreparationJourney conversationLanguage={effectiveLanguage} registerLanguageUpdater={registerLanguageUpdater} /></Suspense>} />
           <Route path="/dev/document-intelligence" element={<Suspense fallback={<p role="status">Loading document intelligence diagnostics…</p>}><DocumentIntelligenceLab /></Suspense>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
@@ -171,6 +178,7 @@ function ReadinessPage() {
     <div className="page-container dev-page">
       <header className="page-heading"><p className="section-kicker">Developer diagnostics</p><h1>Increment 0 readiness</h1></header>
       <Link className="button button-secondary" to="/dev/document-intelligence">Open Document Intelligence Lab</Link>
+      <Link className="button button-secondary" to="/dev/telangana-demo">Open Telangana fictional development walk-through</Link>
       <section className="diagnostic-card lab"><h2>Technical checks</h2><ul><li>React + TypeScript</li><li>PDF inspection utility</li><li>Synthetic PDF fixture</li><li>Amplify deployment pending approval</li></ul></section>
       <DiagnosticSession />
       <Suspense fallback={<p role="status">Loading mapping lab…</p>}><TelanganaMappingLab /></Suspense>

@@ -7,6 +7,7 @@ import {
   collectValueCandidates,
   confirmApplication,
   createApplicationSession,
+  isFieldApplicable,
   isApplicationConfirmable,
   proposeValueCandidates,
   resetApplicationSession,
@@ -17,6 +18,10 @@ import {
 import { parseIncomeAmount, reconcileAnnualIncome } from '../../src/engine/income-reconciliation'
 import type { ConversationTemplate, ValueCandidate } from '../../src/engine/session-types'
 import { fictionalDemoTemplate } from '../../src/templates/demo'
+import { createTelanganaConversationDemoTemplate } from '../../src/templates/telangana/conversation-demo'
+import { telanganaIncomeTemplate } from '../../src/templates/telangana/income-certificate'
+
+const telanganaConversationDemoTemplate = createTelanganaConversationDemoTemplate(telanganaIncomeTemplate)
 
 function answer(session: ReturnType<typeof createApplicationSession>, value: string) {
   return submitSessionAnswer(session, value, 'manual-text')
@@ -156,6 +161,13 @@ describe('application session engine', () => {
     expect(invalid.draftAnswers.age).toBeUndefined()
   })
 
+  it('rejects manually entered PIN codes that are not exactly six digits', () => {
+    let session = completeDemo(createApplicationSession(fictionalDemoTemplate, 'en-US'))
+    session = updateSessionField(session, 'pinCode', '12345')
+    expect(session.validation.pinCode).toEqual({ status: 'invalid', message: 'Enter exactly six digits for the PIN code.' })
+    expect(isApplicationConfirmable(session)).toBe(false)
+  })
+
   it('validates age against date of birth when a template requires both values', () => {
     const ageTemplate: ConversationTemplate = {
       ...fictionalDemoTemplate,
@@ -200,6 +212,63 @@ describe('application session engine', () => {
     session = updateSessionField(session, 'has-business', 'no')
     expect(session.fieldStates['business-income']?.value).toBeNull()
     expect(session.progress.total).toBe(1)
+  })
+
+  it('canonicalizes Telugu conditional-income answers and counts no-income categories only after explicit no', () => {
+    let session = createApplicationSession(telanganaConversationDemoTemplate, 'te-IN')
+    session = updateSessionField(session, 'business-income-present', 'కాదు')
+    expect(session.fieldStates['business-income-present']?.value).toBe('no')
+    expect(isFieldApplicable(telanganaConversationDemoTemplate.fields.find((field) => field.id === 'business-income')!, session.fieldStates)).toBe(false)
+    expect(session.incomeReconciliation?.categories.business).toEqual({ status: 'valid', amount: 0 })
+
+    session = updateSessionField(session, 'business-income-present', 'అవును')
+    expect(session.fieldStates['business-income-present']?.value).toBe('yes')
+    expect(isFieldApplicable(telanganaConversationDemoTemplate.fields.find((field) => field.id === 'business-income')!, session.fieldStates)).toBe(true)
+    expect(session.incomeReconciliation?.categories.business.status).toBe('missing')
+  })
+
+  it('blocks final confirmation until income words are supported and match the declared amount', () => {
+    const template: ConversationTemplate = {
+      ...fictionalDemoTemplate,
+      templateId: 'income-words-test',
+      fields: [
+        {
+          id: 'amount',
+          label: { 'en-US': 'Annual income in figures' },
+          question: { 'en-US': 'Enter the amount.' },
+          help: { 'en-US': 'Use digits.' },
+          type: 'currency',
+          required: 'required',
+          classification: 'applicant',
+          dependencies: [],
+        },
+        {
+          id: 'words',
+          label: { 'en-US': 'Annual income in words' },
+          question: { 'en-US': 'Enter the amount in words.' },
+          help: { 'en-US': 'Use English or Telugu number words.' },
+          type: 'text',
+          required: 'required',
+          classification: 'applicant',
+          dependencies: [],
+        },
+      ],
+      incomeWordsConsistency: { amountFieldId: 'amount', wordsFieldId: 'words' },
+    }
+
+    let session = createApplicationSession(template, 'en-US')
+    session = answer(session, '80000')
+    session = answer(session, 'Eighty thousand rupees only')
+    expect(session.incomeWordsConsistency).toEqual({ status: 'ready', matchesAmount: true, parsedAmount: 80000 })
+    expect(isApplicationConfirmable(session)).toBe(true)
+
+    session = updateSessionField(session, 'words', 'Seventy thousand')
+    expect(session.incomeWordsConsistency).toEqual({ status: 'ready', matchesAmount: false, parsedAmount: 70000 })
+    expect(isApplicationConfirmable(session)).toBe(false)
+
+    session = updateSessionField(session, 'words', 'approximately eighty thousand')
+    expect(session.incomeWordsConsistency?.status).toBe('invalid')
+    expect(isApplicationConfirmable(session)).toBe(false)
   })
 
   it('keeps conflicting candidate values as proposals until explicitly resolved', () => {

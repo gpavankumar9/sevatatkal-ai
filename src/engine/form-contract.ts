@@ -31,6 +31,7 @@ export const completeTemplateSchema = z.object({
   interactionLanguages: z.array(language).min(1),
   availability: z.enum(['pending', 'available']),
   pages: z.array(page).min(1),
+  acroFormFieldCount: z.number().int().nonnegative().optional(),
   incomeReconciliation: z.object({
     categoryFieldIds: incomeCategoryFieldIds,
     declaredFieldId: z.string().min(1),
@@ -57,7 +58,7 @@ export const completeTemplateSchema = z.object({
     dependencies: z.array(z.string()),
     conditions: z.array(z.object({
       fieldId: z.string().min(1),
-      operator: z.enum(['equals', 'not-equals', 'present']),
+      operator: z.enum(['equals', 'not-equals', 'present', 'positive']),
       value: z.string().min(1).optional(),
     })).optional(),
     conversation: z.object({
@@ -84,7 +85,7 @@ export const completeTemplateSchema = z.object({
       questionIds.add(field.conversation.questionId)
     }
     for (const condition of field.conditions ?? []) {
-      if ((condition.operator === 'present') === (condition.value !== undefined)) issue('Invalid conditional value')
+      if ((condition.operator === 'present' || condition.operator === 'positive') === (condition.value !== undefined)) issue('Invalid conditional value')
     }
     if (field.mapping && !['applicant', 'conditional'].includes(field.classification)) issue('Protected field cannot be mapped')
     if (field.dateKind && field.type !== 'date') issue('Date-of-birth semantics require a date field')

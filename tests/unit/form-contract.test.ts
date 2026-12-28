@@ -22,7 +22,9 @@ describe('government form contract', () => {
     expect(loaded?.templateId).toBe(formTemplateRegistry[0].templateId)
     expect(loaded?.availability).toBe('pending')
     expect(loaded?.fields).toHaveLength(25)
-    expect(loaded?.fields.filter((field) => field.mapping?.status === 'verified')).toHaveLength(21)
+    expect(loaded?.fields.filter((field) => field.mapping?.status === 'verified')).toHaveLength(0)
+    expect(loaded?.fields.filter((field) => field.mapping?.kind === 'coordinate')).toHaveLength(21)
+    expect(loaded?.fields.filter((field) => field.mapping?.kind === 'coordinate').every((field) => field.mapping?.status === 'pending')).toBe(true)
     expect(await loadDetailedTemplate('in-bihar-pension')).toBeNull()
   })
 
@@ -72,6 +74,12 @@ describe('PDF source and filling', () => {
     await expect(verifyPdfSource(bytes, template)).resolves.toBeUndefined()
     await expect(verifyPdfSource(bytes, { ...template, sha256: '0'.repeat(64) })).rejects.toThrow('checksum')
     await expect(verifyPdfSource(bytes, { ...template, pages: [{ width: 600, height: 792, rotation: 0 }] })).rejects.toThrow('dimensions')
+    const formDocument = await PDFDocument.create()
+    formDocument.addPage([612, 792])
+    formDocument.getForm().createTextField('unexpected')
+    const formBytes = await formDocument.save()
+    const formTemplate = { ...telanganaIncomeTemplate, sha256: createHash('sha256').update(formBytes).digest('hex') }
+    await expect(verifyPdfSource(formBytes, formTemplate)).rejects.toThrow('AcroForm field count')
     const pending = { ...template, incomeReconciliation: undefined, fields: [{ ...template.fields[0], mapping: null }] }
     await expect(fillVerifiedPdf(bytes, pending, confirmPdfAnswers({ gender: 'test' }))).rejects.toThrow('not verified')
     const output = await fillVerifiedPdf(bytes, template, confirmPdfAnswers({}))
@@ -156,7 +164,7 @@ describe('PDF source and filling', () => {
       { ...base, id: 'check', type: 'boolean' as const, mapping: { kind: 'acroform' as const, name: 'check', status: 'verified' as const } },
       { ...base, id: 'option', type: 'single-choice' as const, choices: ['first', 'second'], mapping: { kind: 'acroform' as const, name: 'option', status: 'verified' as const } },
     ]
-    const template = { ...telanganaIncomeTemplate, sha256, incomeReconciliation: undefined, fields }
+    const template = { ...telanganaIncomeTemplate, sha256, acroFormFieldCount: 3, incomeReconciliation: undefined, fields }
     const filled = await PDFDocument.load(await fillVerifiedPdf(bytes, template, confirmPdfAnswers({ person: 'Example', check: 'true', option: 'second' })))
     expect(filled.getForm().getTextField('person').getText()).toBe('Example')
     expect(filled.getForm().getCheckBox('check').isChecked()).toBe(true)

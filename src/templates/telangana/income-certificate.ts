@@ -1,11 +1,11 @@
 import { completeTemplateSchema } from '../../engine/form-contract'
 
 const applicantFields = [
-  { id: 'gender', originalLabel: 'లింగము', en: 'Gender', te: 'లింగము', q: 'What is your gender?', tq: 'మీ లింగం ఏమిటి?', x: 150, y: 476, width: 65 },
-  { id: 'date-of-birth', originalLabel: 'పుట్టిన తేది', en: 'Date of birth', te: 'పుట్టిన తేది', q: 'What is your date of birth?', tq: 'మీ పుట్టిన తేదీ ఏమిటి?', x: 275, y: 476, width: 45 },
+  { id: 'gender', documentField: 'gender', originalLabel: 'లింగము', en: 'Gender', te: 'లింగము', q: 'What is your gender?', tq: 'మీ లింగం ఏమిటి?', x: 150, y: 476, width: 65 },
+  { id: 'date-of-birth', documentField: 'dateOfBirth', originalLabel: 'పుట్టిన తేది', en: 'Date of birth', te: 'పుట్టిన తేది', q: 'What is your date of birth?', tq: 'మీ పుట్టిన తేదీ ఏమిటి?', x: 275, y: 476, width: 45 },
   { id: 'locality-landmark', originalLabel: 'లోకాలిటీ / ల్యాండ్ మార్క్', en: 'Locality or landmark', te: 'ప్రాంతం లేదా గుర్తింపు స్థలం', q: 'What is your locality or a nearby landmark?', tq: 'మీ ప్రాంతం లేదా దగ్గరలో ఉన్న గుర్తింపు స్థలం ఏమిటి?', x: 425, y: 476, width: 75 },
-  { id: 'district', originalLabel: 'జిల్లా', en: 'District', te: 'జిల్లా', q: 'What is your district?', tq: 'మీ జిల్లా ఏమిటి?', x: 140, y: 452, width: 75 },
-  { id: 'pin-code', originalLabel: 'పిన్ కోడ్', en: 'PIN code', te: 'పిన్ కోడ్', q: 'What is your PIN code?', tq: 'మీ పిన్ కోడ్ ఏమిటి?', x: 270, y: 452, width: 65 },
+  { id: 'district', documentField: 'district', originalLabel: 'జిల్లా', en: 'District', te: 'జిల్లా', q: 'What is your district?', tq: 'మీ జిల్లా ఏమిటి?', x: 140, y: 452, width: 75 },
+  { id: 'pin-code', documentField: 'pinCode', originalLabel: 'పిన్ కోడ్', en: 'PIN code', te: 'పిన్ కోడ్', q: 'What is your PIN code?', tq: 'మీ పిన్ కోడ్ ఏమిటి?', x: 270, y: 452, width: 65 },
 ] as const
 
 const preliminaryFields = [
@@ -13,7 +13,7 @@ const preliminaryFields = [
   { id: 'opening-blank-2', label: 'Opening sentence: second name blank (role unverified)', te: 'మొదటి వాక్యంలో రెండవ పేరు ఖాళీ (పాత్ర ధృవీకరించలేదు)', type: 'text', classification: 'applicant', candidate: { x: 310, y: 635, width: 125 } },
   { id: 'mandal', label: 'Mandal', te: 'మండలం', type: 'address', classification: 'applicant', candidate: { x: 225, y: 616, width: 145 } },
   { id: 'ward-village', label: 'Ward or village', te: 'వార్డు లేదా గ్రామం', type: 'address', classification: 'applicant', candidate: { x: 445, y: 616, width: 50 } },
-  { id: 'house-number', label: 'House number', te: 'ఇంటి నంబర్', type: 'address', classification: 'applicant', candidate: { x: 265, y: 596, width: 135 } },
+  { id: 'house-number', documentField: 'houseNumber', label: 'House number', te: 'ఇంటి నంబర్', type: 'address', classification: 'applicant', candidate: { x: 265, y: 596, width: 135 } },
   { id: 'ration-card-number', label: 'Ration card number', te: 'రేషన్ కార్డు నంబర్', type: 'text', classification: 'applicant', candidate: { x: 215, y: 576, width: 115 } },
   { id: 'annual-income-figures', label: 'Annual income in figures', te: 'వార్షిక ఆదాయం అంకెలలో', type: 'currency', classification: 'applicant', candidate: { x: 395, y: 555, width: 95 } },
   { id: 'annual-income-words', label: 'Annual income in words', te: 'వార్షిక ఆదాయం అక్షరాలలో', type: 'text', classification: 'applicant', candidate: { x: 170, y: 536, width: 195 } },
@@ -72,9 +72,9 @@ const printedLabels: Readonly<Record<string, string>> = {
 
 export const telanganaIncomeTemplate = completeTemplateSchema.parse({
   templateId: 'in-telangana-income-certificate',
-  version: '0.1-pending',
+  version: '0.2-pending',
   title: 'Telangana Income Certificate',
-  description: 'Preliminary developer-only mapping of the Telangana income certificate application.',
+  description: 'Preliminary developer-only field inventory; no coordinate mapping is independently verified.',
   country: 'India',
   region: 'Telangana',
   authority: 'Telangana CCLA / MeeSeva',
@@ -84,6 +84,7 @@ export const telanganaIncomeTemplate = completeTemplateSchema.parse({
   interactionLanguages: ['te-IN', 'en-US'],
   availability: 'pending',
   pages: [{ width: 612, height: 792, rotation: 0 }],
+  acroFormFieldCount: 0,
   incomeReconciliation: {
     categoryFieldIds: {
       landAndBuildings: 'land-building-income',
@@ -97,6 +98,7 @@ export const telanganaIncomeTemplate = completeTemplateSchema.parse({
   },
   fields: [...applicantFields.map((field, order) => ({
     id: field.id,
+    documentField: 'documentField' in field ? field.documentField : undefined,
     originalLabel: field.originalLabel,
     label: { 'en-US': field.en, 'te-IN': field.te },
     question: { 'en-US': field.q, 'te-IN': field.tq },
@@ -109,9 +111,10 @@ export const telanganaIncomeTemplate = completeTemplateSchema.parse({
     order,
     outputLanguage: null,
     conversionReview: true,
-    mapping: { kind: 'coordinate', pageIndex: 0, x: field.x, y: field.y, width: field.width, height: 12, fontSize: 8, alignment: 'left', status: 'verified' },
+    mapping: { kind: 'coordinate', pageIndex: 0, x: field.x, y: field.y, width: field.width, height: 12, fontSize: 8, alignment: 'left', status: 'pending' },
   })), ...preliminaryFields.map((field, index) => ({
     id: field.id,
+    documentField: 'documentField' in field ? field.documentField : undefined,
     originalLabel: printedLabels[field.id] ?? `Visual context: ${field.label} (transcription pending)`,
     label: { 'en-US': field.label, 'te-IN': field.te },
     question: { 'en-US': questions[field.id]?.en ?? `Please review ${field.label.toLowerCase()} on the original form.`, 'te-IN': questions[field.id]?.te ?? `${field.te} వివరాన్ని అసలు ఫారంలో పరిశీలించండి.` },
@@ -124,6 +127,6 @@ export const telanganaIncomeTemplate = completeTemplateSchema.parse({
     order: applicantFields.length + index,
     outputLanguage: null,
     conversionReview: true,
-    mapping: 'candidate' in field ? { kind: 'coordinate', pageIndex: 0, ...field.candidate, height: 12, fontSize: 8, alignment: 'left', status: 'verified' } : null,
+    mapping: 'candidate' in field ? { kind: 'coordinate', pageIndex: 0, ...field.candidate, height: 12, fontSize: 8, alignment: 'left', status: 'pending' } : null,
   }))],
 })

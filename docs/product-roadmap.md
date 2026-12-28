@@ -38,6 +38,14 @@ Increment 2A.1 corrected a fixture-order mismatch in the earlier smoke test and 
 - Complete source, field semantics, mapping, user review and Telugu rendering verification before enabling any Telangana application flow.
 - Do not begin a later increment or enable a government application based solely on QR entry being complete.
 
+### Increment 2C.2 — gated Telangana development workflow
+
+- Added `/dev/telangana-demo`, a consent-gated fictional evaluation route that reuses the shared OCR capture/review, application session engine, voice/text interaction, income reconciliation and consolidated final review.
+- Added explicit English/Telugu conversation and income-in-words reconciliation. Unsupported wording or a mismatch blocks confirmation; the system does not translate or transliterate names or addresses.
+- Added local original-source verification and calibration-only output. All 21 existing coordinate proposals remain unchanged and pending independent review; actual government-PDF filling and public QR activation remain disabled.
+- Remaining human gates: exact Telugu transcription and interpretation, opening-name roles, multiline ward/village region, ration-card and other-income semantics, income-total location/formula, required/conditional fields, declaration/signature boundaries and Telugu PDF output review.
+- This increment is not a public Telangana service, does not submit an application and does not authorize government workflow activation. See `docs/increment-2c2-validation.md` and the Telangana reviewer checklist.
+
 ### 3 — Bihar and Massachusetts expansion
 
 - Review current official sources and jurisdiction-specific requirements before enabling either form.

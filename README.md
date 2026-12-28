@@ -10,7 +10,7 @@ The project is not affiliated with any government authority. It does not determi
 
 ## Forms and languages
 
-The registry covers Telangana Income Certificate, Bihar Social Security Pension and Massachusetts SNAP for Seniors. **All real-form guided workflows remain unavailable** pending source, requirement, mapping and visual verification. Only `/apply/demo` opens the fictional sample; unknown application IDs remain unavailable.
+The registry covers Telangana Income Certificate, Bihar Social Security Pension and Massachusetts SNAP for Seniors. **All real-form guided workflows remain unavailable** pending source, requirement, mapping and visual verification. `/apply/demo` is the public fictional sample. `/dev/telangana-demo` is a separate consent-gated, fictional development/evaluation walk-through; it is not a public government service and can produce only a calibration diagnostic.
 
 The sample conversation supports English (`en-US`), Telugu (`te-IN`) and Hindi (`hi-IN`). Conversation language is separate from document output language; the fictional demo's output language is fixed to English. Its age value is calculated from date of birth and shown read-only.
 
@@ -51,14 +51,15 @@ Posters use the current trusted app origin by default. Localhost posters display
 - `/service-posters` - local QR generation and printable A4 service posters
 - `/review`, `/complete`, `/help`, `/about`, `/privacy`
 - `/dev/readiness` - developer speech/PDF diagnostics and Telangana mapping lab
+- `/dev/telangana-demo` - consent-gated fictional OCR/conversation/income/review journey with calibration-only PDF output
 - `/dev/document-intelligence` - developer-only browser-local OCR lab with fictional samples
 
 The developer diagnostics remain separate from public session data. The public demo and developer OCR lab process JPEG/PNG images with a local browser worker and retain images and recognized text only in page memory. OCR assets are prepared from installed packages by `predev` and `prebuild`; generated `public/ocr/` files are ignored by Git. See [Document Intelligence](docs/document-intelligence.md), the [Increment 2A validation guide](docs/increment-2a-validation.md), [OCR accuracy evaluation](docs/ocr-evaluation.md), [Increment 2B validation](docs/increment-2b-validation.md), [QR service access](docs/qr-service-access.md), and [Increment 2C.1 validation](docs/increment-2c1-validation.md). Run `npm run evaluate:ocr` for the opt-in, real-browser fixture/configuration benchmark; it takes several minutes and runs local OCR only.
 
 ## Telangana readiness
 
-The 21 existing coordinate mappings were preserved. Their status is limited to developer calibration/testing; this increment did not independently verify them or alter PDF coordinates. Meanings of both opening name blanks, the multiline ward/village area, total-income placement, other-income description, declaration/signature areas, and Telugu PDF shaping still need manual review. The Telangana guided workflow stays gated. See [the Telangana inventory](docs/forms/telangana-income-certificate.md) and [Increment 1C validation checklist](docs/increment-1c-validation.md).
+The 21 existing coordinate proposals were preserved without coordinate changes and are all marked pending independent review. The developer route reuses the shared OCR, session, income reconciliation and review components, then offers only a calibration diagnostic after checksum, page geometry, rotation and expected zero AcroForm-field checks. It cannot generate a completed government application. The two opening-name roles, multiline ward/village region, ration-card semantics, other-income description, total-income placement, required/conditional fields, declaration/signature boundaries and Telugu output still require human review. See [the reviewer checklist](docs/forms/telangana-income-certificate.md) and [Increment 2C.2 validation](docs/increment-2c2-validation.md).
 
 ## Roadmap
 
-See [the product roadmap](docs/product-roadmap.md) for completed 2A browser OCR, 2B reviewed document-to-session integration and 2C.1 QR service access, the still-pending Telangana verification gate, 3 Bihar/Massachusetts expansion, 4 impact/accessibility, and 5 AWS Amplify deployment and project submission. These plans are not authorization to create AWS resources or enable public government workflows.
+See [the product roadmap](docs/product-roadmap.md) for completed 2A browser OCR, 2B reviewed document-to-session integration, 2C.1 QR service access and the gated 2C.2 development journey. The Telangana verification gate remains pending, as do future Bihar/Massachusetts expansion, impact/accessibility work and AWS Amplify evaluation. These plans are not authorization to create AWS resources or enable public government workflows.

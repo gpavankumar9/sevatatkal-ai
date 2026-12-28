@@ -1,0 +1,218 @@
+import { expect, test } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { PDFDocument } from 'pdf-lib'
+
+const localTelanganaPdf = join(process.cwd(), 'local-forms', 'IncomeGeneralApplicationForm.pdf')
+
+type MockSpeechState = {
+  recognitions: Array<{ lang: string; onresult: ((event: Event & { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null }>
+  emit: (transcript: string) => void
+}
+
+type MockSpeechWindow = Window & { __telanganaSpeech: MockSpeechState }
+
+const languageSamples = [
+  { language: 'English', sampleIndex: 0, ocrLanguage: 'English' },
+  { language: 'Telugu', sampleIndex: 1, ocrLanguage: 'Telugu' },
+  { language: 'Hindi', sampleIndex: 2, ocrLanguage: 'Hindi' },
+] as const
+
+async function enterFictionalJourney(page: import('@playwright/test').Page) {
+  await page.goto('/dev/telangana-demo')
+  await expect(page.getByRole('heading', { name: 'Telangana fictional development walk-through' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Continue to fictional test' })).toBeDisabled()
+  await page.getByRole('checkbox', { name: /I understand this is a fictional prototype test/ }).check()
+  await page.getByRole('button', { name: 'Continue to fictional test' }).click()
+  await expect(page.getByRole('heading', { name: 'Choose how to begin' })).toBeVisible()
+}
+
+async function completeFictionalTextConversation(page: import('@playwright/test').Page) {
+  const answers: Array<[string, string]> = [
+    ['gender', 'Woman'],
+    ['date of birth', '1992-02-14'],
+    ['locality', 'Fictional locality'],
+    ['district', 'Fictional district'],
+    ['pin code', '123456'],
+    ['first blank', 'Fictional first name'],
+    ['second blank', 'Fictional second name'],
+    ['mandal', 'Fictional mandal'],
+    ['ward or village', 'Village'],
+    ['house number', '12-3'],
+    ['ration card number', 'TEST-000'],
+    ['annual income in rupees', '0'],
+    ['annual income in words', 'zero'],
+    ['why do you need this certificate', 'Fictional evaluation'],
+    ['land or buildings', '0'],
+    ['receive any income from a business', 'no'],
+    ['combined salary income', '0'],
+    ['income from daily-wage work', 'no'],
+    ['other sources', '0'],
+  ]
+
+  for (let count = 0; count < answers.length; count++) {
+    const question = page.locator('.current-question h2')
+    if (await question.count() === 0) break
+    const prompt = (await question.innerText()).toLowerCase()
+    const answer = answers.find(([needle]) => prompt.includes(needle))
+    if (!answer) throw new Error(`No fictional test answer is defined for: ${prompt}`)
+    const field = page.getByLabel('Your answer')
+    if (answer[1] === 'no' || answer[1] === 'yes') await field.selectOption(answer[1])
+    else await field.fill(answer[1])
+    await page.getByRole('button', { name: 'Continue' }).click()
+  }
+  await expect(page.getByRole('heading', { name: 'Review your answers' })).toBeVisible()
+}
+
+for (const fixture of languageSamples) {
+  test(`Telangana walk-through maps actual ${fixture.language} OCR into the shared session`, async ({ page }, testInfo) => {
+    test.setTimeout(300_000)
+    if (fixture.language === 'Telugu') await page.setViewportSize({ width: 390, height: 844 })
+    await enterFictionalJourney(page)
+
+    if (fixture.language === 'English') {
+      await page.screenshot({ path: testInfo.outputPath('telangana-2c2-entry.png'), fullPage: true })
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+    }
+
+    await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
+    await expect(page.getByRole('heading', { name: 'Scan or upload a sample document' })).toBeVisible()
+    await page.getByRole('button', { name: 'Load fictional sample' }).nth(fixture.sampleIndex).click()
+    await expect(page.getByLabel('English', { exact: true })).toBeChecked()
+    await expect(page.getByLabel(fixture.ocrLanguage, { exact: true })).toBeChecked()
+    await page.getByRole('button', { name: 'Extract and review fields' }).click()
+    await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 240_000 })
+    await expect(page.getByText('Use fictional sample documents only.', { exact: false })).toBeVisible()
+    expect(await page.locator('.public-document-field-group').count()).toBeGreaterThan(0)
+
+    if (fixture.language === 'English') {
+      await page.screenshot({ path: testInfo.outputPath('telangana-2c2-document-review.png'), fullPage: true })
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+    }
+
+    await page.getByRole('button', { name: 'Accept reviewed information and continue' }).click()
+    await expect(page.locator('.current-question h2')).toBeVisible()
+    const progress = await page.locator('.conversation-progress strong').innerText()
+    const [completed] = progress.split('/').map((value) => Number(value.trim()))
+    expect(completed).toBeGreaterThan(0)
+    await expect(page.getByRole('button', { name: 'Type answers' })).toHaveCount(0)
+    if (fixture.language === 'English') {
+      await page.screenshot({ path: testInfo.outputPath('telangana-2c2-conversation.png'), fullPage: true })
+    }
+    await completeFictionalTextConversation(page)
+    await page.getByRole('button', { name: 'Confirm fictional test record' }).click()
+    await expect(page.getByRole('heading', { name: 'Sample reviewed' })).toBeVisible()
+    const readMetric = async (label: string) => Number((await page.getByText(label, { exact: true }).locator('..').innerText()).split('\n').pop())
+    const acceptedFields = await readMetric('Document values accepted')
+    const questionsAvoided = await readMetric('Questions avoided')
+    const detectedIssues = await readMetric('Errors or conflicts detected')
+    const acceptedOcrValues = await page.locator('.answer-review > div').evaluateAll((rows) => rows.map((row) => {
+      const field = row.querySelector('dt')?.textContent?.trim() ?? ''
+      const values = [...row.querySelectorAll('dd')].map((item) => item.textContent?.trim() ?? '')
+      return { field, value: values[0] ?? '', source: values[1] ?? '' }
+    }).filter((row) => row.source === 'Document suggestion').map((row) => `${row.field}=${row.value}`))
+    expect(acceptedFields).toBeGreaterThan(0)
+    expect(questionsAvoided).toBe(acceptedFields)
+    console.log(`[Increment 2C.2] ${fixture.language} OCR: ${acceptedFields} fields accepted; ${questionsAvoided} questions avoided; ${detectedIssues} conflicts or invalid values detected.`)
+    console.log(`[Increment 2C.2] ${fixture.language} accepted OCR values: ${acceptedOcrValues.join('; ')}`)
+    if (fixture.language === 'English') {
+      await page.screenshot({ path: testInfo.outputPath('telangana-2c2-final-review.png'), fullPage: true })
+    }
+  })
+}
+
+test('Telangana entry supports optional text-only and accessible mobile use', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enterFictionalJourney(page)
+  await page.screenshot({ path: testInfo.outputPath('telangana-2c2-mobile-entry.png'), fullPage: true })
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.getByRole('button', { name: 'Type answers' }).click()
+  await expect(page.getByLabel('Your answer')).toBeVisible()
+  await page.getByLabel('Your answer').fill('Fictional locality')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.locator('.current-question h2')).toContainText('date of birth')
+})
+
+test('Telangana voice starts only after activation and accepts mocked speech', async ({ page }) => {
+  await page.addInitScript(() => {
+    type ResultEvent = Event & { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }
+    type RecognitionError = Event & { error: string }
+    const host = window as MockSpeechWindow
+    host.__telanganaSpeech = { recognitions: [], emit: () => undefined }
+
+    class MockRecognition {
+      lang = ''
+      onresult: ((event: ResultEvent) => void) | null = null
+      onerror: ((event: RecognitionError) => void) | null = null
+      onend: (() => void) | null = null
+      constructor() { host.__telanganaSpeech.recognitions.push(this) }
+      start() { document.documentElement.dataset.telRecognitionLanguage = this.lang }
+      stop() { this.onend?.() }
+      abort() { this.onend?.() }
+    }
+
+    Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: MockRecognition })
+    host.__telanganaSpeech.emit = (transcript) => {
+      const recognition = host.__telanganaSpeech.recognitions.at(-1)
+      const result = Object.assign([{ transcript }], { isFinal: true })
+      recognition?.onresult?.({ results: [result] } as unknown as ResultEvent)
+    }
+
+    class MockUtterance {
+      lang = ''
+      voice: SpeechSynthesisVoice | null = null
+      onend: ((event: SpeechSynthesisEvent) => void) | null = null
+      onerror: ((event: SpeechSynthesisErrorEvent) => void) | null = null
+      constructor(public text: string) {}
+    }
+    const synthesis = window.speechSynthesis
+    const voices = [{ name: 'Mock English', lang: 'en-US', voiceURI: 'mock-en', localService: true, default: true }]
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: MockUtterance })
+    Object.defineProperty(synthesis, 'getVoices', { configurable: true, value: () => voices })
+    Object.defineProperty(synthesis, 'cancel', { configurable: true, value: () => undefined })
+    Object.defineProperty(synthesis, 'speak', {
+      configurable: true,
+      value: (utterance: MockUtterance) => window.setTimeout(() => utterance.onend?.(new Event('end') as SpeechSynthesisEvent), 0),
+    })
+  })
+
+  await enterFictionalJourney(page)
+  expect(await page.evaluate(() => (window as MockSpeechWindow).__telanganaSpeech.recognitions.length)).toBe(0)
+  await page.getByRole('button', { name: 'Start voice conversation' }).click()
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.telRecognitionLanguage)).toBe('en-US')
+  await page.evaluate(() => (window as MockSpeechWindow).__telanganaSpeech.emit('Woman'))
+  await expect(page.locator('.current-question h2')).toContainText('date of birth')
+})
+
+test('confirmed fictional journey creates a local calibration preview only', async ({ page }, testInfo) => {
+  test.skip(!existsSync(localTelanganaPdf), 'Local government PDF is not available; it is not included in CI.')
+  await enterFictionalJourney(page)
+  await page.getByRole('button', { name: 'Type answers' }).click()
+  await completeFictionalTextConversation(page)
+  await page.getByRole('button', { name: 'Confirm fictional test record' }).click()
+  const diagnostic = page.getByRole('region', { name: 'Local source and calibration diagnostic' })
+  await expect(diagnostic).toBeVisible()
+  await diagnostic.getByLabel('Select the exact local official source PDF').setInputFiles(localTelanganaPdf)
+  await expect(diagnostic.getByText('Source checksum, page count, geometry, rotation and AcroForm field count match.', { exact: false })).toBeVisible()
+  await diagnostic.getByRole('button', { name: 'Create calibration-only diagnostic' }).click()
+  await expect(diagnostic.getByText('Calibration-only diagnostic created.', { exact: false })).toBeVisible()
+  await expect(diagnostic.getByRole('link', { name: /Open diagnostic PDF to inspect or print/ })).toBeVisible()
+  await expect(diagnostic.getByRole('link', { name: 'Download diagnostic PDF' })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('telangana-2c2-calibration-output.png'), fullPage: true })
+  const download = page.waitForEvent('download')
+  await diagnostic.getByRole('link', { name: 'Download diagnostic PDF' }).click()
+  const stream = await (await download).createReadStream()
+  if (!stream) throw new Error('Calibration diagnostic download did not produce a readable file.')
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
+  const output = Buffer.concat(chunks)
+  const pdf = await PDFDocument.load(output)
+  expect(pdf.getPageCount()).toBe(1)
+  expect(pdf.getForm().getFields()).toHaveLength(0)
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const parsed = await getDocument({ data: new Uint8Array(output), useSystemFonts: true }).promise
+  const content = await (await parsed.getPage(1)).getTextContent()
+  const text = content.items.filter((item) => 'str' in item).map((item) => 'str' in item ? item.str : '').join(' ')
+  expect(text).toContain('CALIBRATION ONLY')
+})

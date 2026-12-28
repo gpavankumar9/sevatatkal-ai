@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeSpokenAmount } from '../../src/engine/spoken-number'
+import { normalizeIncomeWords, normalizeSpokenAmount } from '../../src/engine/spoken-number'
 
 describe('bounded spoken amount normalization', () => {
   it('converts only supported number words in the selected language', () => {
@@ -13,5 +13,13 @@ describe('bounded spoken amount normalization', () => {
     expect(normalizeSpokenAmount('one hundred', 'en-US')).toEqual({ status: 'unsupported' })
     expect(normalizeSpokenAmount('twenty twenty', 'en-US')).toEqual({ status: 'unsupported' })
     expect(normalizeSpokenAmount('പതിനായിരം', 'te-IN')).toEqual({ status: 'unsupported' })
+  })
+
+  it('reconciles supported income-in-words phrases without transliterating or guessing', () => {
+    expect(normalizeIncomeWords('Eighty thousand rupees only')).toEqual({ status: 'numeric', value: 80000 })
+    expect(normalizeIncomeWords('ఎనభై వేల రూపాయలు')).toEqual({ status: 'numeric', value: 80000 })
+    expect(normalizeIncomeWords('दो लाख')).toEqual({ status: 'numeric', value: 200000 })
+    expect(normalizeIncomeWords('about eighty thousand')).toEqual({ status: 'unsupported' })
+    expect(normalizeIncomeWords('one thousand thousand')).toEqual({ status: 'unsupported' })
   })
 })

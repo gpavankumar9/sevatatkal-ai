@@ -19,8 +19,7 @@ import {
 } from '../engine/application-session'
 import { measureAcceptedOcrFields } from '../engine/session-metrics'
 import { sessionCopy } from '../engine/session-copy'
-import type { ConversationSession } from '../engine/session-types'
-import type { ValueCandidate } from '../engine/session-types'
+import type { ApplicationConfirmation, ConversationSession, ConversationTemplate, LocalizedText, ValueCandidate } from '../engine/session-types'
 import { BrowserRecognitionAdapter, BrowserSynthesisAdapter } from '../speech/browser-speech'
 import { fictionalDemoTemplate } from '../templates/demo'
 import { DocumentCapture } from './DocumentCapture'
@@ -39,11 +38,39 @@ function sourceLabel(source: ConversationSession['provenance'][string], language
   return sessionCopy[language].sourceNone
 }
 
-export function ConversationalApplication({ conversationLanguage, registerLanguageUpdater }: {
+interface ReviewGroup {
+  id: string
+  label: LocalizedText
+  fieldIds: readonly string[]
+}
+
+export function ConversationalApplication({
+  conversationLanguage,
+  registerLanguageUpdater,
+  template = fictionalDemoTemplate,
+  workflowLabel,
+  workflowNotice,
+  workflowIntro,
+  documentLanguageNote,
+  confirmLabel,
+  reviewGroups,
+  onConfirmationChange,
+}: {
   conversationLanguage: InterfaceLanguage
   registerLanguageUpdater: (updater: ((language: InterfaceLanguage) => void) | null) => void
+  template?: ConversationTemplate
+  workflowLabel?: LocalizedText
+  workflowNotice?: LocalizedText
+  workflowIntro?: LocalizedText
+  documentLanguageNote?: LocalizedText
+  confirmLabel?: LocalizedText
+  reviewGroups?: readonly ReviewGroup[]
+  onConfirmationChange?: (confirmation: ApplicationConfirmation | null) => void
 }) {
-  const [session, setSession] = useState(() => createApplicationSession(fictionalDemoTemplate, conversationLanguage))
+  const initialLanguage = template.interactionLanguages.includes(conversationLanguage)
+    ? conversationLanguage
+    : template.interactionLanguages[0] ?? conversationLanguage
+  const [session, setSession] = useState(() => createApplicationSession(template, initialLanguage))
   const [flow, setFlow] = useState<'entry' | 'document' | 'conversation'>('entry')
   const [metrics, setMetrics] = useState(() => ({
     applicableQuestions: session.progress.total,
@@ -71,6 +98,11 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
   const recognitionTimeoutRef = useRef<number | null>(null)
 
   const copy = sessionCopy[session.conversationLanguage]
+  const visibleWorkflowLabel = workflowLabel?.[session.conversationLanguage] ?? copy.demoTitle
+  const visibleWorkflowNotice = workflowNotice?.[session.conversationLanguage] ?? copy.demoNotice
+  const visibleWorkflowIntro = workflowIntro?.[session.conversationLanguage] ?? copy.startOptionsIntro
+  const visibleDocumentLanguageNote = documentLanguageNote?.[session.conversationLanguage] ?? copy.documentLanguageNote
+  const visibleConfirmLabel = confirmLabel?.[session.conversationLanguage] ?? copy.finalConfirm
   const capabilities = synthesis.capabilities(session.conversationLanguage)
 
   const applySession = (update: (current: ConversationSession) => ConversationSession) => {
@@ -428,6 +460,7 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
     setActive(false)
     setHasStarted(false)
     const next = applySession(resetApplicationSession)
+    onConfirmationChange?.(null)
     setFlow('entry')
     setMetrics({
       applicableQuestions: next.progress.total,
@@ -442,7 +475,8 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
   }
 
   function confirmSample() {
-    applySession(confirmApplication)
+    const next = applySession(confirmApplication)
+    onConfirmationChange?.(next.finalConfirmation)
     setMetrics((current) => ({
       ...current,
       completionSeconds: Math.max(0, (performance.now() - current.startedAt) / 1000),
@@ -475,14 +509,25 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
   const reviewFields = session.template.fields.filter((field) =>
     isFieldApplicable(field, session.fieldStates) || (field.classification === 'calculated' && session.fieldStates[field.id]?.value != null),
   )
+  const groupedReviewFields = reviewGroups?.length
+    ? reviewGroups.map((group) => ({
+      ...group,
+      fields: reviewFields.filter((field) => group.fieldIds.includes(field.id)),
+    })).filter((group) => group.fields.length > 0)
+    : [{ id: 'all', label: {}, fieldIds: [], fields: reviewFields }]
+
+  function reopenReview() {
+    applySession(reopenApplicationReview)
+    onConfirmationChange?.(null)
+  }
 
   if (flow === 'entry') {
     return (
       <div className="page-container simple-page public-application-entry">
-        <p className="section-kicker">{copy.demoTitle}</p>
+        <p className="section-kicker">{visibleWorkflowLabel}</p>
         <h1>{copy.startOptionsTitle}</h1>
-        <p>{copy.startOptionsIntro}</p>
-        <StatusMessage>{copy.demoNotice}</StatusMessage>
+        <p>{visibleWorkflowIntro}</p>
+        <StatusMessage>{visibleWorkflowNotice}</StatusMessage>
         <div className="public-entry-options" role="group" aria-label={copy.startOptionsTitle}>
           <button type="button" className="button button-primary" onClick={openDocumentFlow}>{copy.scanDocumentOption}</button>
           <button type="button" className="button button-secondary" onClick={startConversation}>{copy.voiceOption}</button>
@@ -514,17 +559,17 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
   return (
     <div className="page-container experience-layout conversation-layout">
       <aside className="experience-aside">
-        <p>{copy.demoTitle}</p>
+        <p>{visibleWorkflowLabel}</p>
         <h2>{session.template.title[session.conversationLanguage]}</h2>
-        <p>{copy.demoNotice}</p>
+        <p>{visibleWorkflowNotice}</p>
         <p><strong>{copy.documentLanguage}:</strong> {languageNames[session.documentLanguage]}</p>
-        <small>{copy.documentLanguageNote}</small>
+        <small>{visibleDocumentLanguageNote}</small>
       </aside>
       <section className="question-panel conversation-panel" aria-labelledby="conversation-title">
         <header className="conversation-heading">
-          <p className="section-kicker">{copy.demoTitle}</p>
+          <p className="section-kicker">{visibleWorkflowLabel}</p>
           <h1 id="conversation-title">{session.phase === 'review' ? copy.reviewTitle : session.phase === 'confirmed' ? copy.confirmedTitle : localizedText(session.template.title, session.conversationLanguage)}</h1>
-          <p><strong>{copy.documentLanguage}:</strong> {languageNames[session.documentLanguage]}. {copy.documentLanguageNote}</p>
+          <p><strong>{copy.documentLanguage}:</strong> {languageNames[session.documentLanguage]}. {visibleDocumentLanguageNote}</p>
           {session.phase === 'review' && <p>{copy.reviewIntro}</p>}
         </header>
 
@@ -538,19 +583,24 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
         {session.phase === 'confirmed' ? (
           <>
             <StatusMessage kind="success">{copy.confirmedNotice}</StatusMessage>
-            <dl className="answer-review">{reviewFields.map((field) => (
-              <div key={field.id}>
-                <dt>{localizedText(field.label, session.conversationLanguage)}</dt>
-                <dd lang={session.conversationLanguage}>{session.finalConfirmation?.answers[field.id] || copy.missingValue}</dd>
-                <dd>{sourceLabel(session.fieldStates[field.id]?.provenance ?? null, session.conversationLanguage)}</dd>
-                {session.fieldStates[field.id]?.acceptedCandidate?.evidence && (
-                  <dd>
-                    {copy.documentEvidenceSource}: {session.fieldStates[field.id]?.acceptedCandidate?.evidence?.sourceDocumentId}
-                    <br />{copy.originalOcrValue}: {session.fieldStates[field.id]?.acceptedCandidate?.evidence?.originalValue}
-                  </dd>
-                )}
-              </div>
-            ))}</dl>
+            {groupedReviewFields.map((group) => (
+              <section className="application-review-group" key={group.id}>
+                {reviewGroups?.length && <h2>{localizedText(group.label, session.conversationLanguage)}</h2>}
+                <dl className="answer-review">{group.fields.map((field) => (
+                  <div key={field.id}>
+                    <dt>{localizedText(field.label, session.conversationLanguage)}</dt>
+                    <dd lang={session.conversationLanguage}>{session.finalConfirmation?.answers[field.id] || copy.missingValue}</dd>
+                    <dd>{sourceLabel(session.fieldStates[field.id]?.provenance ?? null, session.conversationLanguage)}</dd>
+                    {session.fieldStates[field.id]?.acceptedCandidate?.evidence && (
+                      <dd>
+                        {copy.documentEvidenceSource}: {session.fieldStates[field.id]?.acceptedCandidate?.evidence?.sourceDocumentId}
+                        <br />{copy.originalOcrValue}: {session.fieldStates[field.id]?.acceptedCandidate?.evidence?.originalValue}
+                      </dd>
+                    )}
+                  </div>
+                ))}</dl>
+              </section>
+            ))}
             <section className="session-metrics" aria-labelledby="session-metrics-title">
               <h2 id="session-metrics-title">{copy.metricsTitle}</h2>
               <dl>
@@ -561,13 +611,16 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
                 <div><dt>{copy.metricsDuration}</dt><dd>{metrics.completionSeconds?.toFixed(1) ?? '—'}</dd></div>
               </dl>
             </section>
-            <button type="button" className="button button-secondary" onClick={() => applySession(reopenApplicationReview)}>{copy.editAnswer}</button>
+            <button type="button" className="button button-secondary" onClick={reopenReview}>{copy.editAnswer}</button>
           </>
         ) : session.phase === 'review' ? (
           <>
             {session.incomeReconciliation?.matchesDeclared === false && <StatusMessage kind="error">{copy.incomeMismatch}</StatusMessage>}
             <div className="conversation-review">
-              {reviewFields.map((field) => {
+              {groupedReviewFields.map((group) => (
+                <section className="application-review-group" key={group.id}>
+                  {reviewGroups?.length && <h2>{localizedText(group.label, session.conversationLanguage)}</h2>}
+                  {group.fields.map((field) => {
                 const state = session.fieldStates[field.id]
                 const inputId = `review-${field.id}`
                 const validationId = `${inputId}-validation`
@@ -578,7 +631,7 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
                     {field.choices ? (
                       <select id={inputId} value={state.value ?? ''} disabled={field.classification === 'calculated' || field.type === 'calculated'} aria-invalid={invalid} aria-describedby={`${inputId}-help${invalid ? ` ${validationId}` : ''}`} onChange={(event) => applySession((current) => updateSessionField(current, field.id, event.target.value))}>
                         <option value="">{copy.missingValue}</option>
-                        {field.choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
+                        {field.choices.map((choice) => <option key={choice} value={choice}>{field.choiceLabels?.[choice]?.[session.conversationLanguage] ?? choice}</option>)}
                       </select>
                     ) : (
                       <input
@@ -601,7 +654,9 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
                     {invalid && <small id={validationId} role="alert">{state.validation.status === 'ambiguous' ? copy.validationAmbiguous : copy.validationInvalid}</small>}
                   </div>
                 )
-              })}
+                  })}
+                </section>
+              ))}
             </div>
             {session.missingFieldIds.length > 0 && <StatusMessage kind="error">{copy.requiredFields}</StatusMessage>}
             {session.invalidFieldIds.length > 0 && <StatusMessage kind="error">{copy.invalidFields}</StatusMessage>}
@@ -610,15 +665,19 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
               <StatusMessage>{copy.incomeTotal}: {session.incomeReconciliation.calculatedTotal}; {copy.declaredIncome}: {session.draftAnswers[session.template.incomeReconciliation?.declaredFieldId ?? ''] ?? copy.missingValue}</StatusMessage>
             )}
             {session.incomeReconciliation?.matchesDeclared === false && <StatusMessage kind="error">{copy.mismatchBlocksConfirmation}</StatusMessage>}
+            {session.incomeWordsConsistency?.status !== 'ready' && session.template.incomeWordsConsistency && (
+              <StatusMessage kind="error">{copy.incomeWordsUnresolved}</StatusMessage>
+            )}
+            {session.incomeWordsConsistency?.matchesAmount === false && <StatusMessage kind="error">{copy.incomeWordsMismatch}</StatusMessage>}
             <button type="button" className="button button-secondary" onClick={readReviewAloud}>{copy.readReview}</button>
-            <button type="button" className="button button-primary" disabled={!isApplicationConfirmable(session)} onClick={confirmSample}>{copy.finalConfirm}</button>
-            <StatusMessage>{copy.demoNotice}</StatusMessage>
+            <button type="button" className="button button-primary" disabled={!isApplicationConfirmable(session)} onClick={confirmSample}>{visibleConfirmLabel}</button>
+            <StatusMessage>{visibleWorkflowNotice}</StatusMessage>
           </>
         ) : (
           <>
             {currentField ? (
               <div className="current-question">
-                <p className="section-kicker">{copy.demoNotice}</p>
+                <p className="section-kicker">{visibleWorkflowNotice}</p>
                 <h2 lang={session.conversationLanguage}>{localizedText(currentField.question, session.conversationLanguage)}</h2>
                 <p lang={session.conversationLanguage}>{localizedText(currentField.help, session.conversationLanguage)}</p>
                 <div className="conversation-controls">
@@ -645,7 +704,7 @@ export function ConversationalApplication({ conversationLanguage, registerLangua
                     {currentField.choices ? (
                       <select id="conversation-answer" lang={session.conversationLanguage} value={textDraft} onChange={(event) => setTextDraft(event.target.value)} aria-describedby="conversation-answer-help">
                         <option value="">{copy.missingValue}</option>
-                        {currentField.choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
+                        {currentField.choices.map((choice) => <option key={choice} value={choice}>{currentField.choiceLabels?.[choice]?.[session.conversationLanguage] ?? choice}</option>)}
                       </select>
                     ) : (
                       <textarea

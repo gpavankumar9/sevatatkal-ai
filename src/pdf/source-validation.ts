@@ -12,4 +12,7 @@ export async function verifyPdfSource(bytes: Uint8Array, template: CompleteTempl
     const size = page.getSize()
     if (size.width !== expected.width || size.height !== expected.height || page.getRotation().angle !== expected.rotation) throw new Error(`PDF page ${index + 1} dimensions or rotation do not match.`)
   })
+  if (template.acroFormFieldCount !== undefined && pdf.getForm().getFields().length !== template.acroFormFieldCount) {
+    throw new Error('PDF AcroForm field count does not match the selected template.')
+  }
 }

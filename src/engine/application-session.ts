@@ -1,6 +1,6 @@
 import type { InterfaceLanguage } from '../i18n'
 import { normalizeIndianDigits, parseIncomeAmount, reconcileAnnualIncome, type IncomeCategory, type IncomeReconciliationResult } from './income-reconciliation'
-import { normalizeSpokenAmount } from './spoken-number'
+import { normalizeIncomeWords, normalizeSpokenAmount } from './spoken-number'
 import type { CompleteTemplate } from './form-contract'
 import { validateValue } from './validation'
 import type {
@@ -83,10 +83,22 @@ export function calculateAgeOnDate(dateOfBirth: string, onDate: Date): number | 
   return today.year - birth.year - (today.month < birth.month || (today.month === birth.month && today.day < birth.day) ? 1 : 0)
 }
 
-function validateField(field: ConversationFieldDefinition, rawValue: string): ValueValidation {
+function normalizeFieldInput(field: ConversationFieldDefinition, rawValue: string): string {
   const value = normalizeIndianDigits(rawValue.trim())
+  const normalizedChoice = field.choices?.find((choice) => {
+    const candidates = [choice, ...(field.choiceAliases?.[choice] ?? [])]
+    return candidates.some((candidate) => candidate.normalize('NFKC').toLocaleLowerCase() === value.normalize('NFKC').toLocaleLowerCase())
+  })
+  return normalizedChoice ?? value
+}
+
+function validateField(field: ConversationFieldDefinition, rawValue: string): ValueValidation {
+  const validatedValue = normalizeFieldInput(field, rawValue)
+  if (field.documentField === 'pinCode' && validatedValue && !/^\d{6}$/u.test(validatedValue)) {
+    return { status: 'invalid', message: 'Enter exactly six digits for the PIN code.' }
+  }
   if (field.type === 'currency') {
-    const parsed = parseIncomeAmount(value)
+    const parsed = parseIncomeAmount(validatedValue)
     if (parsed.status === 'missing') return field.required === 'optional'
       ? { status: 'valid', message: null }
       : { status: 'missing', message: null }
@@ -96,7 +108,7 @@ function validateField(field: ConversationFieldDefinition, rawValue: string): Va
     }
     return { status: 'valid', message: null }
   }
-  const result = validateValue(value, {
+  const result = validateValue(validatedValue, {
     required: field.required !== 'optional',
     numeric: field.type === 'number',
     min: field.min,
@@ -121,6 +133,33 @@ export function validateConversationFieldValue(field: ConversationFieldDefinitio
   return validateField(field, rawValue)
 }
 
+function reconcileIncomeWords(
+  template: ConversationTemplate,
+  states: Readonly<Record<string, ConversationFieldState>>,
+): ConversationSession['incomeWordsConsistency'] {
+  const config = template.incomeWordsConsistency
+  if (!config) return null
+  const amountState = states[config.amountFieldId]
+  const wordsState = states[config.wordsFieldId]
+  if (amountState?.validation.status === 'invalid' || wordsState?.validation.status === 'invalid'
+    || amountState?.validation.status === 'ambiguous' || wordsState?.validation.status === 'ambiguous') {
+    return { status: 'invalid', matchesAmount: null, parsedAmount: null }
+  }
+  if (!amountState?.answered || !wordsState?.answered || !amountState.value || !wordsState.value) {
+    return { status: 'incomplete', matchesAmount: null, parsedAmount: null }
+  }
+  const amount = parseIncomeAmount(amountState.value)
+  const words = normalizeIncomeWords(wordsState.value, config.languages)
+  if (amount.status !== 'valid' || words.status !== 'numeric') {
+    return { status: 'invalid', matchesAmount: null, parsedAmount: words.status === 'numeric' ? words.value : null }
+  }
+  return {
+    status: 'ready',
+    matchesAmount: amount.amount === words.value,
+    parsedAmount: words.value,
+  }
+}
+
 function isFieldAnswered(state: ConversationFieldState): boolean {
   return state.answered && (state.validation.status === 'valid' || state.skipped)
 }
@@ -130,6 +169,10 @@ function conditionMatches(condition: NonNullable<ConversationFieldDefinition['co
   if (!dependency || dependency.validation.status !== 'valid' || !dependency.answered || dependency.value === null) return false
   const present = dependency.value.trim().length > 0
   if (condition.operator === 'present') return present
+  if (condition.operator === 'positive') {
+    const amount = parseIncomeAmount(dependency.value)
+    return amount.status === 'valid' && amount.amount > 0
+  }
   if (condition.operator === 'equals') return dependency.value === condition.value
   return dependency.value !== condition.value
 }
@@ -213,7 +256,7 @@ function reconcileDateAge(
 }
 
 function refreshSession(
-  session: Omit<ConversationSession, 'draftAnswers' | 'validation' | 'provenance' | 'missingFieldIds' | 'invalidFieldIds' | 'ambiguousFieldIds' | 'progress' | 'incomeReconciliation'>,
+  session: Omit<ConversationSession, 'draftAnswers' | 'validation' | 'provenance' | 'missingFieldIds' | 'invalidFieldIds' | 'ambiguousFieldIds' | 'progress' | 'incomeReconciliation' | 'incomeWordsConsistency'>,
   options: { forceQuestionId?: string | null; pendingClarification?: string | null; keepReview?: boolean } = {},
 ): ConversationSession {
   const states: Record<string, ConversationFieldState> = { ...session.fieldStates }
@@ -230,6 +273,7 @@ function refreshSession(
   }
 
   const incomeReconciliation = reconcileTemplateIncome(session.template, states)
+  const incomeWordsConsistency = reconcileIncomeWords(session.template, states)
   const draftAnswers: Record<string, string> = {}
   const validation: Record<string, ValueValidation> = {}
   const provenance: Record<string, ValueProvenance | null> = {}
@@ -272,6 +316,7 @@ function refreshSession(
     phase,
     pendingClarification: options.pendingClarification ?? null,
     incomeReconciliation,
+    incomeWordsConsistency,
   }
 }
 
@@ -335,7 +380,7 @@ export function submitSessionAnswer(session: ConversationSession, value: string,
   const field = session.template.fields.find((item) => item.id === session.currentQuestionId)
   if (!field) throw new Error(`Unknown current question ${session.currentQuestionId}.`)
 
-  let submittedValue = value
+  let submittedValue = normalizeFieldInput(field, value)
   let validation: ValueValidation | undefined
   if (source === 'voice' && field.type === 'currency') {
     const spoken = normalizeSpokenAmount(value, session.conversationLanguage)
@@ -383,14 +428,15 @@ export function skipCurrentQuestion(session: ConversationSession): ConversationS
 export function updateSessionField(session: ConversationSession, fieldId: string, value: string): ConversationSession {
   const field = session.template.fields.find((item) => item.id === fieldId)
   if (!field || !isFieldApplicable(field, session.fieldStates)) throw new Error(`Field ${fieldId} is not editable in this session.`)
-  const validation = validateField(field, value)
+  const normalizedValue = normalizeFieldInput(field, value)
+  const validation = validateField(field, normalizedValue)
   const previous = session.fieldStates[fieldId]
   const state: ConversationFieldState = {
-    value: value.trim(),
+    value: normalizedValue,
     answered: validation.status === 'valid',
     skipped: false,
     validation,
-    provenance: value.trim() ? 'manual-text' : null,
+    provenance: normalizedValue ? 'manual-text' : null,
     candidates: [],
     acceptedCandidate: null,
   }
@@ -552,6 +598,8 @@ export function isApplicationConfirmable(session: ConversationSession): boolean 
     && session.ambiguousFieldIds.length === 0
     && (session.incomeReconciliation === null
       || (session.incomeReconciliation.status === 'ready' && session.incomeReconciliation.matchesDeclared === true))
+    && (session.incomeWordsConsistency === null
+      || (session.incomeWordsConsistency.status === 'ready' && session.incomeWordsConsistency.matchesAmount === true))
 }
 
 export function confirmApplication(session: ConversationSession): ConversationSession {

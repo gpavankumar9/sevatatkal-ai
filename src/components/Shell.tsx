@@ -11,8 +11,14 @@ export function Brand() {
   )
 }
 
-export function AppHeader({ language, onLanguageChange }: { language: InterfaceLanguage; onLanguageChange: (language: InterfaceLanguage) => void }) {
+export function AppHeader({ language, onLanguageChange, supportedLanguages }: {
+  language: InterfaceLanguage
+  onLanguageChange: (language: InterfaceLanguage) => void
+  supportedLanguages?: readonly InterfaceLanguage[]
+}) {
   const copy = i18n[language]
+  const languages = supportedLanguages ?? ['en-US', 'te-IN', 'hi-IN']
+  const selectedLanguage = languages.includes(language) ? language : languages[0] ?? language
   return (
     <>
       <a className="skip-link" href="#main-content">Skip to main content</a>
@@ -28,10 +34,12 @@ export function AppHeader({ language, onLanguageChange }: { language: InterfaceL
           <div className="header-actions">
             <label className="language-selector">
               <span className="sr-only">Interface language</span>
-              <select value={language} onChange={(event) => onLanguageChange(event.target.value as InterfaceLanguage)}>
-                <option value="en-US">English</option>
-                <option value="te-IN">తెలుగు</option>
-                <option value="hi-IN">हिन्दी</option>
+              <select value={selectedLanguage} onChange={(event) => onLanguageChange(event.target.value as InterfaceLanguage)}>
+                {languages.map((option) => (
+                  <option key={option} value={option}>
+                    {option === 'en-US' ? 'English' : option === 'te-IN' ? 'తెలుగు' : 'हिन्दी'}
+                  </option>
+                ))}
               </select>
             </label>
             <Link className="button button-primary header-start" to="/forms">{copy.start}</Link>

@@ -26,6 +26,82 @@ export type SpokenAmountResult =
   | { status: 'numeric'; value: string }
   | { status: 'unsupported' }
 
+export type IncomeWordsResult =
+  | { status: 'numeric'; value: number }
+  | { status: 'ambiguous' | 'unsupported' }
+
+const scales: Readonly<Record<InterfaceLanguage, Readonly<Record<string, 'hundred' | 'thousand' | 'lakh'>>>> = {
+  'en-US': { hundred: 'hundred', thousand: 'thousand', lakh: 'lakh', lac: 'lakh' },
+  'hi-IN': { सौ: 'hundred', हजार: 'thousand', लाख: 'lakh' },
+  'te-IN': { వంద: 'hundred', వందలు: 'hundred', వేలు: 'thousand', వేల: 'thousand', లక్ష: 'lakh', లక్షలు: 'lakh', లక్షల: 'lakh' },
+}
+
+function parseWordsForLanguage(input: string, language: InterfaceLanguage): number | null {
+  let cleaned = input.normalize('NFKC').toLocaleLowerCase().trim()
+  const suffix = /\s*(?:rupees?|inr|రూపాయలు|రూపాయి|रुपये|रुपया|रुपए|only|మాత్రమే|केवल)$/u
+  while (suffix.test(cleaned)) cleaned = cleaned.replace(suffix, '').trim()
+  const tokenText = cleaned.replace(/[,.]/gu, ' ')
+    .replace(/-/gu, ' ')
+    .trim()
+  const tokens = tokenText.split(/\s+/u).filter((token) => token && token !== 'and')
+  if (!tokens.length || tokens.length > 12) return null
+
+  let total = 0n
+  let group = 0n
+  let previousNumber: number | null = null
+  let previousScale: 'hundred' | 'thousand' | 'lakh' | null = null
+  let largestScale = 3
+  for (const token of tokens) {
+    const number = spokenNumbers[language][token]
+    if (number !== undefined) {
+      if (number >= 20) {
+        if (previousNumber !== null && group % 100n !== 0n) return null
+        group += BigInt(number)
+      } else {
+        if (previousNumber !== null) {
+          if (previousNumber < 20 || previousNumber % 10 !== 0 || number > 9) return null
+        }
+        group += BigInt(number)
+      }
+      if (group > 999n) return null
+      previousNumber = number
+      previousScale = null
+      continue
+    }
+
+    const scale = scales[language][token]
+    if (!scale) return null
+    if (scale === 'hundred') {
+      if (previousScale === 'hundred' || group > 9n) return null
+      group = (group || 1n) * 100n
+    } else {
+      const rank = scale === 'lakh' ? 2 : 1
+      if (rank >= largestScale) return null
+      largestScale = rank
+      total += (group || 1n) * (scale === 'lakh' ? 100000n : 1000n)
+      group = 0n
+    }
+    previousNumber = null
+    previousScale = scale
+  }
+
+  const amount = total + group
+  if (amount > BigInt(Number.MAX_SAFE_INTEGER)) return null
+  return Number(amount)
+}
+
+export function normalizeIncomeWords(input: string, languages?: readonly InterfaceLanguage[]): IncomeWordsResult {
+  const digits = parseIncomeAmount(input)
+  if (digits.status === 'valid') return { status: 'numeric', value: digits.amount }
+  const selectedLanguages = languages ?? Object.keys(spokenNumbers) as InterfaceLanguage[]
+  const values = [...new Set(selectedLanguages
+    .map((language) => parseWordsForLanguage(input, language))
+    .filter((amount): amount is number => amount !== null))]
+  if (values.length === 1) return { status: 'numeric', value: values[0] }
+  if (values.length > 1) return { status: 'ambiguous' }
+  return { status: 'unsupported' }
+}
+
 export function normalizeSpokenAmount(input: string, language: InterfaceLanguage): SpokenAmountResult {
   const parsedDigits = parseIncomeAmount(input)
   if (parsedDigits.status === 'valid') return { status: 'numeric', value: String(parsedDigits.amount) }

@@ -8,7 +8,7 @@ export type LocalizedText = Partial<Record<InterfaceLanguage, string>>
 
 export interface FieldCondition {
   fieldId: string
-  operator: 'equals' | 'not-equals' | 'present'
+  operator: 'equals' | 'not-equals' | 'present' | 'positive'
   value?: string
 }
 
@@ -24,6 +24,8 @@ export interface ConversationFieldDefinition {
   dependencies: readonly string[]
   conditions?: readonly FieldCondition[]
   choices?: readonly string[]
+  choiceLabels?: Readonly<Record<string, LocalizedText>>
+  choiceAliases?: Readonly<Record<string, readonly string[]>>
   dateKind?: 'date-of-birth'
   min?: number
   max?: number
@@ -34,6 +36,18 @@ export interface IncomeReconciliationConfig {
   categoryFieldIds: Readonly<Record<IncomeCategory, string>>
   declaredFieldId: string
   calculatedTotalFieldId: string
+}
+
+export interface IncomeWordsConsistencyConfig {
+  amountFieldId: string
+  wordsFieldId: string
+  languages?: readonly InterfaceLanguage[]
+}
+
+export interface IncomeWordsConsistencyResult {
+  status: 'incomplete' | 'invalid' | 'ready'
+  matchesAmount: boolean | null
+  parsedAmount: number | null
 }
 
 export interface DateAgeConsistencyConfig {
@@ -49,6 +63,7 @@ export interface ConversationTemplate {
   interactionLanguages: readonly InterfaceLanguage[]
   fields: readonly ConversationFieldDefinition[]
   incomeReconciliation?: IncomeReconciliationConfig
+  incomeWordsConsistency?: IncomeWordsConsistencyConfig
   dateAgeConsistency?: DateAgeConsistencyConfig
 }
 
@@ -121,6 +136,7 @@ export interface ConversationSession {
   readonly phase: 'collecting' | 'review' | 'confirmed'
   readonly pendingClarification: string | null
   readonly incomeReconciliation: IncomeReconciliationResult | null
+  readonly incomeWordsConsistency: IncomeWordsConsistencyResult | null
   readonly incomeClarificationRequested: boolean
   readonly finalConfirmation: ApplicationConfirmation | null
   readonly generatedPdfSnapshot: Uint8Array | null

@@ -19,6 +19,8 @@ flowchart LR
   Session --> Review[Consolidated editable review]
   Review --> Confirm[Single explicit demo confirmation]
   Diagnostics[Developer speech and PDF diagnostics] --> ExistingPDF[Existing PDF inspection and fill modules]
+  TelanganaDemo[Consent-gated Telangana fiction route] --> Session
+  TelanganaDemo --> Calibration[Checksum-verified calibration-only PDF]
 ```
 
 ## Public application session
@@ -45,9 +47,13 @@ The public conversation uses separate reusable browser recognition and synthesis
 
 The developer speech/PDF diagnostics remain separate. Their historic extraction and PDF workflows are not the public session engine and do not make a government template ready for use.
 
+The developer-only `/dev/telangana-demo` route reuses the same `ConversationalApplication`, `DocumentCapture`, candidate mapper, session validation, income reconciliation and consolidated review. It adds a consent step, Telugu/English language restriction and explicit fictional-only notices. Synthetic yes/no controls exercise conditional business and daily-wage amounts; they are not represented as fields printed on the government source. An explicitly mapped OCR name is intentionally absent because the roles of the source's two opening name blanks are unknown.
+
+The route loads the detailed template through the registry, verifies a user-selected local source PDF by checksum, page count, geometry, rotation and the expected zero AcroForm fields, and can create only a red-grid calibration diagnostic. It filters session data to proposed coordinate fields, omits unmapped data, preserves entered script and never calls the verified-fill path. The diagnostic remains non-searchable where Indic text is rendered as image overlays, has no applicant data in a URL or persistent store, and is revoked when confirmation changes or the route is left. Income figures, category totals and supported English/Telugu number words are reconciled in the shared session engine; unsupported or mismatched word amounts block confirmation.
+
 ## Form and PDF boundaries
 
-The shared registry lists the three intended forms, but real guided routes remain gated. The fictional demo is the only public form-like workflow. The existing PDF inspection, mapping and fill modules are preserved for diagnostics. Telangana's 21 coordinate mappings were not changed; their developer-test status is not independent verification. Its calculated category total is not mapped to the PDF.
+The shared registry lists the three intended forms, but real guided routes remain gated and QR destinations remain information-only. The fictional demo is the only public application workflow. Telangana's 21 proposed coordinate mappings were not changed and are all `pending`; no coordinate is treated as independently verified. The calculated category total is not mapped to the source PDF, and actual government-PDF filling is disabled until every applicable human verification gate is satisfied.
 
 The browser is the trust boundary for session data. There is no backend, database, applicant persistence, remote document upload or applicant analytics. The public demo and developer OCR lab read selected fictional image files locally in the browser; OCR assets are same-origin. QR generation is browser-local and does not send its payload to a QR service. Configure an SPA rewrite if hosting the client-side routes, subject to a separate deployment approval.
 
