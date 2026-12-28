@@ -4,63 +4,53 @@
 
 **Simplifying paperwork. Empowering every citizen.**
 
-SevaTatkal AI is an independent Social Good prototype, positioned around accessible public services through QR, voice and document intelligence. Today, this prototype provides voice/text guidance for a small set of form drafts. QR scanning and OCR-based document intelligence are roadmap items and are not implemented.
+SevaTatkal AI is an independent Social Good prototype, positioned around accessible public services through QR, voice and document intelligence. This release offers one fictional, multilingual conversation demo and developer diagnostics. QR entry and OCR are planned, not implemented.
 
-The project is not affiliated with any government authority and cannot approve or expedite applications. It retains an enterprise-style design system with accessible, multilingual public pages.
+The project is not affiliated with any government authority. It does not determine eligibility, submit government applications, or promise expedited approval. The enterprise-style design system is retained.
 
-## Supported forms
+## Forms and languages
 
-- Telangana MeeSeva Income Certificate Application
-- Bihar Social Security Pension Application
-- Massachusetts SNAP Benefits Application for Seniors
+The registry covers Telangana Income Certificate, Bihar Social Security Pension and Massachusetts SNAP for Seniors. **All real-form guided workflows remain unavailable** pending source, requirement, mapping and visual verification. Only `/apply/demo` opens the fictional sample; unknown application IDs remain unavailable.
 
-## Supported languages
-
-- English (en-US)
-- Telugu (te-IN)
-- Hindi (hi-IN)
+The sample conversation supports English (`en-US`), Telugu (`te-IN`) and Hindi (`hi-IN`). Conversation language is separate from document output language; the fictional demo's output language is fixed to English.
 
 ## Local setup
 
 ```powershell
 npm install
 npm run dev
-npm run inspect-pdfs
 npm run lint
-npm run test
 npm run build
+npm run test
 npm run test:e2e
+npm run inspect-pdfs
+npm run test:telangana-local
 ```
 
-Government PDFs belong in `local-forms/`, which is excluded from Git until redistribution permissions are reviewed.
+Government PDFs belong in ignored `local-forms/`; do not commit them. The Telangana local check skips when its source PDF is absent.
 
-## Privacy and disclaimer
+## Conversation and privacy
 
-- Use fictional applicant data only.
-- Applicant answers remain in transient browser memory in the prototype.
-- Do not store applicant details in browser storage or upload them to AWS.
-- Microphone and speech recognition are explicit, user-controlled actions.
-- Text input is always available.
-- Generated PDFs must remain unsigned drafts.
-- The project is not affiliated with any government authority.
+- Start voice explicitly; questions play before recognition starts. Final, non-empty results progress automatically.
+- Text entry is always available. Browser recognition and speech playback are detected independently; recognition may use an external provider and is not claimed to be local.
+- Answers, provenance, validation and review state stay in transient in-memory session state. Refresh or ending the session does not restore applicant data.
+- This prototype has no backend persistence, applicant analytics, or government submission. Use fictional information only.
+- Final confirmation is a prototype review, not a legal signature or government submission. Editing invalidates that confirmation and any associated PDF snapshot.
 
-## Current status
+## Routes and diagnostics
 
-The current release provides the public product shell, form library, form detail states, multilingual interface selector, and a fictional sample workflow. No OCR or QR workflows are implemented. AWS deployment, real government PDF field mapping, and visual Unicode validation remain manual or approval-gated work.
-
-## Routes
-
-- `/` - homepage
-- `/forms` - form library
-- `/forms/:id` - form details
-- `/apply/:id` - fictional sample or unavailable application state
+- `/` - product homepage
+- `/forms` and `/forms/:id` - form library and availability
+- `/apply/demo` - fictional sample; other IDs are gated or unavailable
 - `/review`, `/complete`, `/help`, `/about`, `/privacy`
-- `/dev/readiness` - local technical diagnostics
+- `/dev/readiness` - developer speech/PDF diagnostics and Telangana mapping lab
 
-The diagnostics route contains a speech-to-PDF proof of concept. Its transcript and applicant fields start empty; speak or type, extract drafts, review and confirm individual answers, and then generate a synthetic PDF. Fictional samples are available only via **Load sample data**. **Clear all** resets the in-memory session. See [Increment 0 readiness](docs/increment-0-readiness.md) for supported phrases, manual testing steps and limitations. Use fictional data only; browser recognition may use an external service. No real government forms are filled.
+The developer diagnostics remain separate from the public conversation engine. They use fictional values and local files; they do not make real-form workflows verified or public-ready.
 
-Increment 1A remains **incomplete and not public-ready**: the developer lab can generate an unsigned, incomplete fictional Telangana draft using 21 positions inspected on a rendered Latin sample. The roles of its two opening name blanks are unverified. Independent user verification, Indic rendering review and the remaining field mappings are pending. See [Telangana inventory](docs/forms/telangana-income-certificate.md) and [Increment 1A validation](docs/increment-1a-validation.md). Run `npm run test:telangana-local` with the original PDF in `local-forms/`.
+## Telangana readiness
 
-See the [product roadmap](docs/product-roadmap.md) for staged plans and readiness gates.
+The 21 existing coordinate mappings were preserved. Their status is limited to developer calibration/testing; this increment did not independently verify them or alter PDF coordinates. Meanings of both opening name blanks, the multiline ward/village area, total-income placement, other-income description, declaration/signature areas, and Telugu PDF shaping still need manual review. The Telangana guided workflow stays gated. See [the Telangana inventory](docs/forms/telangana-income-certificate.md) and [Increment 1C validation checklist](docs/increment-1c-validation.md).
 
-# sevatatkal-ai
+## Roadmap
+
+See [the product roadmap](docs/product-roadmap.md) for the planned 2A camera/browser OCR, 2B extraction and session integration, 2C QR entry and gated Telangana verification, 3 Bihar/Massachusetts expansion, 4 impact/accessibility, and 5 AWS Amplify deployment and project submission. These are plans, not implemented features or authorization to create AWS resources.

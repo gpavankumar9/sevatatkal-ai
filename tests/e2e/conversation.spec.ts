@@ -1,0 +1,265 @@
+import { test, expect, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+
+type MockRecognition = {
+  lang: string
+}
+
+type MockWindow = Window & {
+  __mockSpeech: {
+    recognitions: MockRecognition[]
+    eventOrder: string[]
+    permissionDenied: boolean
+    emit: (transcript: string, isFinal?: boolean, recognitionIndex?: number) => void
+  }
+}
+
+async function installSpeechMocks(page: Page, options: { recognition?: boolean; synthesis?: boolean } = {}) {
+  await page.addInitScript((config) => {
+    type MockResult = { 0: { transcript: string }; isFinal: boolean }
+    type MockResultEvent = Event & { results: ArrayLike<MockResult> }
+    type MockErrorEvent = Event & { error: string }
+    const host = window as MockWindow
+    host.__mockSpeech = { recognitions: [], eventOrder: [], permissionDenied: false, emit: () => undefined }
+
+    if (config.recognition) {
+      class MockRecognition {
+        lang = ''
+        interimResults = false
+        continuous = false
+        onresult: ((event: MockResultEvent) => void) | null = null
+        onerror: ((event: MockErrorEvent) => void) | null = null
+        onend: (() => void) | null = null
+
+        constructor() {
+          host.__mockSpeech.recognitions.push(this)
+        }
+
+        start() {
+          host.__mockSpeech.eventOrder.push('recognition-start')
+          document.documentElement.dataset.recognitionLanguage = this.lang
+          if (host.__mockSpeech.permissionDenied) {
+            window.setTimeout(() => {
+              this.onerror?.({ error: 'not-allowed' } as MockErrorEvent)
+              this.onend?.()
+            }, 0)
+          }
+        }
+
+        stop() { this.onend?.() }
+        abort() {
+          host.__mockSpeech.eventOrder.push('recognition-abort')
+          this.onend?.()
+        }
+      }
+
+      Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: MockRecognition })
+      host.__mockSpeech.emit = (transcript, isFinal = true, recognitionIndex = host.__mockSpeech.recognitions.length - 1) => {
+        const recognition = host.__mockSpeech.recognitions[recognitionIndex] as MockRecognition & {
+          onresult: ((event: MockResultEvent) => void) | null
+        }
+        if (!recognition) return
+        const result = Object.assign([{ transcript }], { isFinal })
+        recognition.onresult?.({ results: [result] } as unknown as MockResultEvent)
+      }
+    } else {
+      Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: undefined })
+      Object.defineProperty(window, 'webkitSpeechRecognition', { configurable: true, value: undefined })
+    }
+
+    if (config.synthesis) {
+      class MockUtterance {
+        lang = ''
+        voice: SpeechSynthesisVoice | null = null
+        onend: ((event: SpeechSynthesisEvent) => void) | null = null
+        onerror: ((event: SpeechSynthesisErrorEvent) => void) | null = null
+        constructor(public text: string) {}
+      }
+
+      const synth = window.speechSynthesis
+      const voices = ['en-US', 'te-IN', 'hi-IN'].map((lang) => ({
+        name: `Mock ${lang}`,
+        lang,
+        voiceURI: `mock-${lang}`,
+        localService: true,
+        default: false,
+      }))
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: MockUtterance })
+      Object.defineProperty(synth, 'getVoices', { configurable: true, value: () => voices })
+      Object.defineProperty(synth, 'cancel', {
+        configurable: true,
+        value: () => undefined,
+      })
+      Object.defineProperty(synth, 'speak', {
+        configurable: true,
+        value: (utterance: MockUtterance) => {
+          host.__mockSpeech.eventOrder.push('synthesis-start')
+          document.documentElement.dataset.spokenLanguage = utterance.lang
+          document.documentElement.dataset.spokenQuestion = utterance.text
+          window.setTimeout(() => utterance.onend?.(new Event('end') as SpeechSynthesisEvent), 0)
+        },
+      })
+    } else {
+      Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: undefined })
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: undefined })
+    }
+  }, { recognition: options.recognition !== false, synthesis: options.synthesis !== false })
+}
+
+async function answerAllByVoice(page: Page, language: string, answers: string[]) {
+  let activeRecognitionCount = 0
+  for (const [index, answer] of answers.entries()) {
+    if (index > 0) {
+      await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length))
+        .toBeGreaterThan(activeRecognitionCount)
+    } else {
+      await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length))
+        .toBeGreaterThan(0)
+    }
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.recognitionLanguage)).toBe(language)
+    activeRecognitionCount = await page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)
+    await page.evaluate((value) => (window as MockWindow).__mockSpeech.emit(value, true), answer)
+  }
+}
+
+test('English voice conversation accepts final results and ignores stale events', async ({ page }) => {
+  await installSpeechMocks(page)
+  await page.goto('/apply/demo')
+  await page.getByRole('button', { name: 'Start conversation' }).click()
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.spokenLanguage)).toBe('en-US')
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.recognitionLanguage)).toBe('en-US')
+  expect(await page.evaluate(() => (window as MockWindow).__mockSpeech.eventOrder.slice(0, 2)))
+    .toEqual(['synthesis-start', 'recognition-start'])
+
+  await page.evaluate(() => (window as MockWindow).__mockSpeech.emit('interim name', false))
+  await expect(page.locator('.conversation-progress')).toContainText('0 / 4')
+  const firstRecognition = await page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length - 1)
+  await page.evaluate(() => (window as MockWindow).__mockSpeech.emit('Alex Example', true))
+  await expect(page.getByRole('heading', { name: 'Where do you live? A city or town is enough.' })).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.recognitionLanguage)).toBe('en-US')
+  const speechOrder = await page.evaluate(() => (window as MockWindow).__mockSpeech.eventOrder)
+  expect(speechOrder.lastIndexOf('recognition-abort')).toBeLessThan(speechOrder.lastIndexOf('synthesis-start'))
+
+  await page.evaluate((index) => (window as MockWindow).__mockSpeech.emit('stale answer', true, index), firstRecognition)
+  await expect(page.locator('.conversation-progress')).toContainText('1 / 4')
+  await answerAllByVoice(page, 'en-US', ['Boston', '65', '0'])
+  await expect(page.getByRole('heading', { name: 'Review your answers' })).toBeVisible()
+  const accessibility = await new AxeBuilder({ page }).analyze()
+  expect(accessibility.violations).toEqual([])
+})
+
+test('Telugu conversation keeps output language separate', async ({ page }) => {
+  await installSpeechMocks(page)
+  await page.goto('/apply/demo')
+  await page.getByLabel('Interface language').selectOption('te-IN')
+  await expect(page.locator('#conversation-title')).toHaveText('కల్పిత దరఖాస్తు')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'te-IN')
+  await page.getByRole('button', { name: 'సంభాషణ ప్రారంభించండి' }).click()
+  await expect(page.getByRole('heading', { name: 'మీ పూర్తి పేరు ఏమిటి?' })).toBeVisible()
+  await answerAllByVoice(page, 'te-IN', ['కల్పిత పేరు', 'హైదరాబాద్', '65', '0'])
+  await expect(page.getByRole('heading', { name: 'మీ సమాధానాలను పరిశీలించండి' })).toBeVisible()
+  await expect(page.locator('.conversation-heading')).toContainText('పత్రం అవుట్‌పుట్ భాష: English')
+})
+
+test('Hindi conversation respects the selected language', async ({ page }) => {
+  await installSpeechMocks(page)
+  await page.goto('/apply/demo')
+  await page.getByLabel('Interface language').selectOption('hi-IN')
+  await page.getByRole('button', { name: 'बातचीत शुरू करें' }).click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'hi-IN')
+  await expect(page.getByRole('heading', { name: 'आपका पूरा नाम क्या है?' })).toBeVisible()
+  await answerAllByVoice(page, 'hi-IN', ['काल्पनिक नाम', 'जयपुर', '65', '0'])
+  await expect(page.getByRole('heading', { name: 'अपने उत्तरों की समीक्षा करें' })).toBeVisible()
+})
+
+test('microphone permission denial switches to text input', async ({ page }) => {
+  await installSpeechMocks(page)
+  await page.goto('/apply/demo')
+  await page.evaluate(() => { (window as MockWindow).__mockSpeech.permissionDenied = true })
+  await page.getByRole('button', { name: 'Start conversation' }).click()
+  await expect(page.getByRole('status')).toContainText('Microphone permission was denied')
+  await expect(page.getByLabel('Your answer')).toBeVisible()
+})
+
+test('unsupported recognition keeps the text-only workflow available', async ({ page }) => {
+  await installSpeechMocks(page, { recognition: false })
+  await page.goto('/apply/demo')
+  await page.getByRole('button', { name: 'Start conversation' }).click()
+  await expect(page.getByRole('status')).toContainText('Speech recognition is unavailable')
+  await page.getByLabel('Your answer').fill('Fictional Person')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByRole('heading', { name: 'Where do you live? A city or town is enough.' })).toBeVisible()
+})
+
+test('unsupported speech playback still allows tap-to-speak', async ({ page }) => {
+  await installSpeechMocks(page, { synthesis: false })
+  await page.goto('/apply/demo')
+  await page.getByRole('button', { name: 'Start conversation' }).click()
+  await expect(page.getByRole('status')).toContainText('Speech playback is unavailable')
+  await page.getByRole('button', { name: 'Tap to speak' }).click()
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBeGreaterThan(0)
+  await page.evaluate(() => (window as MockWindow).__mockSpeech.emit('Fictional Person', true))
+  await expect(page.getByRole('heading', { name: 'Where do you live? A city or town is enough.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Tap to speak' })).toBeVisible()
+})
+
+test('pause and resume restart voice for the current unanswered question', async ({ page }) => {
+  await installSpeechMocks(page)
+  await page.goto('/apply/demo')
+  await page.getByRole('button', { name: 'Start conversation' }).click()
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.recognitionLanguage)).toBe('en-US')
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await expect(page.getByRole('status')).toContainText('Conversation paused')
+  await page.getByRole('button', { name: 'Resume' }).click()
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBeGreaterThan(1)
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.recognitionLanguage)).toBe('en-US')
+  await expect(page.getByRole('heading', { name: 'What is your full name?' })).toBeVisible()
+})
+
+test('correcting a previous text answer returns to the next unanswered question', async ({ page }) => {
+  await page.goto('/apply/demo')
+  await page.getByLabel('Your answer').fill('First Example')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: 'Correct previous answer' }).click()
+  await expect(page.getByRole('heading', { name: 'What is your full name?' })).toBeVisible()
+  await expect(page.getByLabel('Your answer')).toHaveValue('First Example')
+  await page.getByLabel('Your answer').fill('Corrected Example')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByRole('heading', { name: 'Where do you live? A city or town is enough.' })).toBeVisible()
+  await expect(page.locator('.conversation-progress')).toContainText('1 / 4')
+})
+
+test('changing conversation language updates the live question without changing document language', async ({ page }) => {
+  await page.goto('/apply/demo')
+  await page.getByLabel('Interface language').selectOption('hi-IN')
+  await expect(page.getByRole('heading', { name: 'आपका पूरा नाम क्या है?' })).toBeVisible()
+  await expect(page.locator('.conversation-heading')).toContainText('दस्तावेज़ की आउटपुट भाषा: English')
+})
+
+test('refresh clears the fictional session and mobile layout remains usable', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/apply/demo')
+  await page.getByLabel('Your answer').fill('Private fictional draft')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByRole('heading', { name: 'Where do you live? A city or town is enough.' })).toBeVisible()
+  await page.getByRole('button', { name: 'Reset sample' }).click()
+  await expect(page.getByRole('heading', { name: 'What is your full name?' })).toBeVisible()
+  await expect(page.getByLabel('Your answer')).toHaveValue('')
+  await page.getByLabel('Your answer').fill('Private fictional draft')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Fictional application' })).toBeVisible()
+  await expect(page.getByLabel('Your answer')).toHaveValue('')
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
+  expect(overflow).toBe(false)
+  await page.screenshot({ path: 'public/screenshots/sevatatkal-conversation-mobile.png', fullPage: true })
+})
+
+test('known public form remains gated and unknown application ids do not open the demo', async ({ page }) => {
+  await page.goto('/apply/in-telangana-income-certificate')
+  await expect(page.getByText(/not available for guided completion/i)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start conversation' })).toHaveCount(0)
+  await page.goto('/apply/not-a-real-application')
+  await expect(page.getByText('This application route does not exist.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start conversation' })).toHaveCount(0)
+})

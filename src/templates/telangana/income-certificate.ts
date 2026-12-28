@@ -84,6 +84,17 @@ export const telanganaIncomeTemplate = completeTemplateSchema.parse({
   interactionLanguages: ['te-IN', 'en-US'],
   availability: 'pending',
   pages: [{ width: 612, height: 792, rotation: 0 }],
+  incomeReconciliation: {
+    categoryFieldIds: {
+      landAndBuildings: 'land-building-income',
+      business: 'business-income',
+      combinedSalary: 'salary-income',
+      dailyWages: 'daily-wage-income',
+      other: 'other-income',
+    },
+    declaredFieldId: 'annual-income-figures',
+    calculatedTotalFieldId: 'income-total',
+  },
   fields: [...applicantFields.map((field, order) => ({
     id: field.id,
     originalLabel: field.originalLabel,

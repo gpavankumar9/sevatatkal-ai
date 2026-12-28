@@ -7,45 +7,54 @@
 - **Mission:** Simplifying paperwork. Empowering every citizen.
 - **Positioning:** Accessible public services through QR, voice and document intelligence.
 
-This roadmap is directional, not a delivery commitment. The current prototype is independent and is not affiliated with any government authority. It does not submit applications, confer eligibility, or expedite approvals.
+This is a directional roadmap, not a delivery commitment. SevaTatkal AI is independent and unaffiliated with government. It does not determine eligibility, submit government applications, or promise faster approval.
 
-## Current baseline
+## Current increment: 1C
 
-- Public product shell, form library and English/Telugu/Hindi interface selection.
-- Fictional sample workflow with optional browser speech recognition and editable text.
-- Developer-only PDF diagnostics and form mapping work; these are not verified public application flows.
-- QR scanning and OCR/document intelligence are not implemented.
+The current public flow is a fictional sample, supported in English, Telugu and Hindi, with one shared configuration-driven session engine. Voice and text answers remain drafts through a consolidated editable review and one explicit sample confirmation. Recognition may use an external browser provider. The three real form entries remain gated; their availability is not a claim that the associated forms are verified.
 
-## Increments
+The reusable engine has a typed candidate-value interface and deterministic income reconciliation, but no OCR provider or real-form extraction is integrated. QR and OCR are not implemented. Existing diagnostics remain available and separate from the public demo. No AWS resources or paid services were added.
 
-### Increment 1B — SevaTatkal AI identity
+## Planned increments
 
-- Apply the new product name, mission, tagline, Social Good category and public positioning.
-- Keep the existing enterprise-style design system and existing application behavior.
-- No QR, OCR, document upload, or new public form workflow is introduced in this increment.
+### 2A — Camera capture and browser OCR
 
-### Increment 1C — Public experience and readiness
+- Investigate accessible, optional camera capture and browser OCR.
+- Preserve a manual-entry alternative and seek explicit user consent before capture.
+- Do not infer field values or transmit documents without a separately reviewed design.
 
-- Refine accessible, multilingual navigation and clearly communicate each form's scope and status.
-- Complete source review, independent field verification, Indic rendering review and privacy/accessibility checks before exposing any real application flow.
-- Keep the sample experience fictional and all generated documents unsigned.
+### 2B — OCR field extraction and session integration
 
-### Increment 2 — Guided document and QR concepts
+- Convert extraction output into typed candidate values with provenance and confidence.
+- Keep suggestions separate from user-confirmed drafts; surface ambiguity for human review.
+- Define privacy, retention, error handling and validation before integrating a provider.
 
-- Evaluate QR as an optional way to open a service or form; do not assume QR content is trusted.
-- Evaluate document understanding/OCR only after documenting consent, data minimization, retention, security, error handling and human-review requirements.
-- Require accessible non-camera and non-upload alternatives.
-- These are planned capabilities only; implementation requires a separate approved scope and validation plan.
+### 2C — QR entry and verified Telangana workflow
 
-### Increment 3 — Verified service expansion
+- Treat QR content as untrusted navigation input; never use it to authenticate an applicant or silently submit data.
+- Complete source, field semantics, mapping, user review and Telugu rendering verification before enabling any Telangana application flow.
+- A QR route is not evidence that a government workflow is verified or affiliated.
 
-- Add form templates only after source, jurisdiction, scope, mappings, language behavior and output rendering are independently validated.
-- Expand service coverage based on user research and available public-service documentation.
-- Continue to avoid government portal submission, eligibility decisions and claims of faster approval unless a separately approved integration and evidence support them.
+### 3 — Bihar and Massachusetts expansion
+
+- Review current official sources and jurisdiction-specific requirements before enabling either form.
+- Verify translations, mappings, output rendering and accessibility independently.
+- Do not infer eligibility or claim expedited approval.
+
+### 4 — Impact measurement and accessibility
+
+- Define privacy-preserving, consent-based impact measures and an accessibility research plan.
+- Avoid collecting applicant data for analytics; document data minimization and retention before any measurement.
+
+### 5 — AWS Amplify deployment and project submission
+
+- Evaluate AWS Amplify hosting only after a separate architecture, privacy, security and cost review.
+- Prepare an application/project submission package if requested by the program; this does not mean submission to a government portal.
+- No AWS resources are created by this roadmap.
 
 ## Release gates
 
-- No real applicant documents or sensitive identity records in source control, fixtures or diagnostics.
-- No unverified PDF field coordinates promoted to production workflows.
-- No capability is described as available until it is implemented, accessible and tested.
-- Any infrastructure or third-party service use requires a separate review; this roadmap creates no AWS resources or paid dependency.
+- Do not store real applicant documents or sensitive identity records in source control, fixtures or diagnostics.
+- Do not promote developer-test PDF coordinates to public/production mappings without independent verification.
+- Do not advertise a feature as available until it is implemented, accessible and tested.
+- Do not create AWS resources, introduce paid services, or connect to a government portal without explicit separate approval.

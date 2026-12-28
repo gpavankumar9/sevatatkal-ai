@@ -107,6 +107,27 @@ a { color: inherit; }
 .answer-review div { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--border); padding: 12px 0; }
 .answer-review dt { font-weight: 800; }
 .answer-review dd { margin: 0; color: var(--muted); }
+.conversation-panel { min-width: 0; }
+.conversation-heading { margin-bottom: 24px; }
+.conversation-heading h1 { margin: 6px 0 14px; font-size: clamp(2.2rem, 4vw, 3.4rem); line-height: 1.08; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.conversation-heading p { color: var(--muted); }
+.conversation-progress { margin: 20px 0 28px; }
+.conversation-progress progress { display: block; width: 100%; height: 12px; accent-color: var(--primary); }
+.conversation-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 16px; }
+.conversation-controls .button { flex: 1 1 180px; }
+.current-question h2 { font-size: clamp(1.5rem, 3vw, 2.15rem); line-height: 1.3; overflow-wrap: anywhere; }
+.current-question > p { color: var(--muted); }
+.conversation-text-form { margin-top: 22px; }
+.conversation-text-form textarea { width: 100%; min-height: 112px; border: 1px solid #9cb0a7; border-radius: 9px; padding: 12px; resize: vertical; }
+.conversation-text-form small { display: block; margin: 6px 0 14px; color: var(--muted); }
+.conversation-review { display: grid; gap: 14px; margin: 18px 0; }
+.conversation-review-field { display: grid; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+.conversation-review-field label { font-weight: 800; }
+.conversation-review-field input { width: 100%; min-height: 48px; border: 1px solid #9cb0a7; border-radius: 9px; padding: 10px 12px; color: var(--text); background: #fff; }
+.conversation-review-field small { color: var(--muted); overflow-wrap: anywhere; }
+.conversation-review-field small[role="alert"] { color: #8d291b; font-weight: 700; }
+.conversation-panel > .button { margin: 6px 8px 6px 0; }
+.conversation-panel > .status-message { margin-top: 12px; }
 .simple-page { max-width: 760px; }
 .simple-page > p { color: var(--muted); }
 .diagnostic-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
@@ -155,6 +176,8 @@ a { color: inherit; }
   .experience-layout { grid-template-columns: 1fr; }
   .experience-aside { display: none; }
   .question-panel { padding: 24px 18px; }
+  .conversation-controls { display: grid; grid-template-columns: 1fr 1fr; }
+  .conversation-controls .button { width: 100%; min-width: 0; padding: 10px 12px; }
   .voice-row { display: grid; }
   .question-actions { flex-direction: column-reverse; }
   .question-actions .button { width: 100%; }

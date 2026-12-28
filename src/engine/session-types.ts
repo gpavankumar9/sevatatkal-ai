@@ -1,11 +1,105 @@
+import type { InterfaceLanguage } from '../i18n'
+import type { IncomeCategory, IncomeReconciliationResult } from './income-reconciliation'
+
+export type ValueProvenance = 'voice' | 'manual-text' | 'ocr' | 'calculated'
+export type ValidationStatus = 'missing' | 'valid' | 'invalid' | 'ambiguous'
+export type SessionClassification = 'applicant' | 'conditional' | 'calculated' | 'declaration' | 'signature' | 'official' | 'outside-mvp'
+export type LocalizedText = Partial<Record<InterfaceLanguage, string>>
+
+export interface FieldCondition {
+  fieldId: string
+  operator: 'equals' | 'not-equals' | 'present'
+  value?: string
+}
+
+export interface ConversationFieldDefinition {
+  id: string
+  label: LocalizedText
+  question: LocalizedText
+  help: LocalizedText
+  type: 'text' | 'number' | 'currency' | 'date' | 'boolean' | 'single-choice' | 'multiple-choice' | 'address' | 'phone' | 'email' | 'calculated'
+  required: 'required' | 'optional' | 'unknown'
+  classification: SessionClassification
+  dependencies: readonly string[]
+  conditions?: readonly FieldCondition[]
+  choices?: readonly string[]
+  min?: number
+  max?: number
+  skippable?: 'yes' | 'no' | 'unknown'
+}
+
+export interface IncomeReconciliationConfig {
+  categoryFieldIds: Readonly<Record<IncomeCategory, string>>
+  declaredFieldId: string
+  calculatedTotalFieldId: string
+}
+
+export interface ConversationTemplate {
+  templateId: string
+  title: LocalizedText
+  documentLanguage: InterfaceLanguage
+  interactionLanguages: readonly InterfaceLanguage[]
+  fields: readonly ConversationFieldDefinition[]
+  incomeReconciliation?: IncomeReconciliationConfig
+}
+
+export interface ValueValidation {
+  status: ValidationStatus
+  message: string | null
+}
+
+export interface ValueCandidate {
+  id: string
+  fieldId: string
+  value: string
+  source: ValueProvenance
+  confidence?: number
+}
+
+export interface ConversationFieldState {
+  value: string | null
+  answered: boolean
+  skipped: boolean
+  validation: ValueValidation
+  provenance: ValueProvenance | null
+  candidates: readonly ValueCandidate[]
+}
+
+export interface CandidateValueContext {
+  template: ConversationTemplate
+  session: Readonly<ConversationSession>
+}
+
+export interface CandidateValueProvider {
+  propose(context: CandidateValueContext): readonly ValueCandidate[] | Promise<readonly ValueCandidate[]>
+}
+
+export interface ApplicationConfirmation {
+  readonly status: 'confirmed'
+  readonly answers: Readonly<Record<string, string>>
+  readonly provenance: Readonly<Record<string, ValueProvenance | null>>
+}
+
 export interface ConversationSession {
-  currentQuestionId: string | null
-  draftAnswers: Record<string, string>
-  validation: Record<string, 'missing' | 'valid' | 'invalid' | 'ambiguous'>
-  pendingClarification: string | null
-  progress: { completed: number; total: number }
-  review: 'collecting' | 'review' | 'confirmed'
-  confirmedSnapshot: Readonly<Record<string, string>> | null
+  readonly selectedTemplateId: string
+  readonly template: ConversationTemplate
+  readonly conversationLanguage: InterfaceLanguage
+  readonly documentLanguage: InterfaceLanguage
+  readonly fieldStates: Readonly<Record<string, ConversationFieldState>>
+  readonly draftAnswers: Readonly<Record<string, string>>
+  readonly validation: Readonly<Record<string, ValueValidation>>
+  readonly provenance: Readonly<Record<string, ValueProvenance | null>>
+  readonly currentQuestionId: string | null
+  readonly missingFieldIds: readonly string[]
+  readonly invalidFieldIds: readonly string[]
+  readonly ambiguousFieldIds: readonly string[]
+  readonly progress: Readonly<{ completed: number; total: number }>
+  readonly phase: 'collecting' | 'review' | 'confirmed'
+  readonly pendingClarification: string | null
+  readonly incomeReconciliation: IncomeReconciliationResult | null
+  readonly incomeClarificationRequested: boolean
+  readonly finalConfirmation: ApplicationConfirmation | null
+  readonly generatedPdfSnapshot: Uint8Array | null
 }
 
 export interface ConfirmedPdfAnswers {

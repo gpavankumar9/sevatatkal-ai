@@ -8,4 +8,6 @@
 
 No PDF fields or coordinates should be treated as verified until `npm run inspect-pdfs` output and manual review are complete.
 
+All three real-form guided workflows remain gated. The only public guided flow is the fictional sample. Increment 1C's session-level income reconciliation is not a verified PDF mapping or eligibility calculation.
+
 Telangana's actual printed document is Telugu. Its extracted PDF text uses an unreliable legacy encoding, and visual mapping is still pending. See [preliminary visual inventory](forms/telangana-income-certificate.md).

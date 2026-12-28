@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { InterfaceLanguage } from '../i18n'
+import { BrowserRecognitionAdapter, BrowserSynthesisAdapter } from '../speech/browser-speech'
 
 const languages = {
   'en-US': { name: 'English', question: 'What is your full name?' },
@@ -7,7 +8,6 @@ const languages = {
   'hi-IN': { name: 'Hindi', question: 'आपका पूरा नाम क्या है?' },
 } satisfies Record<InterfaceLanguage, { name: string; question: string }>
 
-type Recognition = InstanceType<NonNullable<Window['SpeechRecognition']>>
 type RecognitionState = 'ready' | 'listening' | 'processing'
 
 export function SpeechLab({ language, transcript, setTranscript }: {
@@ -17,14 +17,15 @@ export function SpeechLab({ language, transcript, setTranscript }: {
 }) {
   const [status, setStatus] = useState('Ready. Type or tap to speak.')
   const [recognitionState, setRecognitionState] = useState<RecognitionState>('ready')
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
+  const [voiceVersion, setVoiceVersion] = useState(0)
   const [playbackStatus, setPlaybackStatus] = useState('Ready for playback.')
-  const recognitionRef = useRef<Recognition | null>(null)
+  const recognition = useMemo(() => new BrowserRecognitionAdapter(), [])
+  const synthesis = useMemo(() => new BrowserSynthesisAdapter(), [])
+  const recognitionActive = useRef(false)
   const timeoutRef = useRef<number | null>(null)
-  const supported = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition)
-  const synthesisSupported = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance)
-  const selectedVoice = voices.find((voice) => voice.lang.toLowerCase() === language.toLowerCase())
-    ?? voices.find((voice) => voice.lang.toLowerCase().split('-')[0] === language.split('-')[0])
+  const supported = recognition.isAvailable()
+  const capabilities = synthesis.capabilities(language)
+  void voiceVersion
 
   function clearTimer() {
     if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current)
@@ -33,124 +34,134 @@ export function SpeechLab({ language, transcript, setTranscript }: {
 
   function cancelRecognition() {
     clearTimer()
-    const active = recognitionRef.current
-    recognitionRef.current = null
-    active?.abort()
+    const error = recognition.cancel()
+    recognitionActive.current = false
     setRecognitionState('ready')
+    if (error) setStatus(`Could not cancel recognition: ${error}`)
   }
 
   useEffect(() => {
     const synth = window.speechSynthesis
-    const loadVoices = () => setVoices(synth?.getVoices() ?? [])
-    loadVoices()
+    const loadVoices = () => setVoiceVersion((current) => current + 1)
     synth?.addEventListener('voiceschanged', loadVoices)
     return () => {
       synth?.removeEventListener('voiceschanged', loadVoices)
-      synth?.cancel()
       if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current)
-      const active = recognitionRef.current
-      recognitionRef.current = null
-      active?.abort()
+      recognitionActive.current = false
+      recognition.dispose()
+      synthesis.dispose()
     }
-  }, [])
+  }, [recognition, synthesis])
 
   function start() {
-    const Constructor = window.SpeechRecognition ?? window.webkitSpeechRecognition
-    if (!Constructor) {
+    if (!recognition.isAvailable()) {
       setStatus('Speech recognition is unsupported in this browser. You can still type.')
       return
     }
-    if (recognitionRef.current) return
-    const recognition = new Constructor()
-    recognition.lang = language
-    recognition.interimResults = true
-    recognition.continuous = false
-    recognitionRef.current = recognition
-    recognition.onresult = (event) => {
-      if (recognitionRef.current !== recognition) return
-      setTranscript(Array.from(event.results).map((result) => result[0].transcript).join(' '))
-      setStatus('Unconfirmed transcription. Review and edit the text.')
-    }
-    recognition.onerror = (event) => {
-      if (recognitionRef.current !== recognition) return
-      setStatus(event.error === 'not-allowed' || event.error === 'service-not-allowed'
+    if (recognitionActive.current) return
+    recognitionActive.current = true
+    const result = recognition.start(language, {
+      onResult: (event) => {
+        setTranscript(event.transcript)
+        if (event.isFinal) setStatus('Final transcription received. Review and edit the text.')
+        else setStatus('Unconfirmed transcription. Review and edit the text.')
+      },
+      onError: (error) => {
+        recognitionActive.current = false
+        setRecognitionState('ready')
+        setStatus(error === 'not-allowed' || error === 'service-not-allowed'
         ? 'Microphone permission denied or speech service blocked. You can still type.'
-        : `Recognition error: ${event.error}. You can still type.`)
-    }
-    recognition.onend = () => {
-      if (recognitionRef.current !== recognition) return
-      clearTimer()
-      recognitionRef.current = null
+        : `Recognition error: ${error}. You can still type.`)
+      },
+      onEnd: () => {
+        clearTimer()
+        recognitionActive.current = false
+        setRecognitionState('ready')
+        setStatus((current) => current === 'Listening…'
+          ? 'Recognition stopped. Review any unconfirmed text.' : current)
+      },
+    })
+    if (result.status === 'unsupported') {
+      recognitionActive.current = false
       setRecognitionState('ready')
-      setStatus((current) => current === 'Listening…' || current === 'Processing speech…'
-        ? 'Recognition stopped. Review any unconfirmed text.' : current)
+      setStatus('Speech recognition is unsupported in this browser. You can still type.')
+      return
     }
-    try {
-      recognition.start()
-      setRecognitionState('listening')
-      setStatus('Listening…')
-      timeoutRef.current = window.setTimeout(() => {
-        if (recognitionRef.current !== recognition) return
-        setRecognitionState('processing')
-        setStatus('Recognition timed out. Processing any captured speech…')
-        try {
-          recognition.stop()
-        } catch (error) {
-          recognitionRef.current = null
-          setRecognitionState('ready')
-          setStatus(`Could not stop recognition: ${error instanceof Error ? error.message : 'Unknown error.'}`)
-        }
-      }, 15000)
-    } catch (error) {
-      recognitionRef.current = null
+    if (result.status === 'error') {
+      recognitionActive.current = false
       setRecognitionState('ready')
-      setStatus(`Could not start recognition: ${error instanceof Error ? error.message : 'Unknown error.'}`)
+      setStatus(`Could not start recognition: ${result.message}`)
+      return
     }
+    setRecognitionState('listening')
+    setStatus('Listening…')
+    timeoutRef.current = window.setTimeout(() => {
+      if (!recognitionActive.current) return
+      setRecognitionState('processing')
+      setStatus('Recognition timed out. Processing any captured speech…')
+      const error = recognition.stop()
+      if (error) {
+        recognitionActive.current = false
+        setRecognitionState('ready')
+        setStatus(`Could not stop recognition: ${error}`)
+      }
+    }, 15000)
   }
 
   function stop() {
-    if (!recognitionRef.current || recognitionState !== 'listening') return
+    if (!recognitionActive.current || recognitionState !== 'listening') return
     clearTimer()
-    const active = recognitionRef.current
     setRecognitionState('processing')
     setStatus('Processing speech…')
-    try {
-      active.stop()
-    } catch (error) {
-      recognitionRef.current = null
+    const error = recognition.stop()
+    if (error) {
+      recognitionActive.current = false
       setRecognitionState('ready')
-      setStatus(`Could not stop recognition: ${error instanceof Error ? error.message : 'Unknown error.'}`)
+      setStatus(`Could not stop recognition: ${error}`)
     }
   }
 
   function speak() {
-    if (!synthesisSupported || !selectedVoice) {
+    const cancelError = recognition.cancel()
+    recognitionActive.current = false
+    setRecognitionState('ready')
+    if (cancelError) {
+      setPlaybackStatus(`Could not stop recognition: ${cancelError}.`)
+      return
+    }
+    const result = synthesis.speak(languages[language].question, language, {
+      onEnd: () => setPlaybackStatus('Playback finished.'),
+      onError: (error) => setPlaybackStatus(`Playback error: ${error}.`),
+    })
+    if (result.status === 'unsupported') {
+      setPlaybackStatus('Speech synthesis is unavailable in this browser.')
+      return
+    }
+    if (result.status === 'voice-unavailable') {
       setPlaybackStatus(`No ${languages[language].name} speech voice available on this device.`)
       return
     }
-    window.speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(languages[language].question)
-    utterance.lang = language
-    utterance.voice = selectedVoice
-    utterance.onend = () => setPlaybackStatus('Playback finished.')
-    utterance.onerror = (event) => setPlaybackStatus(`Playback error: ${event.error}.`)
+    if (result.status === 'error') {
+      setPlaybackStatus(`Playback error: ${result.message}.`)
+      return
+    }
     setPlaybackStatus('Playing question…')
-    window.speechSynthesis.speak(utterance)
   }
 
+  const localService = capabilities.localService === true ? 'local' : 'remote'
   return (
     <section className="diagnostic-card lab" aria-labelledby="speech-lab-heading">
       <h2 id="speech-lab-heading">2. Speak or type applicant information</h2>
       <p>Microphone use is optional and starts only when you tap to speak. Browser speech recognition may send audio to an external provider. Use fictional data only.</p>
       <p>Browser recognition API: <strong>{supported ? 'Available' : 'Unavailable'}</strong></p>
-      <p>{!synthesisSupported ? 'Speech synthesis is unavailable in this browser.' : selectedVoice
-        ? `${languages[language].name} voice available: ${selectedVoice.name} (${selectedVoice.lang}; ${selectedVoice.localService ? 'local' : 'remote'}).`
+      <p>{!capabilities.supported ? 'Speech synthesis is unavailable in this browser.' : capabilities.matchingVoice
+        ? `${languages[language].name} voice available: ${capabilities.voiceName} (${language}; ${localService}).`
         : `No ${languages[language].name} speech voice available on this device.`}</p>
       <p><strong>Sample question:</strong> <span lang={language}>{languages[language].question}</span></p>
       <div className="lab-actions">
-        <button type="button" className="button button-secondary" disabled={!selectedVoice || !synthesisSupported} onClick={speak}>Listen to question</button>
-        <button type="button" className="button button-secondary" disabled={!selectedVoice || !synthesisSupported} onClick={speak}>Repeat question</button>
-        <button type="button" className="button button-secondary" onClick={() => { window.speechSynthesis?.cancel(); setPlaybackStatus('Playback stopped.') }}>Stop playback</button>
+        <button type="button" className="button button-secondary" disabled={!capabilities.matchingVoice || !capabilities.supported} onClick={speak}>Listen to question</button>
+        <button type="button" className="button button-secondary" disabled={!capabilities.matchingVoice || !capabilities.supported} onClick={speak}>Repeat question</button>
+        <button type="button" className="button button-secondary" onClick={() => { const error = synthesis.stop(); setPlaybackStatus(error ? `Could not stop playback: ${error}.` : 'Playback stopped.') }}>Stop playback</button>
       </div>
       <p role="status">{playbackStatus}</p>
       <div className="lab-actions">

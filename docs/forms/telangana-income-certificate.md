@@ -62,7 +62,9 @@ All required statuses and output languages are unknown; all entries require conv
 | `daily-wage-income` | 375 | 355 | 100 | 12 |
 | `other-income` | 375 | 335 | 100 | 12 |
 
-The ward/village blank continues onto the next line, but the current mapping uses only its first 50-point segment. Longer values are rejected rather than truncated. The form asks for details of other income sources; only the amount is mapped. The income total, declaration and signatures are not filled. The income amounts and manually entered words are not cross-checked or totaled. The two opening name roles are not verified; their test inputs must not be interpreted as assigning applicant or relative roles.
+The ward/village blank continues onto the next line, but the current mapping uses only its first 50-point segment. Longer values are rejected rather than truncated. The form asks for details of other income sources; only the amount is mapped. The income total, declaration and signatures are not filled. The PDF mappings do not cross-check the income figures against manually entered words or write a calculated total. The two opening name roles are not verified; their test inputs must not be interpreted as assigning applicant or relative roles.
+
+Increment 1C adds a reusable integer-safe income reconciliation engine and a preliminary category configuration for this template. It does not activate the Telangana workflow, independently verify the category semantics, or map the calculated total to the PDF. The existing 21 coordinates remain unchanged and are still developer-test-only. Follow the [Increment 1C manual verification checklist](../increment-1c-validation.md) before considering any field or output verified.
 
 ## Manual mapping verification
 

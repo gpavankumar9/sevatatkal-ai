@@ -1,0 +1,57 @@
+import type { ConversationTemplate } from '../engine/session-types'
+
+export const fictionalDemoTemplate: ConversationTemplate = {
+  templateId: 'fictional-demo',
+  title: {
+    'en-US': 'Fictional application',
+    'te-IN': 'కల్పిత దరఖాస్తు',
+    'hi-IN': 'काल्पनिक आवेदन',
+  },
+  documentLanguage: 'en-US',
+  interactionLanguages: ['en-US', 'te-IN', 'hi-IN'],
+  fields: [
+    {
+      id: 'name',
+      label: { 'en-US': 'Full name', 'te-IN': 'పూర్తి పేరు', 'hi-IN': 'पूरा नाम' },
+      question: { 'en-US': 'What is your full name?', 'te-IN': 'మీ పూర్తి పేరు ఏమిటి?', 'hi-IN': 'आपका पूरा नाम क्या है?' },
+      help: { 'en-US': 'Use fictional information only.', 'te-IN': 'కల్పిత సమాచారాన్ని మాత్రమే ఉపయోగించండి.', 'hi-IN': 'केवल काल्पनिक जानकारी का उपयोग करें।' },
+      type: 'text',
+      required: 'required',
+      classification: 'applicant',
+      dependencies: [],
+    },
+    {
+      id: 'location',
+      label: { 'en-US': 'City or town', 'te-IN': 'నగరం లేదా పట్టణం', 'hi-IN': 'शहर या कस्बा' },
+      question: { 'en-US': 'Where do you live? A city or town is enough.', 'te-IN': 'మీరు ఎక్కడ నివసిస్తున్నారు? నగరం లేదా పట్టణం పేరు చాలు.', 'hi-IN': 'आप कहाँ रहते हैं? शहर या कस्बे का नाम पर्याप्त है।' },
+      help: { 'en-US': 'Use fictional information only.', 'te-IN': 'కల్పిత సమాచారాన్ని మాత్రమే ఉపయోగించండి.', 'hi-IN': 'केवल काल्पनिक जानकारी का उपयोग करें।' },
+      type: 'text',
+      required: 'required',
+      classification: 'applicant',
+      dependencies: [],
+    },
+    {
+      id: 'age',
+      label: { 'en-US': 'Age', 'te-IN': 'వయస్సు', 'hi-IN': 'उम्र' },
+      question: { 'en-US': 'What is your age in whole years?', 'te-IN': 'పూర్తి సంవత్సరాలలో మీ వయస్సు ఎంత?', 'hi-IN': 'पूरे वर्षों में आपकी उम्र कितनी है?' },
+      help: { 'en-US': 'Enter a whole number from 0 to 120.', 'te-IN': '0 నుండి 120 వరకు పూర్తి సంఖ్యను నమోదు చేయండి.', 'hi-IN': '0 से 120 तक पूरी संख्या दर्ज करें।' },
+      type: 'number',
+      required: 'required',
+      classification: 'applicant',
+      dependencies: [],
+      min: 0,
+      max: 120,
+    },
+    {
+      id: 'income',
+      label: { 'en-US': 'Fictional annual income (rupees)', 'te-IN': 'కల్పిత వార్షిక ఆదాయం (రూపాయలు)', 'hi-IN': 'काल्पनिक वार्षिक आय (रुपये)' },
+      question: { 'en-US': 'For this fictional sample, what annual income amount should we record in rupees? Enter zero if it is zero.', 'te-IN': 'ఈ కల్పిత నమూనాలో వార్షిక ఆదాయాన్ని రూపాయలలో ఎంతగా నమోదు చేయాలి? సున్నా అయితే 0 నమోదు చేయండి.', 'hi-IN': 'इस काल्पनिक नमूने में वार्षिक आय रुपये में कितनी दर्ज करें? शून्य होने पर 0 लिखें।' },
+      help: { 'en-US': 'Use a non-negative whole number. This demo makes no eligibility decision.', 'te-IN': 'సున్నా లేదా అంతకంటే ఎక్కువ పూర్తి సంఖ్యను ఉపయోగించండి. ఈ నమూనా అర్హతను నిర్ణయించదు.', 'hi-IN': 'शून्य या उससे बड़ी पूरी संख्या लिखें। यह नमूना पात्रता तय नहीं करता।' },
+      type: 'currency',
+      required: 'required',
+      classification: 'applicant',
+      dependencies: [],
+      min: 0,
+    },
+  ],
+}

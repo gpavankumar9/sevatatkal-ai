@@ -103,7 +103,7 @@ test('verified synthetic mappings render Indic overlays and reject unsupported g
       ...telanganaIncomeTemplate.fields[0],
       mapping: { kind: 'coordinate', pageIndex: 0, x: 182, y: 682, width: 336, height: 24, fontSize: 15, alignment: 'left', status: 'verified' },
     }
-    const template = { ...telanganaIncomeTemplate, sha256, fields: [field] }
+    const template = { ...telanganaIncomeTemplate, incomeReconciliation: undefined, sha256, fields: [field] }
     const sizes = []
     for (const value of ['లక్ష్మి దేవి', 'सुनीता देवी']) {
       sizes.push((await fillVerifiedPdf(source, template, confirmPdfAnswers({ [field.id]: value }))).length)

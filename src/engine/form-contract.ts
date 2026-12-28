@@ -4,6 +4,13 @@ const language = z.enum(['en-US', 'te-IN', 'hi-IN'])
 const translation = z.object({ 'en-US': z.string().min(1), 'te-IN': z.string().min(1) })
 const page = z.object({ width: z.number().positive(), height: z.number().positive(), rotation: z.number().int() })
 const box = z.object({ pageIndex: z.number().int().nonnegative(), x: z.number().nonnegative(), y: z.number().nonnegative(), width: z.number().positive(), height: z.number().positive(), fontSize: z.number().positive() })
+const incomeCategoryFieldIds = z.object({
+  landAndBuildings: z.string().min(1),
+  business: z.string().min(1),
+  combinedSalary: z.string().min(1),
+  dailyWages: z.string().min(1),
+  other: z.string().min(1),
+})
 const mapping = z.discriminatedUnion('kind', [
   box.extend({ kind: z.literal('coordinate'), alignment: z.enum(['left', 'center', 'right']), format: z.enum(['text', 'checkbox']).optional(), status: z.enum(['pending', 'verified']) }),
   z.object({ kind: z.literal('coordinate-choice'), options: z.array(box.extend({ value: z.string().min(1) })).min(1), status: z.enum(['pending', 'verified']) }),
@@ -24,6 +31,11 @@ export const completeTemplateSchema = z.object({
   interactionLanguages: z.array(language).min(1),
   availability: z.enum(['pending', 'available']),
   pages: z.array(page).min(1),
+  incomeReconciliation: z.object({
+    categoryFieldIds: incomeCategoryFieldIds,
+    declaredFieldId: z.string().min(1),
+    calculatedTotalFieldId: z.string().min(1),
+  }).optional(),
   fields: z.array(z.object({
     id: z.string().min(1),
     originalLabel: z.string().min(1),
@@ -110,6 +122,21 @@ export const completeTemplateSchema = z.object({
     visited.add(id)
   }
   for (const id of ids) visit(id)
+  if (template.incomeReconciliation) {
+    const config = template.incomeReconciliation
+    const categories = Object.values(config.categoryFieldIds)
+    if (new Set(categories).size !== categories.length || categories.includes(config.declaredFieldId) || categories.includes(config.calculatedTotalFieldId) || config.declaredFieldId === config.calculatedTotalFieldId) {
+      ctx.addIssue({ code: 'custom', message: 'Income reconciliation fields must be distinct', path: ['incomeReconciliation'] })
+    }
+    for (const fieldId of [...categories, config.declaredFieldId]) {
+      const field = fields.get(fieldId)
+      if (!field || field.type !== 'currency') ctx.addIssue({ code: 'custom', message: `Income amount field must be a currency field: ${fieldId}`, path: ['incomeReconciliation'] })
+    }
+    const totalField = fields.get(config.calculatedTotalFieldId)
+    if (!totalField || totalField.type !== 'calculated' || totalField.classification !== 'calculated') {
+      ctx.addIssue({ code: 'custom', message: 'Calculated income total must reference a calculated field', path: ['incomeReconciliation'] })
+    }
+  }
 })
 
 export const completeRegistrySchema = z.array(completeTemplateSchema).superRefine((templates, ctx) => {

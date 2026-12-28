@@ -1,39 +1,41 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Link, Route, Routes, useParams } from 'react-router-dom'
 import './App.css'
 import { AppFooter, AppHeader } from './components/Shell'
-import { FormCard, ProgressIndicator, StatusMessage } from './components/ExperienceComponents'
+import { ConversationalApplication } from './components/ConversationalApplication'
+import { FormCard, StatusMessage } from './components/ExperienceComponents'
 import { i18n, type InterfaceLanguage } from './i18n'
 import { formTemplateRegistry } from './templates/registry'
 import { DiagnosticSession } from './diagnostics/DiagnosticSession'
+import { sessionCopy } from './engine/session-copy'
 import './diagnostics/readiness.css'
 
 const TelanganaMappingLab = lazy(() => import('./diagnostics/TelanganaMappingLab'))
-
-type SpeechResultEvent = Event & { results: ArrayLike<{ 0: { transcript: string } }> }
-declare global {
-  interface Window {
-    SpeechRecognition?: new () => { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; abort: () => void; onresult: ((event: SpeechResultEvent) => void) | null; onend: (() => void) | null; onerror: ((event: Event & { error: string }) => void) | null }
-    webkitSpeechRecognition?: Window['SpeechRecognition']
-  }
-}
 
 const languageName: Record<string, string> = { 'te-IN': 'Telugu', 'hi-IN': 'Hindi', 'en-US': 'English' }
 
 function AppLayout() {
   const [language, setLanguage] = useState<InterfaceLanguage>('en-US')
+  const sessionLanguageUpdater = useRef<((language: InterfaceLanguage) => void) | null>(null)
+  const onLanguageChange = useCallback((next: InterfaceLanguage) => {
+    setLanguage(next)
+    sessionLanguageUpdater.current?.(next)
+  }, [])
+  const registerLanguageUpdater = useCallback((updater: ((language: InterfaceLanguage) => void) | null) => {
+    sessionLanguageUpdater.current = updater
+  }, [])
   useEffect(() => {
     document.documentElement.lang = language
   }, [language])
   return (
     <>
-      <AppHeader language={language} onLanguageChange={setLanguage} />
+      <AppHeader language={language} onLanguageChange={onLanguageChange} />
       <main id="main-content">
         <Routes>
           <Route path="/" element={<Home language={language} />} />
           <Route path="/forms" element={<FormLibrary />} />
           <Route path="/forms/:id" element={<FormDetail />} />
-          <Route path="/apply/:id" element={<SampleExperience />} />
+          <Route path="/apply/:id" element={<ApplicationRoute conversationLanguage={language} registerLanguageUpdater={registerLanguageUpdater} />} />
           <Route path="/review" element={<ReviewPage />} />
           <Route path="/complete" element={<CompletePage />} />
           <Route path="/help" element={<HelpPage />} />
@@ -63,7 +65,7 @@ function Home({ language }: { language: InterfaceLanguage }) {
             <Link className="button button-secondary" to="/apply/demo">{copy.sample}</Link>
           </div>
           <div className="trust-line" aria-label="Accessibility and privacy features">
-            <span>✓ Voice or text</span><span>✓ English, Telugu & Hindi</span><span>✓ Private by design</span>
+            <span>✓ Voice or text</span><span>✓ English, Telugu & Hindi</span><span>✓ No saved session</span>
           </div>
         </div>
         <figure className="hero-photo">
@@ -76,9 +78,9 @@ function Home({ language }: { language: InterfaceLanguage }) {
         <p className="section-kicker">How it works</p>
         <h2 id="how-heading">From question to review, one step at a time</h2>
         <div className="steps">
-          <article><span>1</span><h3>Choose a form</h3><p>Find a supported application and read its scope.</p></article>
+          <article><span>1</span><h3>Choose a form</h3><p>Explore the form library and check what is currently available.</p></article>
           <article><span>2</span><h3>Answer comfortably</h3><p>Use your voice or type. Every answer remains editable.</p></article>
-          <article><span>3</span><h3>Review and prepare</h3><p>Confirm your answers before creating an unsigned draft.</p></article>
+          <article><span>3</span><h3>Review your answers</h3><p>Check every draft value. This prototype does not create or submit a government application.</p></article>
         </div>
       </section>
 
@@ -88,8 +90,8 @@ function Home({ language }: { language: InterfaceLanguage }) {
       </section>
 
       <section className="privacy-section" aria-labelledby="privacy-heading">
-        <div><p className="section-kicker">Privacy approach</p><h2 id="privacy-heading">Your answers stay with you</h2></div>
-        <p>SevaTatkal AI does not require an account and does not save applicant details in this prototype. Browser speech recognition may use an external provider. Text input is always available.</p>
+        <div><p className="section-kicker">Privacy approach</p><h2 id="privacy-heading">Your session is not saved</h2></div>
+        <p>SevaTatkal AI does not require an account or save applicant details in this prototype. Browser speech recognition may use an external provider. Text input is always available.</p>
       </section>
     </>
   )
@@ -127,81 +129,26 @@ function FormDetail() {
         <h2>Application details</h2>
         <dl><div><dt>Document language</dt><dd>{languageName[template.documentLanguage]}</dd></div><div><dt>Template</dt><dd>{template.templateId}</dd></div><div><dt>Authority</dt><dd>{template.authority}</dd></div></dl>
         <button className="button button-primary" type="button" disabled>Start application unavailable</button>
-        <small>Full field mapping is not implemented in Increment 0.</small>
+        <small>Guided completion is unavailable until the source, semantics and PDF mappings are verified.</small>
       </aside>
     </div>
   )
 }
 
-const sampleQuestions = [
-  { id: 'name', label: 'What is your full name?', hint: 'Use fictional information only.', type: 'text' },
-  { id: 'location', label: 'Where do you live?', hint: 'For this demo, a city and state or country is sufficient.', type: 'text' },
-  { id: 'age', label: 'What is your age?', hint: 'This is a fictional sample answer.', type: 'number' },
-]
-
-function SampleExperience() {
-  const [index, setIndex] = useState(0)
-  const [answers, setAnswers] = useState<string[]>(['', '', ''])
-  const [draft, setDraft] = useState('')
-  const [confirmed, setConfirmed] = useState(false)
-  const [status, setStatus] = useState('Ready')
-  const [reviewed, setReviewed] = useState(false)
-  const recognitionRef = useRef<{ stop: () => void; abort: () => void } | null>(null)
-
-  const startListening = () => {
-    const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition
-    if (!Recognition) { setStatus('Speech recognition is unsupported. Text input remains available.'); return }
-    const recognition = new Recognition()
-    recognition.lang = 'en-US'
-    recognition.interimResults = true
-    recognition.continuous = false
-    recognition.onresult = (event) => setDraft(Array.from(event.results).map((result) => result[0].transcript).join(' '))
-    recognition.onerror = (event) => setStatus(event.error === 'not-allowed' ? 'Microphone permission denied. Text input remains available.' : `Recognition error: ${event.error}`)
-    recognition.onend = () => setStatus((current) => current === 'Listening' ? 'Unconfirmed transcription ready' : current)
-    recognitionRef.current = recognition
-    setStatus('Listening')
-    recognition.start()
-  }
-
-  const confirm = () => {
-    if (!draft.trim()) return
-    setAnswers((current) => current.map((answer, answerIndex) => answerIndex === index ? draft.trim() : answer))
-    setConfirmed(true)
-  }
-
-  if (reviewed) {
-    return (
-      <div className="page-container experience-layout">
-        <ProgressIndicator current={3} total={3} label="Review" />
-        <section className="question-panel" aria-labelledby="review-heading">
-          <p className="section-kicker">Fictional sample</p><h1 id="review-heading">Review your answers</h1>
-          <dl className="answer-review">{sampleQuestions.map((question, questionIndex) => <div key={question.id}><dt>{question.label}</dt><dd>{answers[questionIndex] || 'Not answered'}</dd></div>)}</dl>
-          <StatusMessage>These values are fictional and were not sent to a backend.</StatusMessage>
-          <div className="question-actions"><button className="button button-secondary" type="button" onClick={() => { setReviewed(false); setIndex(2) }}>Back</button><Link className="button button-primary" to="/complete">Finish sample</Link></div>
-        </section>
-      </div>
-    )
-  }
-
-  const question = sampleQuestions[index]
+function ApplicationRoute({ conversationLanguage, registerLanguageUpdater }: {
+  conversationLanguage: InterfaceLanguage
+  registerLanguageUpdater: (updater: ((language: InterfaceLanguage) => void) | null) => void
+}) {
+  const { id } = useParams()
+  if (id === 'demo') return <ConversationalApplication conversationLanguage={conversationLanguage} registerLanguageUpdater={registerLanguageUpdater} />
+  const template = formTemplateRegistry.find((item) => item.templateId === id)
+  if (!template) return <div className="page-container simple-page"><h1>{sessionCopy[conversationLanguage].unknownApplication}</h1><Link className="button button-primary" to="/forms">{i18n[conversationLanguage].find}</Link></div>
   return (
-    <div className="page-container experience-layout">
-      <aside className="experience-aside"><p>Fictional application</p><h2>Prepare with care</h2><p>Nothing is saved or submitted.</p></aside>
-      <section className="question-panel" aria-labelledby="question-heading">
-        <ProgressIndicator current={index + 1} total={3} label="Sample application" />
-        <p className="section-kicker">Fictional data only</p>
-        <h1 id="question-heading">{question.label}</h1>
-        <p className="question-hint">{question.hint}</p>
-        <div className="voice-row"><button className="voice-button" type="button" onClick={startListening} aria-label="Start voice answer"><span aria-hidden="true">●</span> Speak answer</button><button className="text-button" type="button" onClick={() => recognitionRef.current?.abort()}>Stop</button></div>
-        <StatusMessage>{status}</StatusMessage>
-        <label className="answer-label" htmlFor="answer">Editable answer</label>
-        <textarea id="answer" value={draft} onChange={(event) => { setDraft(event.target.value); setConfirmed(false) }} />
-        {confirmed ? <StatusMessage kind="success">Answer confirmed</StatusMessage> : <button className="button button-secondary" type="button" onClick={confirm} disabled={!draft.trim()}>Confirm answer</button>}
-        <div className="question-actions">
-          <button className="button button-quiet" type="button" disabled={index === 0} onClick={() => { const previous = index - 1; setIndex(previous); setDraft(answers[previous]); setConfirmed(Boolean(answers[previous])) }}>Previous</button>
-          {index < 2 ? <button className="button button-primary" type="button" disabled={!confirmed} onClick={() => { const next = index + 1; setIndex(next); setDraft(answers[next]); setConfirmed(Boolean(answers[next])) }}>Next question</button> : <button className="button button-primary" type="button" disabled={!confirmed} onClick={() => setReviewed(true)}>Review answers</button>}
-        </div>
-      </section>
+    <div className="page-container simple-page">
+      <p className="section-kicker">{template.display?.applicationName}</p>
+      <h1>{i18n[conversationLanguage].start}</h1>
+      <StatusMessage>{sessionCopy[conversationLanguage].unavailable}</StatusMessage>
+      <Link className="button button-secondary" to={`/forms/${template.templateId}`}>{i18n[conversationLanguage].find}</Link>
     </div>
   )
 }
