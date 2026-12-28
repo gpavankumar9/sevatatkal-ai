@@ -6,6 +6,8 @@ flowchart LR
   Session --> Config[Conversation template configuration]
   Session --> Validation[Typed field validation and income reconciliation]
   Candidate[Trusted candidate providers] --> Session
+  Lab[Developer OCR lab] --> LocalOCR[Same-origin Tesseract worker]
+  LocalOCR --> Lab
   UI --> Recognition[Browser recognition adapter]
   UI --> Synthesis[Browser synthesis adapter]
   Session --> Review[Consolidated editable review]
@@ -17,7 +19,9 @@ flowchart LR
 
 `src/engine/application-session.ts` owns configuration-driven session initialization and transitions. A session separates conversation language from document output language and tracks the selected template, fields, draft values, validation, provenance, current question, missing/ambiguous fields, final confirmation and generated PDF snapshot. Field selection skips valid prefilled values, omits inapplicable/protected/calculated fields, and pauses for invalid, ambiguous or discrepant values. A later edit invalidates confirmation and any generated snapshot.
 
-The typed candidate-provider interface can propose values from future trusted components. Conflicting suggestions remain proposals and require an explicit resolution. It is an interface only; no OCR or QR implementation is present.
+The typed candidate-provider interface can propose values from future trusted components. Conflicting suggestions remain proposals and require an explicit resolution. It is not connected to the OCR diagnostics lab; QR is not implemented.
+
+The developer-only `/dev/document-intelligence` route now implements a separate browser-local OCR lab. The route and its provider are lazy-loaded; Tesseract.js, WebAssembly core files and selected language models are fetched from the application's own origin only after extraction starts. OCR output stays editable in the lab and is not connected to the public session or candidate provider.
 
 ## Speech
 
@@ -29,4 +33,6 @@ The developer speech/PDF diagnostics remain separate. Their historic extraction 
 
 The shared registry lists the three intended forms, but real guided routes remain gated. The fictional demo is the only public form-like workflow. The existing PDF inspection, mapping and fill modules are preserved for diagnostics. Telangana's 21 coordinate mappings were not changed; their developer-test status is not independent verification. Its calculated category total is not mapped to the PDF.
 
-The browser is the trust boundary for session data. No backend, database, applicant persistence, upload, or analytics are used. Configure an SPA rewrite if hosting the client-side routes, subject to a separate deployment approval.
+The browser is the trust boundary for session data. There is no backend, database, applicant persistence, remote document upload or applicant analytics. The developer OCR lab reads selected image files locally in the browser. Configure an SPA rewrite if hosting the client-side routes, subject to a separate deployment approval.
+
+The OCR lab uses transient file/object-URL/canvas/worker state. It validates JPEG/PNG signatures and size, reads encoded dimensions before decoding where available, enforces a decoded-pixel ceiling, and revokes previews and terminates the worker on clear/unmount. Its OCR result contract records selected languages, engine-reported confidence, timing, preparation diagnostics, optional text bounds and typed errors.

@@ -12,3 +12,10 @@
 - **Transient session lifecycle:** applicant values stay in memory and clear on refresh/reset; there is no persistence, upload or applicant analytics.
 - **Real-form routes are gated:** source/meaning/mapping/output review must be complete before public guided completion. Telangana coordinates are preserved but remain developer-test-only.
 - **No infrastructure or paid services:** no AWS resources, OCR/QR integrations or paid dependencies are introduced in this increment.
+
+## Accepted for Increment 2A
+
+- **Browser-local OCR diagnostics only:** Tesseract.js runs in a Web Worker with same-origin worker, WASM and language data. OCR output remains in the lab and is not proposed to the application session.
+- **Optional synthetic-only document input:** JPEG/PNG are accepted up to 10 MB, with encoded-dimension preflight when available, a 24-million decoded-pixel default ceiling, user-controlled crop and rotation, and no PDF/arbitrary-file support.
+- **No persistence or upload:** Tesseract caching is disabled, generated models are loaded only for selected languages, and files/results remain transient. Clear/navigation revokes object URLs and disposes workers.
+- **OCR output is advisory:** engine confidence is not a probability; text remains editable and requires human verification. No automatic candidate acceptance or public field mapping is added.

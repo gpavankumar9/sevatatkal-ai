@@ -11,6 +11,7 @@ import { sessionCopy } from './engine/session-copy'
 import './diagnostics/readiness.css'
 
 const TelanganaMappingLab = lazy(() => import('./diagnostics/TelanganaMappingLab'))
+const DocumentIntelligenceLab = lazy(() => import('./diagnostics/DocumentIntelligenceLab').then((module) => ({ default: module.DocumentIntelligenceLab })))
 
 const languageName: Record<string, string> = { 'te-IN': 'Telugu', 'hi-IN': 'Hindi', 'en-US': 'English' }
 
@@ -42,6 +43,7 @@ function AppLayout() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/dev/readiness" element={<ReadinessPage />} />
+          <Route path="/dev/document-intelligence" element={<Suspense fallback={<p role="status">Loading document intelligence diagnostics…</p>}><DocumentIntelligenceLab /></Suspense>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
@@ -156,14 +158,15 @@ function ApplicationRoute({ conversationLanguage, registerLanguageUpdater }: {
 function ReviewPage() { return <div className="page-container simple-page"><h1>Answer review</h1><StatusMessage>Start the sample experience to create answers you can review.</StatusMessage><Link className="button button-primary" to="/apply/demo">Try sample experience</Link></div> }
 function CompletePage() { return <div className="page-container simple-page"><p className="section-kicker">Sample complete</p><h1>Your answers were reviewed</h1><p>This prototype has not generated or submitted a government application.</p><Link className="button button-primary" to="/forms">Explore forms</Link></div> }
 function HelpPage() { return <div className="page-container simple-page"><h1>Help</h1><p>Choose a form, use voice or text, and review every answer. Microphone access is optional.</p><StatusMessage>For real government assistance, use the official source linked from each form.</StatusMessage></div> }
-function AboutPage() { return <div className="page-container simple-page"><h1>About SevaTatkal AI</h1><p>SevaTatkal AI is an independent Social Good prototype with a long-term direction: accessible public services through QR, voice and document intelligence. The current prototype supports voice and text guidance for a small form library; QR scanning and OCR-based document intelligence are not implemented.</p><p>It is not affiliated with any government authority and cannot approve or expedite applications.</p></div> }
-function PrivacyPage() { return <div className="page-container simple-page"><h1>Privacy</h1><p>This prototype uses fictional information only. Applicant answers remain in transient browser memory. Browser speech recognition may process audio with an external provider.</p></div> }
+function AboutPage() { return <div className="page-container simple-page"><h1>About SevaTatkal AI</h1><p>SevaTatkal AI is an independent Social Good prototype with a long-term direction: accessible public services through QR, voice and document intelligence. The current public application supports voice and text guidance for a small form library. Browser-local OCR is available only in the developer diagnostics lab; it does not fill public applications. QR scanning is not implemented.</p><p>It is not affiliated with any government authority and cannot approve or expedite applications.</p></div> }
+function PrivacyPage() { return <div className="page-container simple-page"><h1>Privacy</h1><p>This prototype uses fictional information only. Applicant answers remain in transient browser memory. The developer-only Document Intelligence Lab processes selected JPEG/PNG images in the browser and does not send images or OCR text to a service; do not use real identity documents there. Browser speech recognition may process audio with an external provider.</p></div> }
 function NotFound() { return <div className="page-container simple-page"><h1>Page unavailable</h1><p>This route is not part of the current prototype.</p><Link className="button button-primary" to="/">Return home</Link></div> }
 
 function ReadinessPage() {
   return (
     <div className="page-container dev-page">
       <header className="page-heading"><p className="section-kicker">Developer diagnostics</p><h1>Increment 0 readiness</h1></header>
+      <Link className="button button-secondary" to="/dev/document-intelligence">Open Document Intelligence Lab</Link>
       <section className="diagnostic-card lab"><h2>Technical checks</h2><ul><li>React + TypeScript</li><li>PDF inspection utility</li><li>Synthetic PDF fixture</li><li>Amplify deployment pending approval</li></ul></section>
       <DiagnosticSession />
       <Suspense fallback={<p role="status">Loading mapping lab…</p>}><TelanganaMappingLab /></Suspense>

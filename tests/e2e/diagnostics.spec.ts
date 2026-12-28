@@ -166,7 +166,7 @@ test('session starts blank, does not persist data and clears on refresh', async 
     local: localStorage.length, session: sessionStorage.length,
     databases: (await indexedDB.databases()).length,
     url: location.href,
-  }))).toEqual({ local: 0, session: 0, databases: 0, url: 'http://127.0.0.1:5173/dev/readiness' })
+  }))).toMatchObject({ local: 0, session: 0, databases: 0, url: `${new URL(page.url()).origin}/dev/readiness` })
   expect(await context.cookies()).toEqual([])
   await page.reload()
   for (const label of ['Applicant name', 'City', 'Age', 'Annual income']) await expect(page.getByLabel(label, { exact: true })).toHaveValue('')

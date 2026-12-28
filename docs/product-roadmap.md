@@ -9,24 +9,20 @@
 
 This is a directional roadmap, not a delivery commitment. SevaTatkal AI is independent and unaffiliated with government. It does not determine eligibility, submit government applications, or promise faster approval.
 
-## Current increment: 1C
+## Delivered increment: 2A
 
-The current public flow is a fictional sample, supported in English, Telugu and Hindi, with one shared configuration-driven session engine. Voice and text answers remain drafts through a consolidated editable review and one explicit sample confirmation. Recognition may use an external browser provider. The three real form entries remain gated; their availability is not a claim that the associated forms are verified.
+The public flow remains a fictional sample, supported in English, Telugu and Hindi, with one shared configuration-driven session engine. The developer-only Document Intelligence Lab adds same-origin browser OCR for English, Hindi and Telugu using fictional fixtures. OCR text remains editable and isolated from public session fields. The three real form entries remain gated; their availability is not a claim that the associated forms are verified.
 
-The reusable engine has a typed candidate-value interface and deterministic income reconciliation, but no OCR provider or real-form extraction is integrated. QR and OCR are not implemented. Existing diagnostics remain available and separate from the public demo. No AWS resources or paid services were added.
+Increment 2A.1 corrected a fixture-order mismatch in the earlier smoke test and evaluated the real local OCR engine on fixture-paired synthetic documents. The recorded full-page configurations reached 6/6 exact fields on the English, Hindi, Telugu and held-out examples, 4/4 on the address proof and 5/5 on the low-quality English sample; character similarity ranged from 98.1% to 100%. These clean generated fixtures do not establish performance on photographed or real documents. OCR remains diagnostic-only, candidate values are not connected to public sessions, and uncertain results still require human review. QR is not implemented. No AWS resources or paid services were added.
 
 ## Planned increments
-
-### 2A — Camera capture and browser OCR
-
-- Investigate accessible, optional camera capture and browser OCR.
-- Preserve a manual-entry alternative and seek explicit user consent before capture.
-- Do not infer field values or transmit documents without a separately reviewed design.
 
 ### 2B — OCR field extraction and session integration
 
 - Convert extraction output into typed candidate values with provenance and confidence.
 - Keep suggestions separate from user-confirmed drafts; surface ambiguity for human review.
+- Expand held-out, photographic and manually reviewed Indic-script evaluation before considering candidate mapping; synthetic fixture scores alone are insufficient.
+- Address duplicate candidate IDs, stale OCR operations, cancellation/reset, conflicting values, confidence policy and preservation of user-confirmed values.
 - Define privacy, retention, error handling and validation before integrating a provider.
 
 ### 2C — QR entry and verified Telangana workflow
