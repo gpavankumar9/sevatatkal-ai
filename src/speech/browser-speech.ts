@@ -136,10 +136,25 @@ export class BrowserRecognitionAdapter {
 
 export interface SynthesisCallbacks {
   onVoiceDetected?: (voice: SpeechSynthesisVoice) => void
+  onDiagnostic?: (event: SpeechDiagnosticEvent) => void
   onStart?: () => void
   onRetry?: (error: string) => void
   onEnd: () => void
   onError: (error: string) => void
+}
+
+export interface SpeechDiagnosticEvent {
+  event: 'voices-updated' | 'voice-discovered' | 'voice-selected' | 'language-fallback' | 'playback-requested'
+    | 'playback-started' | 'playback-retry' | 'playback-ended' | 'playback-error' | 'playback-stopped'
+    | 'voice-discovery-error' | 'recording-fallback' | 'recording-unavailable'
+  timestamp: number
+  language: InterfaceLanguage
+  voiceCount?: number
+  availableLanguages?: string[]
+  voiceName?: string
+  voiceLanguage?: string
+  localService?: boolean
+  errorCode?: string
 }
 
 export interface SynthesisCapabilities {
@@ -148,6 +163,8 @@ export interface SynthesisCapabilities {
   voiceName: string | null
   localService: boolean | null
   discoveryError: string | null
+  voiceCount: number
+  availableLanguages: string[]
 }
 
 export type SpeakResult =
@@ -159,6 +176,8 @@ export type SpeakResult =
 
 export interface SynthesisAdapterOptions {
   voiceDiscoveryTimeoutMs: number
+  voiceDiscoveryRetryIntervalMs: number
+  maxVoiceDiscoveryRetries: number
   retryDelayMs: number
   startTimeoutMs: number
   playbackTimeoutMs: number
@@ -175,11 +194,18 @@ interface ActiveSynthesis {
   attempts: number
   started: boolean
   timer: number | null
+  voiceDiscoveryTimer: number | null
+  voiceRetryTimer: number | null
+  voiceRetryCount: number
   voiceChangeHandler: (() => void) | null
+  candidateVoice: SpeechSynthesisVoice | null
+  voiceSnapshot: string
 }
 
 const defaultSynthesisOptions: SynthesisAdapterOptions = {
   voiceDiscoveryTimeoutMs: 1500,
+  voiceDiscoveryRetryIntervalMs: 100,
+  maxVoiceDiscoveryRetries: 12,
   retryDelayMs: 120,
   startTimeoutMs: 8000,
   playbackTimeoutMs: 45000,
@@ -190,6 +216,34 @@ const recoverableSynthesisErrors = new Set(['synthesis-failed', 'audio-busy', 'n
 function isRecoverableSynthesisError(error: string): boolean {
   const normalized = error.toLowerCase()
   return [...recoverableSynthesisErrors].some((candidate) => normalized.includes(candidate))
+}
+
+function normalizeLanguageTag(language: string): string {
+  return language.trim().replace(/_/gu, '-').toLowerCase()
+}
+
+function availableLanguages(voices: readonly SpeechSynthesisVoice[]): string[] {
+  return [...new Set(voices
+    .map((voice) => voice.lang.trim().replace(/_/gu, '-'))
+    .filter(Boolean))].sort()
+}
+
+function diagnosticErrorCode(error: string): string {
+  const knownCodes = [
+    'audio-busy',
+    'canceled',
+    'interrupted',
+    'language-unavailable',
+    'network',
+    'not-allowed',
+    'playback-timeout',
+    'synthesis-failed',
+    'synthesis-unavailable',
+    'text-too-long',
+    'voice-unavailable',
+  ]
+  const normalized = error.trim().toLowerCase()
+  return knownCodes.find((code) => normalized === code || normalized.includes(code)) ?? 'unknown-error'
 }
 
 export class BrowserSynthesisAdapter {
@@ -203,13 +257,29 @@ export class BrowserSynthesisAdapter {
 
   capabilities(language: InterfaceLanguage): SynthesisCapabilities {
     if (typeof window === 'undefined' || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') {
-      return { supported: false, matchingVoice: false, voiceName: null, localService: null, discoveryError: null }
+      return {
+        supported: false,
+        matchingVoice: false,
+        voiceName: null,
+        localService: null,
+        discoveryError: null,
+        voiceCount: 0,
+        availableLanguages: [],
+      }
     }
     let voices: SpeechSynthesisVoice[]
     try {
       voices = window.speechSynthesis.getVoices()
     } catch (error) {
-      return { supported: true, matchingVoice: false, voiceName: null, localService: null, discoveryError: errorMessage(error) }
+      return {
+        supported: true,
+        matchingVoice: false,
+        voiceName: null,
+        localService: null,
+        discoveryError: errorMessage(error),
+        voiceCount: 0,
+        availableLanguages: [],
+      }
     }
     const voice = this.findVoice(voices, language)
     return {
@@ -218,6 +288,8 @@ export class BrowserSynthesisAdapter {
       voiceName: voice?.name ?? null,
       localService: voice?.localService ?? null,
       discoveryError: null,
+      voiceCount: voices.length,
+      availableLanguages: availableLanguages(voices),
     }
   }
 
@@ -235,21 +307,28 @@ export class BrowserSynthesisAdapter {
       signature,
       callbacks,
       voice: null,
+      candidateVoice: null,
       utterance: null,
       attempts: 0,
       started: false,
       timer: null,
+      voiceDiscoveryTimer: null,
+      voiceRetryTimer: null,
+      voiceRetryCount: 0,
       voiceChangeHandler: null,
+      voiceSnapshot: '',
     }
     this.active = active
-    window.queueMicrotask(() => this.discoverVoice(active))
+    this.discoverVoice(active)
+    this.startAttempt(active)
     return { status: 'pending' }
   }
 
   private findVoice(voices: readonly SpeechSynthesisVoice[], language: InterfaceLanguage): SpeechSynthesisVoice | undefined {
-    const languageCode = language.toLowerCase().split('-')[0]
-    return voices.find((item) => item.lang.toLowerCase() === language.toLowerCase())
-      ?? voices.find((item) => item.lang.toLowerCase().split('-')[0] === languageCode)
+    const requestedLanguage = normalizeLanguageTag(language)
+    const languageCode = requestedLanguage.split('-')[0]
+    return voices.find((item) => normalizeLanguageTag(item.lang) === requestedLanguage)
+      ?? voices.find((item) => normalizeLanguageTag(item.lang).split('-')[0] === languageCode)
   }
 
   private isCurrent(active: ActiveSynthesis): boolean {
@@ -262,11 +341,65 @@ export class BrowserSynthesisAdapter {
   }
 
   private clearVoiceDiscovery(active: ActiveSynthesis): void {
-    this.clearTimer(active)
+    if (active.voiceDiscoveryTimer !== null) window.clearTimeout(active.voiceDiscoveryTimer)
+    active.voiceDiscoveryTimer = null
+    if (active.voiceRetryTimer !== null) window.clearTimeout(active.voiceRetryTimer)
+    active.voiceRetryTimer = null
     if (active.voiceChangeHandler && typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.removeEventListener('voiceschanged', active.voiceChangeHandler)
     }
     active.voiceChangeHandler = null
+  }
+
+  private report(active: ActiveSynthesis, event: SpeechDiagnosticEvent['event'], details: Partial<SpeechDiagnosticEvent> = {}): void {
+    active.callbacks.onDiagnostic?.({
+      event,
+      timestamp: Date.now(),
+      language: active.language,
+      ...details,
+    })
+  }
+
+  private reportVoiceList(active: ActiveSynthesis, voices: readonly SpeechSynthesisVoice[]): void {
+    const languages = availableLanguages(voices)
+    const snapshot = `${voices.length}:${languages.join(',')}`
+    if (snapshot === active.voiceSnapshot) return
+    active.voiceSnapshot = snapshot
+    this.report(active, 'voices-updated', {
+      voiceCount: voices.length,
+      availableLanguages: languages,
+    })
+  }
+
+  private selectVoice(active: ActiveSynthesis, voice: SpeechSynthesisVoice): void {
+    active.candidateVoice = voice
+    if (active.attempts > 0) {
+      this.report(active, 'voice-discovered', {
+        voiceName: voice.name,
+        voiceLanguage: voice.lang,
+        localService: voice.localService,
+      })
+      return
+    }
+    active.voice = voice
+    active.callbacks.onVoiceDetected?.(voice)
+    this.report(active, 'voice-selected', {
+      voiceName: voice.name,
+      voiceLanguage: voice.lang,
+      localService: voice.localService,
+    })
+  }
+
+  private scheduleVoiceRetry(active: ActiveSynthesis, check: () => void): void {
+    if (!this.isCurrent(active) || !active.voiceChangeHandler
+      || active.voiceRetryCount >= this.options.maxVoiceDiscoveryRetries) return
+    active.voiceRetryTimer = window.setTimeout(() => {
+      active.voiceRetryTimer = null
+      if (!this.isCurrent(active) || !active.voiceChangeHandler) return
+      active.voiceRetryCount++
+      check()
+      this.scheduleVoiceRetry(active, check)
+    }, this.options.voiceDiscoveryRetryIntervalMs)
   }
 
   private detachUtterance(active: ActiveSynthesis): void {
@@ -282,47 +415,63 @@ export class BrowserSynthesisAdapter {
     const synth = window.speechSynthesis
     const check = () => {
       if (!this.isCurrent(active)) return
-      let voice: SpeechSynthesisVoice | undefined
+      let voices: SpeechSynthesisVoice[]
       try {
-        voice = this.findVoice(synth.getVoices(), active.language)
+        voices = synth.getVoices()
       } catch {
-        this.finishError(active, 'voice-discovery-failed')
+        this.report(active, 'voice-discovery-error', { errorCode: 'unknown-error' })
         return
       }
+      this.reportVoiceList(active, voices)
+      const voice = this.findVoice(voices, active.language)
       if (!voice) return
+      this.selectVoice(active, voice)
       this.clearVoiceDiscovery(active)
-      active.voice = voice
-      active.callbacks.onVoiceDetected?.(voice)
-      this.startAttempt(active)
     }
 
     active.voiceChangeHandler = check
     try {
       synth.addEventListener('voiceschanged', check)
-      active.timer = window.setTimeout(
-        () => this.finishError(active, 'voice-unavailable'),
-        this.options.voiceDiscoveryTimeoutMs,
-      )
+      active.voiceDiscoveryTimer = window.setTimeout(() => this.clearVoiceDiscovery(active), this.options.voiceDiscoveryTimeoutMs)
       check()
+      this.scheduleVoiceRetry(active, check)
     } catch (error) {
-      this.finishError(active, errorMessage(error))
+      this.report(active, 'voice-discovery-error', { errorCode: diagnosticErrorCode(errorMessage(error)) })
     }
   }
 
   private startAttempt(active: ActiveSynthesis): void {
-    if (!this.isCurrent(active) || !active.voice) return
+    if (!this.isCurrent(active)) return
     this.clearTimer(active)
+    if (!active.voice && active.candidateVoice) {
+      active.voice = active.candidateVoice
+      active.callbacks.onVoiceDetected?.(active.voice)
+      this.report(active, 'voice-selected', {
+        voiceName: active.voice.name,
+        voiceLanguage: active.voice.lang,
+        localService: active.voice.localService,
+      })
+    }
     active.attempts++
     active.started = false
     const attempt = active.attempts
     const utterance = new SpeechSynthesisUtterance(active.text)
     active.utterance = utterance
     utterance.lang = active.language
-    utterance.voice = active.voice
+    if (active.voice) utterance.voice = active.voice
+    else this.report(active, 'language-fallback')
+    this.report(active, 'playback-requested', {
+      ...(active.voice ? {
+        voiceName: active.voice.name,
+        voiceLanguage: active.voice.lang,
+        localService: active.voice.localService,
+      } : {}),
+    })
     utterance.onstart = () => {
       if (!this.isCurrent(active) || active.attempts !== attempt || active.utterance !== utterance) return
       this.clearTimer(active)
       active.started = true
+      this.report(active, 'playback-started')
       active.callbacks.onStart?.()
       active.timer = window.setTimeout(
         () => this.handleFailure(active, attempt, 'playback-timeout'),
@@ -334,8 +483,10 @@ export class BrowserSynthesisAdapter {
       this.clearTimer(active)
       if (!active.started) {
         active.started = true
+        this.report(active, 'playback-started')
         active.callbacks.onStart?.()
       }
+      this.report(active, 'playback-ended')
       this.finish(active, 'ended')
     }
     utterance.onerror = (event) => {
@@ -362,18 +513,22 @@ export class BrowserSynthesisAdapter {
       return
     }
 
+    this.report(active, 'playback-error', { errorCode: diagnosticErrorCode(error) })
     try {
       window.speechSynthesis.cancel()
     } catch (cancelError) {
       this.finishError(active, errorMessage(cancelError))
       return
     }
+
+    this.report(active, 'playback-retry', { errorCode: diagnosticErrorCode(error) })
     active.callbacks.onRetry?.(error)
     active.timer = window.setTimeout(() => this.startAttempt(active), this.options.retryDelayMs)
   }
 
   private finishError(active: ActiveSynthesis, error: string): void {
     if (!this.isCurrent(active)) return
+    this.report(active, 'playback-error', { errorCode: diagnosticErrorCode(error) })
     this.finish(active, 'error')
     active.callbacks.onError(error)
   }

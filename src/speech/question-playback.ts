@@ -69,6 +69,11 @@ export class QuestionPlaybackController {
         request.callbacks.onError(stopError)
         return
       }
+      request.callbacks.onDiagnostic?.({
+        event: 'recording-fallback',
+        timestamp: Date.now(),
+        language: request.language,
+      })
       const result = this.localAudio.play(request.audioSource, request.language, request.questionId, {
         onStart: () => {
           if (isCurrent()) request.callbacks.onStart?.()
@@ -78,13 +83,23 @@ export class QuestionPlaybackController {
           if (isCurrent()) request.callbacks.onError(error)
         },
       })
-      if (result.status === 'unavailable') request.callbacks.onNoRecording()
+      if (result.status === 'unavailable') {
+        request.callbacks.onDiagnostic?.({
+          event: 'recording-unavailable',
+          timestamp: Date.now(),
+          language: request.language,
+        })
+        request.callbacks.onNoRecording()
+      }
       else if (result.status === 'unsupported') request.callbacks.onError('local-audio-unsupported')
       else if (result.status === 'error') request.callbacks.onError(result.message || reason)
     }
     const synthesisCallbacks: SynthesisCallbacks = {
       onVoiceDetected: (voice) => {
         if (isCurrent()) request.callbacks.onVoiceDetected?.(voice)
+      },
+      onDiagnostic: (event) => {
+        if (isCurrent()) request.callbacks.onDiagnostic?.(event)
       },
       onStart: () => {
         if (isCurrent()) request.callbacks.onStart?.()

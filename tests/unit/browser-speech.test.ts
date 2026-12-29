@@ -65,6 +65,9 @@ function setSpeechGlobals(initialVoices: SpeechSynthesisVoice[] = []) {
       voices = next
       synth.dispatchEvent(new Event('voiceschanged'))
     },
+    setVoicesSilently(next: SpeechSynthesisVoice[]) {
+      voices = next
+    },
   }
 }
 
@@ -80,26 +83,81 @@ describe('BrowserSynthesisAdapter', () => {
     vi.unstubAllGlobals()
   })
 
-  it('waits for delayed language voices and reports playback lifecycle', async () => {
+  it('uses the language fallback immediately and selects a delayed matching voice on retry', async () => {
     const browser = setSpeechGlobals()
-    const adapter = new BrowserSynthesisAdapter({ voiceDiscoveryTimeoutMs: 1000 })
+    const adapter = new BrowserSynthesisAdapter({ retryDelayMs: 10 })
     const lifecycle: string[] = []
     const result = adapter.speak('Telugu question', 'te-IN', {
       onVoiceDetected: (voice) => lifecycle.push(`voice:${voice.lang}`),
+      onDiagnostic: (event) => lifecycle.push(event.event),
       onStart: () => lifecycle.push('started'),
       onEnd: () => lifecycle.push('completed'),
       onError: (error) => lifecycle.push(`failed:${error}`),
     })
 
     expect(result).toEqual({ status: 'pending' })
-    await flushMicrotasks()
-    expect(browser.utterances).toHaveLength(0)
-    browser.setVoices([createVoice('te-IN')])
     expect(browser.utterances).toHaveLength(1)
-    expect(browser.utterances[0]?.voice?.lang).toBe('te-IN')
-    browser.utterances[0]?.onstart?.()
-    browser.utterances[0]?.onend?.()
-    expect(lifecycle).toEqual(['voice:te-IN', 'started', 'completed'])
+    expect(browser.utterances[0]?.lang).toBe('te-IN')
+    expect(browser.utterances[0]?.voice).toBeNull()
+    browser.setVoices([createVoice('te-IN')])
+    browser.utterances[0]?.onerror?.({ error: 'synthesis-failed' })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(browser.utterances).toHaveLength(2)
+    expect(browser.utterances[1]?.voice?.lang).toBe('te-IN')
+    expect(lifecycle).toContain('voice-discovered')
+    expect(lifecycle).toContain('playback-retry')
+    browser.utterances[1]?.onstart?.()
+    browser.utterances[1]?.onend?.()
+    expect(lifecycle).toContain('started')
+    expect(lifecycle).toContain('completed')
+  })
+
+  it('discovers a delayed voice through bounded polling even without voiceschanged', async () => {
+    const browser = setSpeechGlobals()
+    const adapter = new BrowserSynthesisAdapter({
+      voiceDiscoveryRetryIntervalMs: 10,
+      maxVoiceDiscoveryRetries: 5,
+      retryDelayMs: 5,
+    })
+    const events: string[] = []
+
+    adapter.speak('Telugu question', 'te-IN', {
+      onDiagnostic: (event) => events.push(event.event),
+      onEnd: vi.fn(),
+      onError: vi.fn(),
+    })
+    browser.setVoicesSilently([createVoice('te-IN')])
+    await vi.advanceTimersByTimeAsync(10)
+    browser.utterances[0]?.onerror?.({ error: 'synthesis-failed' })
+    await vi.advanceTimersByTimeAsync(5)
+
+    expect(events).toContain('voice-discovered')
+    expect(browser.utterances).toHaveLength(2)
+    expect(browser.utterances[1]?.voice?.lang).toBe('te-IN')
+  })
+
+  it.each([
+    { requested: 'en-US' as const, offered: 'en-IN', selected: 'en-IN' },
+    { requested: 'en-US' as const, offered: 'en-GB', selected: 'en-GB' },
+    { requested: 'en-US' as const, offered: 'en-US', selected: 'en-US' },
+    { requested: 'te-IN' as const, offered: 'te-IN', selected: 'te-IN' },
+    { requested: 'hi-IN' as const, offered: 'hi-IN', selected: 'hi-IN' },
+  ])('matches same-language voice $offered for $requested', ({ requested, offered, selected }) => {
+    const browser = setSpeechGlobals([createVoice(offered)])
+    const adapter = new BrowserSynthesisAdapter()
+
+    adapter.speak('Question', requested, { onEnd: vi.fn(), onError: vi.fn() })
+
+    expect(browser.utterances[0]?.voice?.lang).toBe(selected)
+  })
+
+  it('prefers an exact regional tag over other same-language voices', () => {
+    const browser = setSpeechGlobals([createVoice('en-IN'), createVoice('en-US'), createVoice('en-GB')])
+    const adapter = new BrowserSynthesisAdapter()
+
+    adapter.speak('Question', 'en-US', { onEnd: vi.fn(), onError: vi.fn() })
+
+    expect(browser.utterances[0]?.voice?.lang).toBe('en-US')
   })
 
   it('retries one recoverable synthesis failure and completes on the retry', async () => {
@@ -135,17 +193,39 @@ describe('BrowserSynthesisAdapter', () => {
     expect(onError).toHaveBeenCalledWith('synthesis-failed')
   })
 
-  it('never substitutes an English voice for a missing Telugu voice', async () => {
+  it('never assigns a known wrong-language voice to the native language fallback', () => {
     const browser = setSpeechGlobals([createVoice('en-US')])
-    const adapter = new BrowserSynthesisAdapter({ voiceDiscoveryTimeoutMs: 40 })
+    const adapter = new BrowserSynthesisAdapter()
     const onError = vi.fn()
 
     adapter.speak('Telugu question', 'te-IN', { onEnd: vi.fn(), onError })
-    await flushMicrotasks()
-    expect(browser.utterances).toHaveLength(0)
-    await vi.advanceTimersByTimeAsync(40)
-    expect(onError).toHaveBeenCalledWith('voice-unavailable')
-    expect(browser.utterances).toHaveLength(0)
+    expect(browser.utterances).toHaveLength(1)
+    expect(browser.utterances[0]?.lang).toBe('te-IN')
+    expect(browser.utterances[0]?.voice).toBeNull()
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('retries native language fallback once after playback failure without logging question text', async () => {
+    const browser = setSpeechGlobals()
+    const adapter = new BrowserSynthesisAdapter({ retryDelayMs: 10 })
+    const diagnostics: Array<Record<string, unknown>> = []
+    const onError = vi.fn()
+    const privateQuestion = 'Fictional applicant secret question'
+
+    adapter.speak(privateQuestion, 'te-IN', {
+      onDiagnostic: (event) => diagnostics.push(event),
+      onEnd: vi.fn(),
+      onError,
+    })
+    browser.utterances[0]?.onerror?.({ error: 'synthesis-failed' })
+    await vi.advanceTimersByTimeAsync(10)
+    browser.utterances[1]?.onerror?.({ error: 'synthesis-failed' })
+
+    expect(browser.utterances).toHaveLength(2)
+    expect(browser.utterances.every((utterance) => utterance.lang === 'te-IN' && utterance.voice === null)).toBe(true)
+    expect(onError).toHaveBeenCalledWith('synthesis-failed')
+    expect(JSON.stringify(diagnostics)).not.toContain(privateQuestion)
+    expect(diagnostics.every((event) => !('text' in event) && !('transcript' in event))).toBe(true)
   })
 
   it('times out playback, retries once, and fails cleanly if the retry also times out', async () => {

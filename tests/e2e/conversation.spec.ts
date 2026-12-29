@@ -5,17 +5,34 @@ type MockRecognition = {
   lang: string
 }
 
+type MockUtterance = {
+  lang: string
+  text: string
+  onstart: ((event: SpeechSynthesisEvent) => void) | null
+  onend: ((event: SpeechSynthesisEvent) => void) | null
+  onerror: ((event: SpeechSynthesisErrorEvent) => void) | null
+}
+
 type MockWindow = Window & {
   __mockSpeech: {
     recognitions: MockRecognition[]
     eventOrder: string[]
     permissionDenied: boolean
     synthesisFailures: number
+    holdSynthesis: boolean
+    activeUtterance: MockUtterance | null
+    cancellationCount: number
+    finishSynthesis: () => void
     emit: (transcript: string, isFinal?: boolean, recognitionIndex?: number) => void
   }
 }
 
-async function installSpeechMocks(page: Page, options: { recognition?: boolean; synthesis?: boolean; synthesisFailures?: number } = {}) {
+async function installSpeechMocks(page: Page, options: {
+  recognition?: boolean
+  synthesis?: boolean
+  synthesisFailures?: number
+  holdSynthesis?: boolean
+} = {}) {
   await page.addInitScript((config) => {
     type MockResult = { 0: { transcript: string }; isFinal: boolean }
     type MockResultEvent = Event & { results: ArrayLike<MockResult> }
@@ -26,7 +43,18 @@ async function installSpeechMocks(page: Page, options: { recognition?: boolean; 
       eventOrder: [],
       permissionDenied: false,
       synthesisFailures: config.synthesisFailures,
+      holdSynthesis: config.holdSynthesis,
+      activeUtterance: null,
+      cancellationCount: 0,
+      finishSynthesis: () => undefined,
       emit: () => undefined,
+    }
+    host.__mockSpeech.finishSynthesis = () => {
+      const utterance = host.__mockSpeech.activeUtterance
+      if (!utterance) return
+      host.__mockSpeech.activeUtterance = null
+      utterance.onstart?.(new Event('start') as SpeechSynthesisEvent)
+      utterance.onend?.(new Event('end') as SpeechSynthesisEvent)
     }
 
     if (config.recognition) {
@@ -96,7 +124,10 @@ async function installSpeechMocks(page: Page, options: { recognition?: boolean; 
       Object.defineProperty(synth, 'getVoices', { configurable: true, value: () => voices })
       Object.defineProperty(synth, 'cancel', {
         configurable: true,
-        value: () => undefined,
+        value: () => {
+          host.__mockSpeech.cancellationCount++
+          host.__mockSpeech.activeUtterance = null
+        },
       })
       Object.defineProperty(synth, 'speak', {
         configurable: true,
@@ -104,6 +135,8 @@ async function installSpeechMocks(page: Page, options: { recognition?: boolean; 
           host.__mockSpeech.eventOrder.push('synthesis-start')
           document.documentElement.dataset.spokenLanguage = utterance.lang
           document.documentElement.dataset.spokenQuestion = utterance.text
+          host.__mockSpeech.activeUtterance = utterance
+          if (host.__mockSpeech.holdSynthesis) return
           if (host.__mockSpeech.synthesisFailures > 0) {
             host.__mockSpeech.synthesisFailures--
             window.setTimeout(() => utterance.onerror?.({ error: 'synthesis-failed' } as SpeechSynthesisErrorEvent), 0)
@@ -112,6 +145,7 @@ async function installSpeechMocks(page: Page, options: { recognition?: boolean; 
           window.setTimeout(() => {
             utterance.onstart?.(new Event('start') as SpeechSynthesisEvent)
             utterance.onend?.(new Event('end') as SpeechSynthesisEvent)
+            if (host.__mockSpeech.activeUtterance === utterance) host.__mockSpeech.activeUtterance = null
           }, 0)
         },
       })
@@ -123,6 +157,7 @@ async function installSpeechMocks(page: Page, options: { recognition?: boolean; 
     recognition: options.recognition !== false,
     synthesis: options.synthesis !== false,
     synthesisFailures: options.synthesisFailures ?? 0,
+    holdSynthesis: options.holdSynthesis ?? false,
   })
 }
 
@@ -188,6 +223,32 @@ test('recoverable synthesis failure retries once before automatically listening'
   expect(starts).toBe(2)
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.recognitionLanguage)).toBe('en-US')
   expect(await page.locator('.conversation-progress').innerText()).toContain('0 / 8')
+})
+
+test('playback guard prevents microphone overlap and exposes mobile speech diagnostics', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await installSpeechMocks(page, { holdSynthesis: true })
+  await page.goto('/apply/demo')
+  await chooseVoiceEntry(page)
+
+  await expect.poll(() => page.evaluate(() =>
+    (window as MockWindow).__mockSpeech.eventOrder.filter((item) => item === 'synthesis-start').length,
+  )).toBe(1)
+  await expect(page.getByRole('button', { name: 'Repeat question' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Tap to speak' })).toBeDisabled()
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBe(0)
+
+  const diagnostics = page.locator('.speech-diagnostics')
+  await diagnostics.locator('summary').click()
+  await expect(diagnostics).toContainText('Voice count')
+  await expect(diagnostics).toContainText('Available voice languages')
+
+  await page.getByRole('button', { name: 'Pause', exact: true }).click()
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.cancellationCount)).toBeGreaterThan(0)
+  await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible()
+  await expect.poll(() => page.evaluate(() =>
+    (window as MockWindow).__mockSpeech.eventOrder.filter((item) => item === 'recognition-start').length,
+  )).toBe(0)
 })
 
 test('Telugu conversation keeps output language separate', async ({ page }) => {

@@ -21,7 +21,7 @@ import { measureAcceptedOcrFields } from '../engine/session-metrics'
 import { sessionCopy } from '../engine/session-copy'
 import type { ApplicationConfirmation, ConversationSession, ConversationTemplate, LocalizedText, ValueCandidate } from '../engine/session-types'
 import { formatDateForDisplay } from '../engine/date-normalization'
-import { BrowserRecognitionAdapter, BrowserSynthesisAdapter } from '../speech/browser-speech'
+import { BrowserRecognitionAdapter, BrowserSynthesisAdapter, type SpeechDiagnosticEvent } from '../speech/browser-speech'
 import { LocalAudioPlaybackAdapter } from '../speech/local-audio'
 import { QuestionPlaybackController } from '../speech/question-playback'
 import { fictionalDemoTemplate } from '../templates/demo'
@@ -31,6 +31,19 @@ const languageNames: Record<InterfaceLanguage, string> = {
   'en-US': 'English',
   'te-IN': 'తెలుగు',
   'hi-IN': 'हिन्दी',
+}
+
+type QuestionPlaybackPhase = 'idle' | 'pending' | 'playing'
+
+function formatSpeechDiagnostic(event: SpeechDiagnosticEvent): string {
+  const time = new Date(event.timestamp).toLocaleTimeString()
+  const voice = event.voiceName
+    ? ` · ${event.voiceName}${event.voiceLanguage ? ` (${event.voiceLanguage})` : ''}`
+    : ''
+  const languages = event.availableLanguages?.length ? ` · ${event.availableLanguages.join(', ')}` : ''
+  const count = event.voiceCount === undefined ? '' : ` · voices: ${event.voiceCount}`
+  const error = event.errorCode ? ` · ${event.errorCode}` : ''
+  return `${time} — ${event.event}${voice}${languages}${count}${error}`
 }
 
 function sourceLabel(source: ConversationSession['provenance'][string], language: InterfaceLanguage): string {
@@ -106,10 +119,12 @@ export function ConversationalApplication({
   const [hasStarted, setHasStarted] = useState(false)
   const [listening, setListening] = useState(false)
   const [playbackFailed, setPlaybackFailed] = useState(false)
+  const [questionPlaybackPhase, setQuestionPlaybackPhase] = useState<QuestionPlaybackPhase>('idle')
+  const [speechDiagnosticEvents, setSpeechDiagnosticEvents] = useState<SpeechDiagnosticEvent[]>([])
   const [answerFeedback, setAnswerFeedback] = useState('')
   const [textDraft, setTextDraft] = useState('')
   const [status, setStatus] = useState(sessionCopy[conversationLanguage].statusReady)
-  const [voiceVersion, setVoiceVersion] = useState(0)
+  const [, setVoiceVersion] = useState(0)
   const [voiceRequest, setVoiceRequest] = useState(0)
   const recognition = useMemo(() => new BrowserRecognitionAdapter(), [])
   const synthesis = useMemo(() => new BrowserSynthesisAdapter(), [])
@@ -118,6 +133,7 @@ export function ConversationalApplication({
   const sessionRef = useRef(session)
   const activeRef = useRef(active)
   const modeRef = useRef(mode)
+  const playbackInProgressRef = useRef(false)
   const turnRef = useRef(0)
   const recognitionTimeoutRef = useRef<number | null>(null)
 
@@ -128,6 +144,10 @@ export function ConversationalApplication({
   const visibleDocumentLanguageNote = documentLanguageNote?.[session.conversationLanguage] ?? copy.documentLanguageNote
   const visibleConfirmLabel = confirmLabel?.[session.conversationLanguage] ?? copy.finalConfirm
   const capabilities = synthesis.capabilities(session.conversationLanguage)
+
+  const recordSpeechDiagnostic = useCallback((event: SpeechDiagnosticEvent) => {
+    setSpeechDiagnosticEvents((events) => [...events.slice(-19), event])
+  }, [])
 
   const applySession = (update: (current: ConversationSession) => ConversationSession) => {
     const next = update(sessionRef.current)
@@ -145,10 +165,29 @@ export function ConversationalApplication({
   useEffect(() => { activeRef.current = active }, [active])
   useEffect(() => { modeRef.current = mode }, [mode])
 
+  const stopQuestionPlayback = useCallback(() => {
+    if (playbackInProgressRef.current) {
+      recordSpeechDiagnostic({
+        event: 'playback-stopped',
+        timestamp: Date.now(),
+        language: sessionRef.current.conversationLanguage,
+      })
+    }
+    playbackInProgressRef.current = false
+    setQuestionPlaybackPhase('idle')
+    return questionPlayback.stop()
+  }, [questionPlayback, recordSpeechDiagnostic])
+
+  const queueQuestionPlayback = useCallback(() => {
+    playbackInProgressRef.current = true
+    setQuestionPlaybackPhase('pending')
+    setVoiceRequest((current) => current + 1)
+  }, [])
+
   const updateConversationLanguage = useCallback((language: InterfaceLanguage) => {
     if (sessionRef.current.conversationLanguage === language) return
     const recognitionError = recognition.cancel()
-    const synthesisError = questionPlayback.stop()
+    const synthesisError = stopQuestionPlayback()
     if (recognitionTimeoutRef.current !== null) window.clearTimeout(recognitionTimeoutRef.current)
     recognitionTimeoutRef.current = null
     turnRef.current++
@@ -164,9 +203,9 @@ export function ConversationalApplication({
         ? sessionCopy[language].statusSpeaking
         : sessionCopy[language].statusReady)
     if (activeRef.current && modeRef.current === 'voice' && next.phase === 'collecting') {
-      setVoiceRequest((current) => current + 1)
+      queueQuestionPlayback()
     }
-  }, [recognition, questionPlayback])
+  }, [recognition, stopQuestionPlayback, queueQuestionPlayback])
 
   useEffect(() => {
     registerLanguageUpdater(updateConversationLanguage)
@@ -174,6 +213,7 @@ export function ConversationalApplication({
   }, [registerLanguageUpdater, updateConversationLanguage])
 
   const startRecognition = useCallback((questionId: string, language: InterfaceLanguage, turn: number) => {
+    if (playbackInProgressRef.current) return
     const field = sessionRef.current.template.fields.find((item) => item.id === questionId)
     if (!field) throw new Error(`Unknown conversation question ${questionId}.`)
     const result = recognition.start(language, {
@@ -218,10 +258,10 @@ export function ConversationalApplication({
         if (next.pendingClarification === 'income-discrepancy') setStatus(sessionCopy[language].incomeMismatch)
         else setStatus(sessionCopy[language].statusAnswerSaved)
         if (next.phase === 'collecting' && next.currentQuestionId === questionId && activeRef.current && modeRef.current === 'voice') {
-          setVoiceRequest((current) => current + 1)
+          queueQuestionPlayback()
         } else if (next.phase === 'collecting' && activeRef.current && modeRef.current === 'voice') {
           setStatus(sessionCopy[language].statusSpeaking)
-          setVoiceRequest((current) => current + 1)
+          queueQuestionPlayback()
         }
       },
       onError: (error) => {
@@ -266,7 +306,7 @@ export function ConversationalApplication({
         setStatus(sessionCopy[language].statusRecognitionError)
       }
     }, 20000)
-  }, [recognition])
+  }, [recognition, queueQuestionPlayback])
 
   useEffect(() => {
     const synth = window.speechSynthesis
@@ -278,8 +318,6 @@ export function ConversationalApplication({
     recognition.dispose()
     questionPlayback.dispose()
   }, [recognition, questionPlayback])
-  void voiceVersion
-
   useEffect(() => {
     if (!active || mode !== 'voice' || session.phase !== 'collecting' || !session.currentQuestionId) {
       return
@@ -294,11 +332,14 @@ export function ConversationalApplication({
     if (recognitionError) {
       window.setTimeout(() => {
         if (turnRef.current !== turn) return
+        playbackInProgressRef.current = false
+        setQuestionPlaybackPhase('idle')
         setPlaybackFailed(true)
         setStatus(sessionCopy[language].statusPlaybackError)
       }, 0)
       return
     }
+    playbackInProgressRef.current = true
     const cancelPlayback = questionPlayback.start({
       questionId: field.questionId,
       audioSource: field.audio?.[language],
@@ -307,11 +348,14 @@ export function ConversationalApplication({
       isCurrent: () => turnRef.current === turn && activeRef.current && modeRef.current === 'voice'
         && sessionRef.current.currentQuestionId === questionId,
       callbacks: {
+        onDiagnostic: recordSpeechDiagnostic,
         onVoiceDetected: () => {
           if (turnRef.current === turn) setStatus(sessionCopy[language].statusVoiceDetected)
         },
         onStart: () => {
           if (turnRef.current !== turn) return
+          playbackInProgressRef.current = true
+          setQuestionPlaybackPhase('playing')
           setPlaybackFailed(false)
           setStatus(sessionCopy[language].statusSpeaking)
         },
@@ -321,16 +365,22 @@ export function ConversationalApplication({
         onEnd: () => {
           if (turnRef.current !== turn || !activeRef.current || modeRef.current !== 'voice') return
           if (sessionRef.current.currentQuestionId !== questionId) return
+          playbackInProgressRef.current = false
+          setQuestionPlaybackPhase('idle')
           setStatus(sessionCopy[language].statusPlaybackComplete)
           startRecognition(questionId, language, turn)
         },
         onNoRecording: () => {
           if (turnRef.current !== turn) return
+          playbackInProgressRef.current = false
+          setQuestionPlaybackPhase('idle')
           setPlaybackFailed(true)
           setStatus(sessionCopy[language].statusNoRecording)
         },
         onError: (error) => {
           if (turnRef.current !== turn) return
+          playbackInProgressRef.current = false
+          setQuestionPlaybackPhase('idle')
           setPlaybackFailed(true)
           setStatus(error === 'playback-timeout' || error === 'recorded-audio-timeout'
             ? sessionCopy[language].statusPlaybackTimeout
@@ -342,9 +392,10 @@ export function ConversationalApplication({
     return () => {
       clearRecognitionTimeout()
       recognition.cancel()
+      playbackInProgressRef.current = false
       cancelPlayback()
     }
-  }, [active, mode, session.phase, session.currentQuestionId, session.conversationLanguage, voiceRequest, recognition, questionPlayback, startRecognition, session.template])
+  }, [active, mode, session.phase, session.currentQuestionId, session.conversationLanguage, voiceRequest, recognition, questionPlayback, startRecognition, session.template, recordSpeechDiagnostic])
 
   function startConversation() {
     setFlow('conversation')
@@ -354,7 +405,7 @@ export function ConversationalApplication({
     setPlaybackFailed(false)
     setAnswerFeedback('')
     setStatus(copy.statusVoiceWaiting)
-    setVoiceRequest((current) => current + 1)
+    queueQuestionPlayback()
   }
 
   function startTextAnswers() {
@@ -371,7 +422,7 @@ export function ConversationalApplication({
     turnRef.current++
     clearRecognitionTimeout()
     recognition.cancel()
-    questionPlayback.stop()
+    stopQuestionPlayback()
     setListening(false)
     setActive(false)
     setMode('text')
@@ -423,10 +474,10 @@ export function ConversationalApplication({
 
   function tapToSpeak() {
     const questionId = sessionRef.current.currentQuestionId
-    if (!questionId || !activeRef.current || modeRef.current !== 'voice') return
+    if (!questionId || !activeRef.current || modeRef.current !== 'voice' || playbackInProgressRef.current) return
     const language = sessionRef.current.conversationLanguage
     const recognitionError = recognition.cancel()
-    const synthesisError = questionPlayback.stop()
+    const synthesisError = stopQuestionPlayback()
     if (recognitionError || synthesisError) {
       setStatus(sessionCopy[language].statusRecognitionError)
       return
@@ -439,7 +490,7 @@ export function ConversationalApplication({
     turnRef.current++
     clearRecognitionTimeout()
     const recognitionError = recognition.cancel()
-    const synthesisError = questionPlayback.stop()
+    const synthesisError = stopQuestionPlayback()
     setListening(false)
     setActive(false)
     setStatus(recognitionError || synthesisError ? copy.statusRecognitionError : copy.statusPaused)
@@ -449,31 +500,33 @@ export function ConversationalApplication({
     setActive(true)
     if (mode === 'voice') {
       setStatus(copy.statusVoiceWaiting)
-      setVoiceRequest((current) => current + 1)
+      queueQuestionPlayback()
     }
     else setStatus(copy.statusReady)
   }
 
   function repeatQuestion() {
+    if (playbackInProgressRef.current) return
     setListening(false)
     setStatus(copy.statusVoiceWaiting)
-    setVoiceRequest((current) => current + 1)
+    queueQuestionPlayback()
   }
 
   function skipQuestion() {
     turnRef.current++
     clearRecognitionTimeout()
     recognition.cancel()
-    questionPlayback.stop()
+    stopQuestionPlayback()
     setListening(false)
-    applySession(skipCurrentQuestion)
+    const next = applySession(skipCurrentQuestion)
+    if (activeRef.current && modeRef.current === 'voice' && next.phase === 'collecting') queueQuestionPlayback()
   }
 
   function switchToText() {
     turnRef.current++
     clearRecognitionTimeout()
     const recognitionError = recognition.cancel()
-    const synthesisError = questionPlayback.stop()
+    const synthesisError = stopQuestionPlayback()
     setListening(false)
     setMode('text')
     setPlaybackFailed(false)
@@ -486,7 +539,7 @@ export function ConversationalApplication({
     setHasStarted(true)
     setPlaybackFailed(false)
     setStatus(copy.statusVoiceWaiting)
-    setVoiceRequest((current) => current + 1)
+    queueQuestionPlayback()
   }
 
   function submitTextAnswer() {
@@ -522,17 +575,18 @@ export function ConversationalApplication({
     turnRef.current++
     clearRecognitionTimeout()
     recognition.cancel()
-    questionPlayback.stop()
+    stopQuestionPlayback()
     setListening(false)
     setTextDraft(session.fieldStates[previous.id]?.value ?? '')
-    applySession((current) => selectSessionQuestion(current, previous.id))
+    const next = applySession((current) => selectSessionQuestion(current, previous.id))
+    if (activeRef.current && modeRef.current === 'voice' && next.phase === 'collecting') queueQuestionPlayback()
   }
 
   function endSession() {
     turnRef.current++
     clearRecognitionTimeout()
     const recognitionError = recognition.cancel()
-    const synthesisError = questionPlayback.stop()
+    const synthesisError = stopQuestionPlayback()
     setListening(false)
     setActive(false)
     applySession(endApplicationConversation)
@@ -543,7 +597,7 @@ export function ConversationalApplication({
     turnRef.current++
     clearRecognitionTimeout()
     recognition.cancel()
-    questionPlayback.stop()
+    stopQuestionPlayback()
     setListening(false)
     setTextDraft('')
     setMode('text')
@@ -552,6 +606,7 @@ export function ConversationalApplication({
     setPlaybackFailed(false)
     applySession(resetApplicationSession)
     setAnswerFeedback('')
+    setSpeechDiagnosticEvents([])
     onConfirmationChange?.(null)
     setFlow('entry')
     setMetrics({
@@ -577,7 +632,7 @@ export function ConversationalApplication({
   }
 
   function readReviewAloud() {
-    questionPlayback.stop()
+    stopQuestionPlayback()
     const lines = session.template.fields
       .filter((field) => isFieldApplicable(field, session.fieldStates) || (field.classification === 'calculated' && session.fieldStates[field.id]?.value !== null))
       .map((field) => `${localizedText(field.label, session.conversationLanguage)}: ${session.fieldStates[field.id]?.value || copy.missingValue}`)
@@ -605,6 +660,14 @@ export function ConversationalApplication({
   const previousAnswerExists = currentField && session.template.fields
     .slice(0, session.template.fields.indexOf(currentField))
     .some((field) => isFieldApplicable(field, session.fieldStates) && session.fieldStates[field.id]?.answered)
+  const selectedVoiceEvent = [...speechDiagnosticEvents].reverse().find((event) =>
+    event.event === 'voice-selected' || event.event === 'language-fallback',
+  )
+  const selectedVoiceDescription = selectedVoiceEvent?.event === 'voice-selected'
+    ? `${selectedVoiceEvent.voiceName ?? 'Voice'} (${selectedVoiceEvent.voiceLanguage ?? selectedVoiceEvent.language})`
+    : selectedVoiceEvent?.event === 'language-fallback'
+      ? `Native browser selection via ${selectedVoiceEvent.language}`
+      : copy.speechNoSelectedVoice
   const reviewFields = session.template.fields.filter((field) =>
     isFieldApplicable(field, session.fieldStates) || (field.classification === 'calculated' && session.fieldStates[field.id]?.value != null),
   )
@@ -787,10 +850,10 @@ export function ConversationalApplication({
                   {!active && <button type="button" className="button button-primary" onClick={startConversation}>{copy.startConversation}</button>}
                   {active && <button type="button" className="button button-secondary" onClick={pauseConversation}>{copy.pause}</button>}
                   {!active && hasStarted && <button type="button" className="button button-secondary" onClick={resumeConversation}>{copy.resume}</button>}
-                  <button type="button" className="button button-secondary" disabled={!active || mode !== 'voice'} onClick={repeatQuestion}>{copy.repeatQuestion}</button>
+                  <button type="button" className="button button-secondary" disabled={!active || mode !== 'voice' || questionPlaybackPhase !== 'idle'} onClick={repeatQuestion}>{copy.repeatQuestion}</button>
                   {previousAnswerExists && <button type="button" className="button button-secondary" onClick={correctPreviousAnswer}>{copy.correctPrevious}</button>}
                   <button type="button" className="button button-secondary" onClick={switchToText}>{copy.switchToText}</button>
-                  {active && mode === 'voice' && <button type="button" className="button button-secondary" disabled={listening} onClick={tapToSpeak}>{copy.tapToSpeak}</button>}
+                  {active && mode === 'voice' && <button type="button" className="button button-secondary" disabled={listening || questionPlaybackPhase !== 'idle'} onClick={tapToSpeak}>{copy.tapToSpeak}</button>}
                   {mode === 'text' && active && <button type="button" className="button button-secondary" onClick={switchToVoice}>{copy.switchToVoice}</button>}
                   {(currentField.required === 'optional' || currentField.skippable === 'yes') && <button type="button" className="button button-secondary" onClick={skipQuestion}>{copy.skipOptional}</button>}
                   <button type="button" className="button button-quiet" onClick={endSession}>{copy.endSession}</button>
@@ -800,6 +863,21 @@ export function ConversationalApplication({
                 <p>{recognition.isAvailable() ? copy.recognitionAvailable : copy.statusUnsupportedRecognition}</p>
                 {!capabilities.supported && <p>{copy.statusUnsupportedSynthesis}</p>}
                 {capabilities.matchingVoice && <p>{languageNames[session.conversationLanguage]} · {capabilities.voiceName}</p>}
+                <details className="speech-diagnostics">
+                  <summary>{copy.speechDiagnostics}</summary>
+                  <div className="speech-diagnostics-content">
+                    <p><strong>{copy.speechVoiceCount}:</strong> {capabilities.voiceCount}</p>
+                    <p><strong>{copy.speechVoiceLanguages}:</strong> {capabilities.availableLanguages.join(', ') || copy.speechNoVoiceLanguages}</p>
+                    <p><strong>{copy.speechSelectedVoice}:</strong> {selectedVoiceDescription}</p>
+                    <p>{copy.speechDiagnosticPrivacy}</p>
+                    <h3>{copy.speechDiagnosticEvents}</h3>
+                    {speechDiagnosticEvents.length
+                      ? <ol aria-label={copy.speechDiagnosticEvents}>{speechDiagnosticEvents.map((event, index) => (
+                        <li key={`${event.timestamp}-${index}`}>{formatSpeechDiagnostic(event)}</li>
+                      ))}</ol>
+                      : <p>{copy.speechNoDiagnosticEvents}</p>}
+                  </div>
+                </details>
                 {session.pendingClarification === 'income-discrepancy' && <StatusMessage kind="error">{copy.incomeMismatch}</StatusMessage>}
                 {session.pendingClarification && session.pendingClarification !== 'income-discrepancy' && <StatusMessage kind="error">{session.fieldStates[session.pendingClarification]?.validation.status === 'ambiguous' ? copy.validationAmbiguous : copy.validationInvalid}</StatusMessage>}
                 {(mode === 'text' || playbackFailed) && (

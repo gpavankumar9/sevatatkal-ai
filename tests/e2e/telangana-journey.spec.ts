@@ -251,7 +251,13 @@ test('Telugu voice unavailability keeps text recovery and does not substitute En
       configurable: true,
       value: (utterance: MockUtterance) => {
         document.documentElement.dataset.telSpokenLanguage = utterance.lang
-        window.setTimeout(() => utterance.onend?.(new Event('end') as SpeechSynthesisEvent), 0)
+        document.documentElement.dataset.telSpokenVoiceLanguage = utterance.voice?.lang ?? 'unassigned'
+        const requestCount = Number(document.documentElement.dataset.telSynthesisRequests ?? '0') + 1
+        document.documentElement.dataset.telSynthesisRequests = String(requestCount)
+        window.setTimeout(
+          () => utterance.onerror?.({ error: 'synthesis-failed' } as SpeechSynthesisErrorEvent),
+          0,
+        )
       },
     })
     Object.defineProperty(window, 'Audio', {
@@ -269,7 +275,10 @@ test('Telugu voice unavailability keeps text recovery and does not substitute En
 
   await expect(page.getByRole('status')).toContainText('ఈ ప్రశ్నకు సరిపడే వాయిస్ లేదా స్థానిక రికార్డింగ్ లేదు')
   await expect(page.getByLabel('మీ సమాధానం')).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.dataset.telSpokenLanguage)).toBeUndefined()
+  expect(await page.evaluate(() => document.documentElement.dataset.telSpokenLanguage)).toBe('te-IN')
+  expect(await page.evaluate(() => document.documentElement.dataset.telSpokenVoiceLanguage)).toBe('unassigned')
+  expect(await page.evaluate(() => document.documentElement.dataset.telSynthesisRequests)).toBe('2')
+  expect(await page.evaluate(() => (window as MockSpeechWindow).__telanganaSpeech.recognitions.length)).toBe(0)
   expect(await page.evaluate(() => document.documentElement.dataset.telLocalAudioCreated)).toBeUndefined()
   await page.getByLabel('మీ సమాధానం').fill('కల్పిత జవాబు')
   await page.getByRole('button', { name: 'కొనసాగించండి' }).click()
