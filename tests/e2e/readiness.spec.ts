@@ -33,7 +33,7 @@ test('sample experience is navigable', async ({ page }) => {
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByLabel('Your answer').fill('1992-02-14')
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByLabel('Your answer').selectOption('Woman')
+  await page.getByRole('group', { name: 'Your answer' }).getByRole('radio', { name: 'Woman' }).check()
   await page.getByRole('button', { name: 'Continue' }).click()
   for (const value of ['17', 'Demo District', '000000', 'Boston']) {
     await page.getByLabel('Your answer').fill(value)

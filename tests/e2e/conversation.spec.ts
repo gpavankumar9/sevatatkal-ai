@@ -3,6 +3,8 @@ import AxeBuilder from '@axe-core/playwright'
 
 type MockRecognition = {
   lang: string
+  onstart: (() => void) | null
+  onerror: ((event: { error: string }) => void) | null
 }
 
 type MockUtterance = {
@@ -22,6 +24,7 @@ type MockWindow = Window & {
     holdSynthesis: boolean
     activeUtterance: MockUtterance | null
     cancellationCount: number
+    emitError: (error: string, recognitionIndex?: number) => void
     finishSynthesis: () => void
     emit: (transcript: string, isFinal?: boolean, recognitionIndex?: number) => void
   }
@@ -32,9 +35,10 @@ async function installSpeechMocks(page: Page, options: {
   synthesis?: boolean
   synthesisFailures?: number
   holdSynthesis?: boolean
+  recognitionStartDelayMs?: number
 } = {}) {
   await page.addInitScript((config) => {
-    type MockResult = { 0: { transcript: string }; isFinal: boolean }
+    type MockResult = { 0: { transcript: string }; length: number; isFinal: boolean }
     type MockResultEvent = Event & { results: ArrayLike<MockResult> }
     type MockErrorEvent = Event & { error: string }
     const host = window as MockWindow
@@ -46,6 +50,7 @@ async function installSpeechMocks(page: Page, options: {
       holdSynthesis: config.holdSynthesis,
       activeUtterance: null,
       cancellationCount: 0,
+      emitError: () => undefined,
       finishSynthesis: () => undefined,
       emit: () => undefined,
     }
@@ -62,12 +67,13 @@ async function installSpeechMocks(page: Page, options: {
         lang = ''
         interimResults = false
         continuous = false
+        onstart: (() => void) | null = null
         onresult: ((event: MockResultEvent) => void) | null = null
         onerror: ((event: MockErrorEvent) => void) | null = null
         onend: (() => void) | null = null
 
         constructor() {
-          host.__mockSpeech.recognitions.push(this)
+          host.__mockSpeech.recognitions.push(this as MockRecognition)
         }
 
         start() {
@@ -78,6 +84,10 @@ async function installSpeechMocks(page: Page, options: {
               this.onerror?.({ error: 'not-allowed' } as MockErrorEvent)
               this.onend?.()
             }, 0)
+          } else if (config.recognitionStartDelayMs === 0) {
+            this.onstart?.()
+          } else {
+            window.setTimeout(() => this.onstart?.(), config.recognitionStartDelayMs)
           }
         }
 
@@ -96,6 +106,10 @@ async function installSpeechMocks(page: Page, options: {
         if (!recognition) return
         const result = Object.assign([{ transcript }], { isFinal })
         recognition.onresult?.({ results: [result] } as unknown as MockResultEvent)
+      }
+      host.__mockSpeech.emitError = (error, recognitionIndex = host.__mockSpeech.recognitions.length - 1) => {
+        const recognition = host.__mockSpeech.recognitions[recognitionIndex] as MockRecognition
+        recognition?.onerror?.({ error })
       }
     } else {
       Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: undefined })
@@ -158,6 +172,7 @@ async function installSpeechMocks(page: Page, options: {
     synthesis: options.synthesis !== false,
     synthesisFailures: options.synthesisFailures ?? 0,
     holdSynthesis: options.holdSynthesis ?? false,
+    recognitionStartDelayMs: options.recognitionStartDelayMs ?? 0,
   })
 }
 
@@ -199,7 +214,8 @@ test('English voice conversation accepts final results and ignores stale events'
   const firstRecognition = await page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length - 1)
   await page.evaluate(() => (window as MockWindow).__mockSpeech.emit('Alex Example', true))
   await expect(page.getByRole('heading', { name: 'What is your date of birth? Use DD-MM-YYYY, for example 14-02-1992.' })).toBeVisible()
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.recognitionLanguage)).toBe('en-US')
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length))
+    .toBeGreaterThan(firstRecognition + 1)
   const speechOrder = await page.evaluate(() => (window as MockWindow).__mockSpeech.eventOrder)
   expect(speechOrder.lastIndexOf('recognition-abort')).toBeLessThan(speechOrder.lastIndexOf('synthesis-start'))
 
@@ -324,6 +340,43 @@ test('permanent playback failure exposes text and tap-to-speak without losing th
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.spokenQuestion)).toContain('date of birth')
 })
 
+test('preparing state waits for the delayed browser recognition start event', async ({ page }) => {
+  await installSpeechMocks(page, { recognitionStartDelayMs: 900 })
+  await page.goto('/apply/demo')
+  await chooseVoiceEntry(page)
+
+  await expect(page.getByRole('status')).toContainText('Preparing the microphone')
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBe(1)
+  await expect(page.getByRole('button', { name: 'Tap to speak' })).toBeDisabled()
+  await expect(page.getByRole('status')).toContainText('Listening')
+})
+
+test('no-speech recognition retries once and then offers text recovery', async ({ page }) => {
+  await installSpeechMocks(page)
+  await page.goto('/apply/demo')
+  await chooseVoiceEntry(page)
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBe(1)
+
+  await page.evaluate(() => (window as MockWindow).__mockSpeech.emitError('no-speech'))
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBe(2)
+  await page.evaluate(() => (window as MockWindow).__mockSpeech.emitError('no-speech'))
+  await expect(page.getByRole('status')).toContainText('I still could not hear an answer')
+  await expect(page.getByLabel('Your answer')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBe(2)
+})
+
+test('switching language during a voice turn cancels the old turn before the next handoff', async ({ page }) => {
+  await installSpeechMocks(page)
+  await page.goto('/apply/demo')
+  await chooseVoiceEntry(page)
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBe(1)
+  await page.getByLabel('Interface language').selectOption('te-IN')
+
+  await expect(page.locator('.current-question h2')).toContainText('మీ పూర్తి పేరు')
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.spokenLanguage)).toBe('te-IN')
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.recognitionLanguage)).toBe('te-IN')
+})
+
 test('voice amount normalization confirms what was heard and understood', async ({ page }) => {
   await installSpeechMocks(page)
   await page.goto('/apply/demo')
@@ -365,6 +418,23 @@ test('pause and resume restart voice for the current unanswered question', async
   await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBeGreaterThan(1)
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.recognitionLanguage)).toBe('en-US')
   await expect(page.getByRole('heading', { name: 'What is your full name?' })).toBeVisible()
+})
+
+test('repeat cancels current recognition before replaying the active question', async ({ page }) => {
+  await installSpeechMocks(page)
+  await page.goto('/apply/demo')
+  await chooseVoiceEntry(page)
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBe(1)
+  await page.getByRole('button', { name: 'Repeat question' }).click()
+
+  await expect.poll(() => page.evaluate(() =>
+    (window as MockWindow).__mockSpeech.eventOrder.filter((item) => item === 'synthesis-start').length,
+  )).toBe(2)
+  await expect.poll(() => page.evaluate(() => (window as MockWindow).__mockSpeech.recognitions.length)).toBe(2)
+  await page.evaluate((index) => (window as MockWindow).__mockSpeech.emit('stale answer', true, index), 0)
+  await expect(page.locator('.conversation-progress')).toContainText('0 / 8')
+  await page.evaluate(() => (window as MockWindow).__mockSpeech.emit('Fictional Person', true))
+  await expect(page.locator('.current-question h2')).toContainText('date of birth')
 })
 
 test('correcting a previous text answer returns to the next unanswered question', async ({ page }) => {

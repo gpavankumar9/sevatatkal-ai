@@ -118,6 +118,7 @@ export function ConversationalApplication({
   const [active, setActive] = useState(false)
   const [hasStarted, setHasStarted] = useState(false)
   const [listening, setListening] = useState(false)
+  const [recognitionPreparing, setRecognitionPreparing] = useState(false)
   const [playbackFailed, setPlaybackFailed] = useState(false)
   const [questionPlaybackPhase, setQuestionPlaybackPhase] = useState<QuestionPlaybackPhase>('idle')
   const [speechDiagnosticEvents, setSpeechDiagnosticEvents] = useState<SpeechDiagnosticEvent[]>([])
@@ -134,8 +135,18 @@ export function ConversationalApplication({
   const activeRef = useRef(active)
   const modeRef = useRef(mode)
   const playbackInProgressRef = useRef(false)
+  const recognitionPendingRef = useRef(false)
+  const recognitionReadyRef = useRef(false)
+  const startRecognitionRef = useRef<(
+    questionId: string,
+    language: InterfaceLanguage,
+    turn: number,
+    noSpeechAttempt?: number,
+    fromTransition?: boolean,
+  ) => void>(() => undefined)
   const turnRef = useRef(0)
   const recognitionTimeoutRef = useRef<number | null>(null)
+  const transitionTimeoutRef = useRef<number | null>(null)
 
   const copy = sessionCopy[session.conversationLanguage]
   const visibleWorkflowLabel = workflowLabel?.[session.conversationLanguage] ?? copy.demoTitle
@@ -161,11 +172,19 @@ export function ConversationalApplication({
     recognitionTimeoutRef.current = null
   }
 
+  const clearTransitionTimeout = () => {
+    if (transitionTimeoutRef.current !== null) window.clearTimeout(transitionTimeoutRef.current)
+    transitionTimeoutRef.current = null
+    recognitionPendingRef.current = false
+  }
+
   useEffect(() => { sessionRef.current = session }, [session])
   useEffect(() => { activeRef.current = active }, [active])
   useEffect(() => { modeRef.current = mode }, [mode])
 
   const stopQuestionPlayback = useCallback(() => {
+    clearTransitionTimeout()
+    setRecognitionPreparing(false)
     if (playbackInProgressRef.current) {
       recordSpeechDiagnostic({
         event: 'playback-stopped',
@@ -212,11 +231,52 @@ export function ConversationalApplication({
     return () => registerLanguageUpdater(null)
   }, [registerLanguageUpdater, updateConversationLanguage])
 
-  const startRecognition = useCallback((questionId: string, language: InterfaceLanguage, turn: number) => {
-    if (playbackInProgressRef.current) return
+  const startRecognition = useCallback((questionId: string, language: InterfaceLanguage, turn: number, noSpeechAttempt = 0, fromTransition = false) => {
+    if (playbackInProgressRef.current || (recognitionPendingRef.current && !fromTransition)) return
+    recognitionPendingRef.current = false
+    transitionTimeoutRef.current = null
     const field = sessionRef.current.template.fields.find((item) => item.id === questionId)
     if (!field) throw new Error(`Unknown conversation question ${questionId}.`)
+    recognitionReadyRef.current = false
+    setRecognitionPreparing(true)
+    setStatus(sessionCopy[language].statusPreparing)
+    clearRecognitionTimeout()
+    recognitionTimeoutRef.current = window.setTimeout(() => {
+      if (turnRef.current !== turn) return
+      if (!recognitionReadyRef.current) {
+        recognition.cancel()
+        setListening(false)
+        setRecognitionPreparing(false)
+        setMode('text')
+        setStatus(sessionCopy[language].statusRecognitionError)
+        return
+      }
+      const error = recognition.stop()
+      if (error) {
+        setListening(false)
+        setRecognitionPreparing(false)
+        setMode('text')
+        setStatus(sessionCopy[language].statusRecognitionError)
+      }
+    }, 8000)
     const result = recognition.start(language, {
+      onStart: () => {
+        if (turnRef.current !== turn || sessionRef.current.currentQuestionId !== questionId) return
+        recognitionReadyRef.current = true
+        setRecognitionPreparing(false)
+        setListening(true)
+        setStatus(sessionCopy[language].statusListening)
+        clearRecognitionTimeout()
+        recognitionTimeoutRef.current = window.setTimeout(() => {
+          if (turnRef.current !== turn) return
+          const error = recognition.stop()
+          if (error) {
+            setListening(false)
+            setMode('text')
+            setStatus(sessionCopy[language].statusRecognitionError)
+          }
+        }, 20000)
+      },
       onResult: (event) => {
         if (turnRef.current !== turn || sessionRef.current.currentQuestionId !== questionId) return
         setTextDraft(event.transcript)
@@ -234,7 +294,7 @@ export function ConversationalApplication({
         setListening(false)
         setPlaybackFailed(false)
         setStatus(sessionCopy[language].statusProcessing)
-        const next = submitSessionAnswer(sessionRef.current, answer, 'voice')
+        const next = submitSessionAnswer(sessionRef.current, answer, 'voice', { alternatives: event.alternatives })
         sessionRef.current = next
         setSession(next)
         const answerState = next.fieldStates[questionId]
@@ -268,6 +328,22 @@ export function ConversationalApplication({
         if (turnRef.current !== turn) return
         clearRecognitionTimeout()
         setListening(false)
+        setRecognitionPreparing(false)
+        recognitionPendingRef.current = false
+        if (error === 'no-speech' && noSpeechAttempt < 1 && activeRef.current && modeRef.current === 'voice') {
+          setStatus(sessionCopy[language].statusNoSpeechRetry)
+          recognitionPendingRef.current = true
+          setRecognitionPreparing(true)
+          transitionTimeoutRef.current = window.setTimeout(() => {
+            startRecognitionRef.current(questionId, language, turn, noSpeechAttempt + 1, true)
+          }, 650)
+          return
+        }
+        if (error === 'no-speech') {
+          setMode('text')
+          setStatus(sessionCopy[language].statusNoSpeech)
+          return
+        }
         setMode('text')
         setStatus(error === 'not-allowed' || error === 'service-not-allowed'
           ? sessionCopy[language].statusPermissionDenied
@@ -277,36 +353,32 @@ export function ConversationalApplication({
         if (turnRef.current !== turn) return
         clearRecognitionTimeout()
         setListening(false)
+        setRecognitionPreparing(false)
         if (sessionRef.current.currentQuestionId === questionId && sessionRef.current.phase === 'collecting') {
           setStatus(sessionCopy[language].statusNoFinalResult)
         }
       },
     })
     if (result.status === 'unsupported') {
+      clearRecognitionTimeout()
       setListening(false)
+      setRecognitionPreparing(false)
       setMode('text')
       setStatus(sessionCopy[language].statusUnsupportedRecognition)
       return
     }
     if (result.status === 'error') {
+      clearRecognitionTimeout()
       setListening(false)
+      setRecognitionPreparing(false)
       setMode('text')
       setStatus(`${sessionCopy[language].statusRecognitionError} ${result.message}`)
       return
     }
-    setListening(true)
-    setStatus(sessionCopy[language].statusListening)
-    clearRecognitionTimeout()
-    recognitionTimeoutRef.current = window.setTimeout(() => {
-      if (turnRef.current !== turn) return
-      const error = recognition.stop()
-      if (error) {
-        setListening(false)
-        setMode('text')
-        setStatus(sessionCopy[language].statusRecognitionError)
-      }
-    }, 20000)
   }, [recognition, queueQuestionPlayback])
+  useEffect(() => {
+    startRecognitionRef.current = startRecognition
+  }, [startRecognition])
 
   useEffect(() => {
     const synth = window.speechSynthesis
@@ -367,8 +439,13 @@ export function ConversationalApplication({
           if (sessionRef.current.currentQuestionId !== questionId) return
           playbackInProgressRef.current = false
           setQuestionPlaybackPhase('idle')
-          setStatus(sessionCopy[language].statusPlaybackComplete)
-          startRecognition(questionId, language, turn)
+          setRecognitionPreparing(true)
+          setStatus(sessionCopy[language].statusPreparing)
+          clearTransitionTimeout()
+          recognitionPendingRef.current = true
+          transitionTimeoutRef.current = window.setTimeout(() => {
+            startRecognition(questionId, language, turn, 0, true)
+          }, 650)
         },
         onNoRecording: () => {
           if (turnRef.current !== turn) return
@@ -391,6 +468,7 @@ export function ConversationalApplication({
 
     return () => {
       clearRecognitionTimeout()
+      clearTransitionTimeout()
       recognition.cancel()
       playbackInProgressRef.current = false
       cancelPlayback()
@@ -474,7 +552,8 @@ export function ConversationalApplication({
 
   function tapToSpeak() {
     const questionId = sessionRef.current.currentQuestionId
-    if (!questionId || !activeRef.current || modeRef.current !== 'voice' || playbackInProgressRef.current) return
+    if (!questionId || !activeRef.current || modeRef.current !== 'voice' || playbackInProgressRef.current
+      || recognitionPendingRef.current || listening || recognitionPreparing) return
     const language = sessionRef.current.conversationLanguage
     const recognitionError = recognition.cancel()
     const synthesisError = stopQuestionPlayback()
@@ -483,6 +562,7 @@ export function ConversationalApplication({
       return
     }
     const turn = ++turnRef.current
+    clearTransitionTimeout()
     startRecognition(questionId, language, turn)
   }
 
@@ -506,7 +586,12 @@ export function ConversationalApplication({
   }
 
   function repeatQuestion() {
-    if (playbackInProgressRef.current) return
+    if (questionPlaybackPhase !== 'idle') return
+    turnRef.current++
+    clearRecognitionTimeout()
+    clearTransitionTimeout()
+    recognition.cancel()
+    stopQuestionPlayback()
     setListening(false)
     setStatus(copy.statusVoiceWaiting)
     queueQuestionPlayback()
@@ -596,9 +681,11 @@ export function ConversationalApplication({
   function resetSession() {
     turnRef.current++
     clearRecognitionTimeout()
+    clearTransitionTimeout()
     recognition.cancel()
     stopQuestionPlayback()
     setListening(false)
+    setRecognitionPreparing(false)
     setTextDraft('')
     setMode('text')
     setActive(false)
@@ -842,7 +929,7 @@ export function ConversationalApplication({
         ) : (
           <>
             {currentField ? (
-              <div className="current-question">
+              <div className="current-question" aria-current="step">
                 <p className="section-kicker">{visibleWorkflowLabel}</p>
                 <h2 lang={session.conversationLanguage}>{localizedText(currentField.question, session.conversationLanguage)}</h2>
                 <p lang={session.conversationLanguage}>{localizedText(currentField.help, session.conversationLanguage)}</p>
@@ -853,13 +940,13 @@ export function ConversationalApplication({
                   <button type="button" className="button button-secondary" disabled={!active || mode !== 'voice' || questionPlaybackPhase !== 'idle'} onClick={repeatQuestion}>{copy.repeatQuestion}</button>
                   {previousAnswerExists && <button type="button" className="button button-secondary" onClick={correctPreviousAnswer}>{copy.correctPrevious}</button>}
                   <button type="button" className="button button-secondary" onClick={switchToText}>{copy.switchToText}</button>
-                  {active && mode === 'voice' && <button type="button" className="button button-secondary" disabled={listening || questionPlaybackPhase !== 'idle'} onClick={tapToSpeak}>{copy.tapToSpeak}</button>}
+                  {active && mode === 'voice' && <button type="button" className="button button-secondary" disabled={listening || recognitionPreparing || questionPlaybackPhase !== 'idle'} onClick={tapToSpeak}>{copy.tapToSpeak}</button>}
                   {mode === 'text' && active && <button type="button" className="button button-secondary" onClick={switchToVoice}>{copy.switchToVoice}</button>}
                   {(currentField.required === 'optional' || currentField.skippable === 'yes') && <button type="button" className="button button-secondary" onClick={skipQuestion}>{copy.skipOptional}</button>}
                   <button type="button" className="button button-quiet" onClick={endSession}>{copy.endSession}</button>
                 </div>
                 <p>{copy.startHint}</p>
-                <p role="status" aria-live="polite">{status}</p>
+                <p className="conversation-status" role="status" aria-live="polite">{status}</p>
                 <p>{recognition.isAvailable() ? copy.recognitionAvailable : copy.statusUnsupportedRecognition}</p>
                 {!capabilities.supported && <p>{copy.statusUnsupportedSynthesis}</p>}
                 {capabilities.matchingVoice && <p>{languageNames[session.conversationLanguage]} · {capabilities.voiceName}</p>}
@@ -882,21 +969,36 @@ export function ConversationalApplication({
                 {session.pendingClarification && session.pendingClarification !== 'income-discrepancy' && <StatusMessage kind="error">{session.fieldStates[session.pendingClarification]?.validation.status === 'ambiguous' ? copy.validationAmbiguous : copy.validationInvalid}</StatusMessage>}
                 {(mode === 'text' || playbackFailed) && (
                   <form className="conversation-text-form" onSubmit={(event) => { event.preventDefault(); submitTextAnswer() }}>
-                    <label className="answer-label" htmlFor="conversation-answer">{copy.answerLabel}</label>
                     {currentField.choices ? (
-                      <select id="conversation-answer" lang={session.conversationLanguage} value={textDraft} onChange={(event) => setTextDraft(event.target.value)} aria-describedby="conversation-answer-help">
-                        <option value="">{copy.missingValue}</option>
-                        {currentField.choices.map((choice) => <option key={choice} value={choice}>{currentField.choiceLabels?.[choice]?.[session.conversationLanguage] ?? choice}</option>)}
-                      </select>
+                      <fieldset className="conversation-choice-fieldset" lang={session.conversationLanguage} aria-describedby="conversation-answer-help">
+                        <legend className="answer-label">{copy.answerLabel}</legend>
+                        <div className="conversation-choice-grid">
+                          {currentField.choices.map((choice) => (
+                            <label className="conversation-choice" key={choice}>
+                              <input
+                                type="radio"
+                                name="conversation-answer"
+                                value={choice}
+                                checked={textDraft === choice}
+                                onChange={() => setTextDraft(choice)}
+                              />
+                              <span>{currentField.choiceLabels?.[choice]?.[session.conversationLanguage] ?? choice}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
                     ) : (
-                      <textarea
-                        id="conversation-answer"
-                        lang={session.conversationLanguage}
-                        inputMode={currentField.type === 'number' || currentField.type === 'currency' ? 'numeric' : 'text'}
-                        value={textDraft}
-                        onChange={(event) => setTextDraft(event.target.value)}
-                        aria-describedby="conversation-answer-help"
-                      />
+                      <>
+                        <label className="answer-label" htmlFor="conversation-answer">{copy.answerLabel}</label>
+                        <textarea
+                          id="conversation-answer"
+                          lang={session.conversationLanguage}
+                          inputMode={currentField.type === 'number' || currentField.type === 'currency' ? 'numeric' : 'text'}
+                          value={textDraft}
+                          onChange={(event) => setTextDraft(event.target.value)}
+                          aria-describedby="conversation-answer-help"
+                        />
+                      </>
                     )}
                     <small id="conversation-answer-help" lang={session.conversationLanguage}>{localizedText(currentField.help, session.conversationLanguage)}</small>
                     <button className="button button-primary" type="submit" disabled={!textDraft.trim()}>{copy.submitResponse}</button>

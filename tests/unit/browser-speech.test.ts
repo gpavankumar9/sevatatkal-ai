@@ -294,6 +294,7 @@ describe('BrowserSynthesisAdapter', () => {
       lang = ''
       interimResults = false
       continuous = false
+      onstart: (() => void) | null = null
       onresult: ((event: RecognitionResultEvent) => void) | null = null
       onerror: ((event: Event & { error: string }) => void) | null = null
       onend: (() => void) | null = null
@@ -305,13 +306,51 @@ describe('BrowserSynthesisAdapter', () => {
     vi.stubGlobal('window', { SpeechRecognition: TestRecognition })
     const adapter = new BrowserRecognitionAdapter()
     const onResult = vi.fn()
+    const onStart = vi.fn()
     const transcript = 'five lakh fifty-eight'
 
-    expect(adapter.start('en-US', { onResult, onError: vi.fn(), onEnd: vi.fn() })).toEqual({ status: 'started' })
-    const item: RecognitionResultItem = { 0: { transcript }, isFinal: true }
+    expect(adapter.start('en-US', { onResult, onStart, onError: vi.fn(), onEnd: vi.fn() })).toEqual({ status: 'started' })
+    const item: RecognitionResultItem = { 0: { transcript }, length: 1, isFinal: true }
     recognitions.at(-1)?.onresult?.(Object.assign(new Event('result'), { results: [item] }))
 
-    expect(onResult).toHaveBeenCalledWith({ transcript, isFinal: true })
+    expect(onResult).toHaveBeenCalledWith({ transcript, alternatives: [transcript], isFinal: true })
+    adapter.cancel()
+  })
+
+  it('reports readiness only after the browser recognition start event and retains result alternatives', () => {
+    const recognitions: BrowserRecognitionInstance[] = []
+    class TestRecognition implements BrowserRecognitionInstance {
+      lang = ''
+      interimResults = false
+      continuous = false
+      onstart: (() => void) | null = null
+      onresult: ((event: RecognitionResultEvent) => void) | null = null
+      onerror: ((event: Event & { error: string }) => void) | null = null
+      onend: (() => void) | null = null
+      constructor() { recognitions.push(this) }
+      start() {}
+      stop() {}
+      abort() {}
+    }
+    vi.stubGlobal('window', { SpeechRecognition: TestRecognition })
+    const adapter = new BrowserRecognitionAdapter()
+    const callbacks = { onResult: vi.fn(), onStart: vi.fn(), onError: vi.fn(), onEnd: vi.fn() }
+    adapter.start('hi-IN', callbacks)
+    const recognition = recognitions.at(-1)
+    expect(callbacks.onStart).not.toHaveBeenCalled()
+    recognition?.onstart?.()
+    expect(callbacks.onStart).toHaveBeenCalledOnce()
+
+    const results = [[
+      { transcript: '558' },
+      { transcript: 'five lakh fifty-eight' },
+    ]].map((alternatives) => Object.assign(alternatives, { isFinal: true }))
+    recognition?.onresult?.(Object.assign(new Event('result'), { results }))
+    expect(callbacks.onResult).toHaveBeenCalledWith({
+      transcript: '558',
+      alternatives: ['558', 'five lakh fifty-eight'],
+      isFinal: true,
+    })
     adapter.cancel()
   })
 })

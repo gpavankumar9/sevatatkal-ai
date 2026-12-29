@@ -200,8 +200,8 @@ describe('application session engine', () => {
   })
 
   it.each([
-    ['en-US', 'five hundred fifty-eight', 'say each digit separately'],
-    ['te-IN', 'ఐదు వందల యాభై ఎనిమిది', 'ప్రతి అంకెను విడిగా చెప్పండి'],
+    ['en-US', 'five hundred fifty-eight', 'five lakh fifty-eight'],
+    ['te-IN', 'ఐదు వందల యాభై ఎనిమిది', 'ఐదు లక్షల యాభై ఎనిమిది'],
   ] as const)('does not pad an incomplete %s PIN transcript', (language, transcript, retryMessage) => {
     const fields = telanganaConversationDemoTemplate.fields.filter((field) => field.id === 'pin-code')
     const template: ConversationTemplate = { ...telanganaConversationDemoTemplate, templateId: `incomplete-pin-${language}`, fields }
@@ -212,6 +212,78 @@ describe('application session engine', () => {
     expect(state?.value).toBe(transcript)
     expect(state?.validation.status).toBe('invalid')
     expect(state?.validation.message).toContain(retryMessage)
+  })
+
+  it.each([
+    ['en-US', 'WOMEN! ', 'Woman'],
+    ['te-IN', 'నేను మహిళను.', 'Woman'],
+    ['hi-IN', 'मैं पुरुष हूँ।', 'Man'],
+    ['hi-IN', 'औरतों', 'Woman'],
+    ['te-IN', 'పురుషుడిని', 'Man'],
+  ] as const)('canonicalizes explicit %s gender answer %s', (language, spokenAnswer, expected) => {
+    const genderField = fictionalDemoTemplate.fields.find((field) => field.id === 'gender')
+    if (!genderField) throw new Error('Expected the fictional template to include a gender question.')
+    const template: ConversationTemplate = { ...fictionalDemoTemplate, templateId: `gender-${language}`, fields: [genderField] }
+    const session = submitSessionAnswer(createApplicationSession(template, language), spokenAnswer, 'voice')
+
+    expect(session.fieldStates.gender?.value).toBe(expected)
+    expect(session.fieldStates.gender?.validation.status).toBe('valid')
+    expect(session.fieldStates.gender?.originalTranscript).toBe(spokenAnswer)
+  })
+
+  it('does not infer a gender choice from unrelated text', () => {
+    const genderField = fictionalDemoTemplate.fields.find((field) => field.id === 'gender')
+    if (!genderField) throw new Error('Expected the fictional template to include a gender question.')
+    const template: ConversationTemplate = { ...fictionalDemoTemplate, templateId: 'gender-no-inference', fields: [genderField] }
+    const session = submitSessionAnswer(createApplicationSession(template, 'en-US'), 'Alex Example', 'voice')
+    expect(session.fieldStates.gender?.validation.status).toBe('invalid')
+  })
+
+  it.each([
+    ['en-US', 'fifty thousand rupees'],
+    ['en-US', '50 thousand'],
+    ['en-US', 'Rs 50000'],
+    ['en-US', 'INR 50000'],
+    ['en-US', '₹50,000'],
+    ['te-IN', 'యాభై వేల రూపాయలు'],
+    ['hi-IN', 'पचास हजार रुपये'],
+    ['en-US', 'fifty వేల rupees'],
+  ] as const)('normalizes a %s income response: %s', (language, spokenAmount) => {
+    const incomeField = fictionalDemoTemplate.fields.find((field) => field.id === 'income')
+    if (!incomeField) throw new Error('Expected the fictional template to include an income question.')
+    const template: ConversationTemplate = { ...fictionalDemoTemplate, templateId: `income-${language}`, fields: [incomeField] }
+    const session = submitSessionAnswer(createApplicationSession(template, language), spokenAmount, 'voice')
+
+    expect(session.fieldStates.income?.value).toBe('50000')
+    expect(session.fieldStates.income?.validation.status).toBe('valid')
+    expect(session.fieldStates.income?.originalTranscript).toBe(spokenAmount)
+  })
+
+  it('uses recognition alternatives only when they identify one consistent complete PIN', () => {
+    const fields = telanganaConversationDemoTemplate.fields.filter((field) => field.id === 'pin-code')
+    const template: ConversationTemplate = { ...telanganaConversationDemoTemplate, templateId: 'pin-alternatives', fields }
+    const session = createApplicationSession(template, 'en-US')
+
+    const recovered = submitSessionAnswer(session, '558', 'voice', { alternatives: ['five lakh fifty-eight'] })
+    expect(recovered.fieldStates['pin-code']?.originalTranscript).toBe('558')
+    expect(recovered.fieldStates['pin-code']?.value).toBe('500058')
+    expect(recovered.fieldStates['pin-code']?.validation.status).toBe('valid')
+
+    const conflict = submitSessionAnswer(session, 'five lakh fifty-eight', 'voice', { alternatives: ['five zero zero zero five nine'] })
+    expect(conflict.fieldStates['pin-code']?.validation.status).toBe('ambiguous')
+    expect(conflict.fieldStates['pin-code']?.value).toBe('five lakh fifty-eight')
+  })
+
+  it('asks for clarification on grouped incomplete PINs and never pads ungrouped digits', () => {
+    const fields = telanganaConversationDemoTemplate.fields.filter((field) => field.id === 'pin-code')
+    const template: ConversationTemplate = { ...telanganaConversationDemoTemplate, templateId: 'pin-incomplete', fields }
+    const session = createApplicationSession(template, 'en-US')
+
+    const ambiguous = submitSessionAnswer(session, '5,58', 'voice')
+    expect(ambiguous.fieldStates['pin-code']?.validation.status).toBe('ambiguous')
+    const incomplete = submitSessionAnswer(session, '558', 'voice')
+    expect(incomplete.fieldStates['pin-code']?.validation.status).toBe('invalid')
+    expect(incomplete.fieldStates['pin-code']?.value).toBe('558')
   })
 
   it('rejects manually entered PIN codes that are not exactly six digits', () => {

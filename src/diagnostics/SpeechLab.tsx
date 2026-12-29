@@ -8,7 +8,7 @@ const languages = {
   'hi-IN': { name: 'Hindi', question: 'आपका पूरा नाम क्या है?' },
 } satisfies Record<InterfaceLanguage, { name: string; question: string }>
 
-type RecognitionState = 'ready' | 'listening' | 'processing'
+type RecognitionState = 'ready' | 'preparing' | 'listening' | 'processing'
 
 export function SpeechLab({ language, transcript, setTranscript }: {
   language: InterfaceLanguage
@@ -22,6 +22,7 @@ export function SpeechLab({ language, transcript, setTranscript }: {
   const recognition = useMemo(() => new BrowserRecognitionAdapter(), [])
   const synthesis = useMemo(() => new BrowserSynthesisAdapter(), [])
   const recognitionActive = useRef(false)
+  const recognitionReady = useRef(false)
   const timeoutRef = useRef<number | null>(null)
   const supported = recognition.isAvailable()
   const capabilities = synthesis.capabilities(language)
@@ -36,6 +37,7 @@ export function SpeechLab({ language, transcript, setTranscript }: {
     clearTimer()
     const error = recognition.cancel()
     recognitionActive.current = false
+    recognitionReady.current = false
     setRecognitionState('ready')
     if (error) setStatus(`Could not cancel recognition: ${error}`)
   }
@@ -60,14 +62,46 @@ export function SpeechLab({ language, transcript, setTranscript }: {
     }
     if (recognitionActive.current) return
     recognitionActive.current = true
+    recognitionReady.current = false
+    setRecognitionState('preparing')
+    setStatus('Preparing the microphone…')
+    clearTimer()
+    timeoutRef.current = window.setTimeout(() => {
+      if (!recognitionActive.current || recognitionReady.current) return
+      const error = recognition.cancel()
+      recognitionActive.current = false
+      recognitionReady.current = false
+      setRecognitionState('ready')
+      setStatus(error ? `Recognition did not start: ${error}. You can still type.` : 'Recognition did not start. You can still type.')
+    }, 8000)
     const result = recognition.start(language, {
+      onStart: () => {
+        recognitionReady.current = true
+        setRecognitionState('listening')
+        setStatus('Listening…')
+        clearTimer()
+        timeoutRef.current = window.setTimeout(() => {
+          if (!recognitionActive.current) return
+          setRecognitionState('processing')
+          setStatus('Recognition timed out. Processing any captured speech…')
+          const error = recognition.stop()
+          if (error) {
+            recognitionActive.current = false
+            recognitionReady.current = false
+            setRecognitionState('ready')
+            setStatus(`Could not stop recognition: ${error}`)
+          }
+        }, 15000)
+      },
       onResult: (event) => {
         setTranscript(event.transcript)
         if (event.isFinal) setStatus('Final transcription received. Review and edit the text.')
         else setStatus('Unconfirmed transcription. Review and edit the text.')
       },
       onError: (error) => {
+        clearTimer()
         recognitionActive.current = false
+        recognitionReady.current = false
         setRecognitionState('ready')
         setStatus(error === 'not-allowed' || error === 'service-not-allowed'
         ? 'Microphone permission denied or speech service blocked. You can still type.'
@@ -76,36 +110,26 @@ export function SpeechLab({ language, transcript, setTranscript }: {
       onEnd: () => {
         clearTimer()
         recognitionActive.current = false
+        recognitionReady.current = false
         setRecognitionState('ready')
         setStatus((current) => current === 'Listening…'
           ? 'Recognition stopped. Review any unconfirmed text.' : current)
       },
     })
     if (result.status === 'unsupported') {
+      clearTimer()
       recognitionActive.current = false
       setRecognitionState('ready')
       setStatus('Speech recognition is unsupported in this browser. You can still type.')
       return
     }
     if (result.status === 'error') {
+      clearTimer()
       recognitionActive.current = false
       setRecognitionState('ready')
       setStatus(`Could not start recognition: ${result.message}`)
       return
     }
-    setRecognitionState('listening')
-    setStatus('Listening…')
-    timeoutRef.current = window.setTimeout(() => {
-      if (!recognitionActive.current) return
-      setRecognitionState('processing')
-      setStatus('Recognition timed out. Processing any captured speech…')
-      const error = recognition.stop()
-      if (error) {
-        recognitionActive.current = false
-        setRecognitionState('ready')
-        setStatus(`Could not stop recognition: ${error}`)
-      }
-    }, 15000)
   }
 
   function stop() {
@@ -116,6 +140,7 @@ export function SpeechLab({ language, transcript, setTranscript }: {
     const error = recognition.stop()
     if (error) {
       recognitionActive.current = false
+      recognitionReady.current = false
       setRecognitionState('ready')
       setStatus(`Could not stop recognition: ${error}`)
     }

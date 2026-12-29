@@ -126,6 +126,12 @@ a { color: inherit; }
 .conversation-text-form { margin-top: 22px; }
 .conversation-text-form textarea { width: 100%; min-height: 112px; border: 1px solid #9cb0a7; border-radius: 9px; padding: 12px; resize: vertical; }
 .conversation-text-form small { display: block; margin: 6px 0 14px; color: var(--muted); }
+.conversation-choice-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.conversation-choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.conversation-choice { min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #9cb0a7; border-radius: 10px; background: #fff; font-weight: 800; cursor: pointer; }
+.conversation-choice:has(input:checked) { border-color: var(--primary); background: #edf5f1; }
+.conversation-choice input { width: 24px; height: 24px; flex: 0 0 auto; accent-color: var(--primary); }
+.conversation-status { min-height: 1.6em; padding: 8px 10px; border-left: 4px solid var(--primary); background: #edf5f1; font-weight: 700; }
 .conversation-review { display: grid; gap: 14px; margin: 18px 0; }
 .conversation-review-field { display: grid; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
 .conversation-review-field label { font-weight: 800; }

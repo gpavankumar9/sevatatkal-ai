@@ -15,6 +15,27 @@ describe('bounded spoken amount normalization', () => {
     expect(normalizeSpokenAmount('२५', 'hi-IN')).toEqual({ status: 'numeric', value: '25' })
   })
 
+  it('normalizes currency prefixes, suffixes, and mixed-language number phrases', () => {
+    for (const phrase of [
+      'fifty thousand rupees',
+      '50 thousand',
+      'Rs 50000',
+      'INR 50000',
+      '₹50,000',
+      '50,000 INR',
+      '50000₹',
+      '50,000 rupees',
+      'యాభై వేల రూపాయలు',
+      'पचास हजार रुपये',
+      'fifty వేల rupees',
+      '50 हजार रुपये',
+    ]) {
+      expect(normalizeSpokenAmount(phrase, 'en-US'), phrase).toEqual({ status: 'numeric', value: '50000' })
+    }
+    expect(normalizeSpokenAmount('about 50 thousand', 'en-US')).toEqual({ status: 'unsupported' })
+    expect(normalizeSpokenAmount('50,00,0000', 'en-US')).toEqual({ status: 'unsupported' })
+  })
+
   it('rejects unsupported, ambiguous and overlong spoken phrases rather than guessing', () => {
     expect(normalizeSpokenAmount('approximately one hundred', 'en-US')).toEqual({ status: 'unsupported' })
     expect(normalizeSpokenAmount('twenty twenty', 'en-US')).toEqual({ status: 'unsupported' })
@@ -52,6 +73,15 @@ describe('bounded spoken amount normalization', () => {
     expect(normalizePinCode('సున్నా సున్నా సున్నా సున్నా సున్నా ఐదు')).toBe('000005')
     expect(normalizePinCode('five hundred fifty-eight')).toBeNull()
     expect(normalizePinCode('ఐదు వందల యాభై ఎనిమిది')).toBeNull()
+  })
+
+  it('normalizes Hindi, mixed-language, and digit-sequence PINs without padding', () => {
+    expect(normalizePinCode('पाँच लाख अट्ठावन')).toBe('500058')
+    expect(normalizePinCode('5 lakh 58')).toBe('500058')
+    expect(normalizePinCode('पाँच शून्य शून्य शून्य पाँच आठ')).toBe('500058')
+    expect(normalizePinCode('000 058')).toBe('000058')
+    expect(normalizePinCode('5,58')).toBeNull()
+    expect(normalizePinCode('558')).toBeNull()
   })
 
   it('provides only explicit reviewed amount-in-words suggestions', () => {

@@ -23,10 +23,12 @@ test('speech controls use recognition results and reflect language selection', a
       lang = ''
       interimResults = false
       continuous = false
+      onstart: (() => void) | null = null
       onresult: ((event: unknown) => void) | null = null
       onerror: ((event: unknown) => void) | null = null
       onend: (() => void) | null = null
       start() {
+        this.onstart?.()
         setTimeout(() => this.onresult?.({ results: [{ 0: { transcript: this.lang === 'te-IN' ? 'నమస్కారం' : 'fictional' } }] }), 500)
       }
       stop() { setTimeout(() => this.onend?.(), 100) }
@@ -68,7 +70,8 @@ test('recognition stops after the timeout', async ({ page }) => {
   await page.clock.install()
   await page.addInitScript(() => {
     class MockRecognition {
-      start() {}
+      onstart: (() => void) | null = null
+      start() { this.onstart?.() }
       stop() {}
       abort() {}
     }
@@ -181,9 +184,13 @@ test('session starts blank, does not persist data and clears on refresh', async 
 test('speech and typing share extraction, preserving confirmed and corrected answers', async ({ page }) => {
   await page.addInitScript(() => {
     class MockRecognition {
+      onstart: (() => void) | null = null
       onresult: ((event: unknown) => void) | null = null
       onend: (() => void) | null = null
-      start() { setTimeout(() => this.onresult?.({ results: [{ 0: { transcript: 'My name is Alice Brown. I live in Denver.' } }] }), 50) }
+      start() {
+        this.onstart?.()
+        setTimeout(() => this.onresult?.({ results: [{ 0: { transcript: 'My name is Alice Brown. I live in Denver.' } }] }), 50)
+      }
       stop() { this.onend?.() }
       abort() { this.onend?.() }
     }
@@ -222,9 +229,13 @@ test('speech and typing share extraction, preserving confirmed and corrected ans
 test('Hindi recognition results can be extracted and confirmed', async ({ page }) => {
   await page.addInitScript(() => {
     class MockRecognition {
+      onstart: (() => void) | null = null
       onresult: ((event: unknown) => void) | null = null
       onend: (() => void) | null = null
-      start() { setTimeout(() => this.onresult?.({ results: [{ 0: { transcript: 'मेरा नाम पवन कुमार है माय हैदराबाद में रहता हूं' } }] }), 50) }
+      start() {
+        this.onstart?.()
+        setTimeout(() => this.onresult?.({ results: [{ 0: { transcript: 'मेरा नाम पवन कुमार है माय हैदराबाद में रहता हूं' } }] }), 50)
+      }
       stop() { this.onend?.() }
       abort() { this.onend?.() }
     }

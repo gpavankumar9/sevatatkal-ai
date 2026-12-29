@@ -1,7 +1,8 @@
 import type { InterfaceLanguage } from '../i18n'
 
 export interface RecognitionResultItem {
-  0: { transcript: string }
+  [index: number]: { transcript: string } | undefined
+  length: number
   isFinal: boolean
 }
 
@@ -18,6 +19,7 @@ export interface BrowserRecognitionInstance {
   lang: string
   interimResults: boolean
   continuous: boolean
+  onstart: (() => void) | null
   onresult: ((event: RecognitionResultEvent) => void) | null
   onerror: ((event: RecognitionErrorEvent) => void) | null
   onend: (() => void) | null
@@ -34,7 +36,8 @@ declare global {
 }
 
 export interface RecognitionCallbacks {
-  onResult: (result: { transcript: string; isFinal: boolean }) => void
+  onResult: (result: { transcript: string; alternatives: string[]; isFinal: boolean }) => void
+  onStart: () => void
   onError: (error: string) => void
   onEnd: () => void
 }
@@ -68,20 +71,32 @@ export class BrowserRecognitionAdapter {
     recognition.interimResults = true
     recognition.continuous = false
     this.recognition = recognition
+    recognition.onstart = () => {
+      if (this.generation !== generation || this.recognition !== recognition) return
+      callbacks.onStart()
+    }
     recognition.onresult = (event) => {
       if (this.generation !== generation || this.recognition !== recognition) return
       const finalParts: string[] = []
       const interimParts: string[] = []
+      const finalAlternativeSets: string[][] = []
       for (let index = 0; index < event.results.length; index++) {
         const result = event.results[index]
         if (!result) continue
         const transcript = result[0]?.transcript ?? ''
-        if (result.isFinal) finalParts.push(transcript)
+        if (result.isFinal) {
+          finalParts.push(transcript)
+          const alternatives = Array.from({ length: result.length ?? 1 }, (_, alternativeIndex) =>
+            result[alternativeIndex]?.transcript ?? '',
+          ).filter(Boolean)
+          finalAlternativeSets.push(alternatives)
+        }
         else interimParts.push(transcript)
       }
       const finalTranscript = finalParts.join(' ').trim()
       callbacks.onResult({
         transcript: finalTranscript || interimParts.join(' ').trim(),
+        alternatives: finalAlternativeSets.length === 1 ? finalAlternativeSets[0] ?? [] : [],
         isFinal: finalTranscript.length > 0,
       })
     }

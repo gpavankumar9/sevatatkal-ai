@@ -1,7 +1,8 @@
 import type { InterfaceLanguage } from '../i18n'
 import { normalizeIndianDigits, parseIncomeAmount, reconcileAnnualIncome, type IncomeCategory, type IncomeReconciliationResult } from './income-reconciliation'
-import { normalizeIncomeWords, normalizePinCode, normalizeSpokenAmount, suggestIncomeWords } from './spoken-number'
+import { normalizeIncomeWords, normalizePinCodeResult, normalizeSpokenAmount, suggestIncomeWords } from './spoken-number'
 import { normalizeDateInput, type RegionalDateFormat } from './date-normalization'
+import { genderChoiceLabels, normalizeGenderChoice, supportedGenderChoices } from './gender-normalization'
 import { sessionCopy } from './session-copy'
 import type { CompleteTemplate } from './form-contract'
 import { validateValue } from './validation'
@@ -50,26 +51,29 @@ export function conversationTemplateFromComplete(template: CompleteTemplate): Co
       ? 'INR'
       : template.country.toLowerCase().includes('united states') ? 'USD' : undefined,
     interactionLanguages: template.interactionLanguages,
-    fields: template.fields.map((field) => ({
-      id: field.id,
-      documentField: field.documentField,
-      label: field.label,
-      question: field.question,
-      help: field.help,
-      type: field.type,
-      required: field.required,
-      classification: field.classification,
-      dependencies: field.dependencies,
-      conditions: field.conditions,
-      choices: field.choices,
-      choiceLabels: field.choiceLabels,
-      dateKind: field.dateKind,
-      questionId: field.conversation?.questionId,
-      audio: field.conversation?.audio,
-      min: field.validation?.min,
-      max: field.validation?.max,
-      skippable: field.conversation?.skippable,
-    })),
+    fields: template.fields.map((field) => {
+      const isGender = field.documentField === 'gender'
+      return {
+        id: field.id,
+        documentField: field.documentField,
+        label: field.label,
+        question: field.question,
+        help: field.help,
+        type: isGender ? 'single-choice' as const : field.type,
+        required: field.required,
+        classification: field.classification,
+        dependencies: field.dependencies,
+        conditions: field.conditions,
+        choices: isGender ? supportedGenderChoices : field.choices,
+        choiceLabels: isGender ? genderChoiceLabels : field.choiceLabels,
+        dateKind: field.dateKind,
+        questionId: field.conversation?.questionId,
+        audio: field.conversation?.audio,
+        min: field.validation?.min,
+        max: field.validation?.max,
+        skippable: field.conversation?.skippable,
+      }
+    }),
     incomeReconciliation: template.incomeReconciliation,
     dateAgeConsistency: template.dateAgeConsistency,
   }
@@ -132,7 +136,11 @@ function normalizeStructuredSpeechValue(field: ConversationFieldDefinition, valu
 }
 
 function comparableChoice(value: string): string {
-  return value.normalize('NFKC').toLocaleLowerCase().trim().replace(/[.!?؟]+$/u, '')
+  return value.normalize('NFKC').toLocaleLowerCase()
+    .replace(/[\u200B-\u200D\uFEFF]/gu, '')
+    .replace(/[\p{P}\p{S}]+/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim()
 }
 
 function normalizeAndValidateField(
@@ -141,13 +149,14 @@ function normalizeAndValidateField(
   dateFormat: RegionalDateFormat,
   language: InterfaceLanguage,
   source: ValueProvenance | null = null,
+  speechAlternatives: readonly string[] = [],
 ): NormalizedFieldInput {
   const copy = sessionCopy[language]
   const raw = source === 'voice'
     ? normalizeStructuredSpeechValue(field, rawValue)
     : rawValue.normalize('NFKC').trim()
   if (!raw) {
-    const result = validateValue('', { required: field.required !== 'optional' })
+    const result = validateValue('', { required: field.required !== 'optional', language })
     return { value: '', validation: { status: result.status, message: result.status === 'valid' ? null : result.message } }
   }
 
@@ -165,7 +174,7 @@ function normalizeAndValidateField(
   if (field.type === 'date') {
     const date = normalizeDateInput(raw, dateFormat)
     if (date.status === 'missing') {
-      const result = validateValue('', { required: field.required !== 'optional' })
+      const result = validateValue('', { required: field.required !== 'optional', language })
       return { value: '', validation: { status: result.status, message: result.status === 'valid' ? null : result.message } }
     }
     if (date.status === 'ambiguous') return { value: raw, validation: { status: 'ambiguous', message: copy.dateAmbiguous } }
@@ -188,10 +197,14 @@ function normalizeAndValidateField(
   }
 
   if (field.documentField === 'pinCode') {
-    const pinCode = normalizePinCode(raw)
-    return pinCode
-      ? { value: pinCode, validation: { status: 'valid', message: null } }
-      : { value: raw, validation: { status: 'invalid', message: copy.pinInvalid } }
+    const results = [raw, ...speechAlternatives].map(normalizePinCodeResult)
+    const matches = [...new Set(results.flatMap((result) => result.status === 'valid' ? [result.value] : []))]
+    if (matches.length > 1) return { value: raw, validation: { status: 'ambiguous', message: copy.pinAmbiguous } }
+    if (matches.length === 1) return { value: matches[0]!, validation: { status: 'valid', message: null } }
+    if (results.some((result) => result.status === 'ambiguous')) {
+      return { value: raw, validation: { status: 'ambiguous', message: copy.pinAmbiguous } }
+    }
+    return { value: raw, validation: { status: 'invalid', message: copy.pinInvalid } }
   }
 
   const value = normalizeIndianDigits(raw)
@@ -199,13 +212,16 @@ function normalizeAndValidateField(
     const candidates = [choice, ...(field.choiceAliases?.[choice] ?? [])]
     return candidates.some((candidate) => comparableChoice(candidate) === comparableChoice(value))
   })
-  const normalizedValue = normalizedChoice ?? value
+  const normalizedValue = field.documentField === 'gender'
+    ? normalizeGenderChoice(value) ?? value
+    : normalizedChoice ?? value
   const result = validateValue(normalizedValue, {
     required: field.required !== 'optional',
     numeric: field.type === 'number',
     min: field.min,
     max: field.max,
     choices: field.choices,
+    language,
   })
   return {
     value: result.status === 'valid' ? result.value : normalizedValue,
@@ -503,12 +519,24 @@ function triggerIncomeClarification(session: ConversationSession): ConversationS
   })
 }
 
-export function submitSessionAnswer(session: ConversationSession, value: string, source: 'voice' | 'manual-text'): ConversationSession {
+export function submitSessionAnswer(
+  session: ConversationSession,
+  value: string,
+  source: 'voice' | 'manual-text',
+  options: { alternatives?: readonly string[] } = {},
+): ConversationSession {
   if (session.phase !== 'collecting' || !session.currentQuestionId) return session
   const field = session.template.fields.find((item) => item.id === session.currentQuestionId)
   if (!field) throw new Error(`Unknown current question ${session.currentQuestionId}.`)
 
-  const normalized = normalizeAndValidateField(field, value, session.template.dateFormat, session.conversationLanguage, source)
+  const normalized = normalizeAndValidateField(
+    field,
+    value,
+    session.template.dateFormat,
+    session.conversationLanguage,
+    source,
+    source === 'voice' ? options.alternatives : [],
+  )
   const validation = normalized.validation
   const state = fieldState(
     normalized.value,

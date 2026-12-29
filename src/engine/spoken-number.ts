@@ -6,9 +6,20 @@ const spokenNumbers: Readonly<Record<string, number>> = {
   ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
   eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70,
   eighty: 80, ninety: 90,
-  'शून्य': 0, 'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4, 'पाँच': 5, 'पांच': 5, 'छह': 6, 'सात': 7, 'आठ': 8,
+  'शून्य': 0, 'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4, 'पाँच': 5, 'पांच': 5, 'छह': 6, 'छः': 6, 'सात': 7, 'आठ': 8,
   'नौ': 9, 'दस': 10, 'ग्यारह': 11, 'बारह': 12, 'तेरह': 13, 'चौदह': 14, 'पंद्रह': 15, 'सोलह': 16,
   'सत्रह': 17, 'अठारह': 18, 'उन्नीस': 19, 'बीस': 20, 'तीस': 30, 'चालीस': 40, 'पचास': 50, 'साठ': 60,
+  'इक्कीस': 21, 'बाईस': 22, 'तेईस': 23, 'चौबीस': 24, 'पच्चीस': 25, 'छब्बीस': 26, 'सत्ताईस': 27,
+  'अट्ठाईस': 28, 'अट्ठाइस': 28, 'उनतीस': 29, 'इकतीस': 31, 'बत्तीस': 32, 'तैंतीस': 33, 'चौंतीस': 34,
+  'पैंतीस': 35, 'छत्तीस': 36, 'सैंतीस': 37, 'अड़तीस': 38, 'उनतालीस': 39, 'इकतालीस': 41, 'बयालीस': 42,
+  'तैंतालीस': 43, 'चवालीस': 44, 'पैंतालीस': 45, 'छियालीस': 46, 'सैंतालीस': 47, 'अड़तालीस': 48,
+  'उनचास': 49, 'इक्यावन': 51, 'बावन': 52, 'तिरपन': 53, 'चौवन': 54, 'पचपन': 55, 'छप्पन': 56,
+  'सत्तावन': 57, 'अट्ठावन': 58, 'अठावन': 58, 'उनसठ': 59, 'इकसठ': 61, 'बासठ': 62, 'तिरसठ': 63,
+  'चौंसठ': 64, 'पैंसठ': 65, 'छियासठ': 66, 'सड़सठ': 67, 'अड़सठ': 68, 'उनहत्तर': 69, 'इकहत्तर': 71,
+  'बहत्तर': 72, 'तिहत्तर': 73, 'चौहत्तर': 74, 'पचहत्तर': 75, 'छिहत्तर': 76, 'सतहत्तर': 77,
+  'अठहत्तर': 78, 'उन्नासी': 79, 'इक्यासी': 81, 'बयासी': 82, 'तिरासी': 83, 'चौरासी': 84, 'पचासी': 85,
+  'छियासी': 86, 'सत्तासी': 87, 'अठासी': 88, 'नवासी': 89, 'इक्यानवे': 91, 'तिरानवे': 93, 'चौरानवे': 94,
+  'पचानवे': 95, 'छियानवे': 96, 'सत्तानवे': 97, 'अट्ठानवे': 98, 'निन्यानवे': 99,
   'सत्तर': 70, 'अस्सी': 80, 'नब्बे': 90, 'बानवे': 92, 'बानव': 92,
   'సున్నా': 0, 'శూన్యం': 0, 'ఒకటి': 1, 'ఒక': 1, 'రెండు': 2, 'మూడు': 3, 'నాలుగు': 4, 'ఐదు': 5, 'ఆరు': 6,
   'ఏడు': 7, 'ఎనిమిది': 8, 'తొమ్మిది': 9, 'పది': 10, 'పదకొండు': 11, 'పన్నెండు': 12, 'పదమూడు': 13,
@@ -36,12 +47,12 @@ const scales: Readonly<Record<string, 'hundred' | 'thousand' | 'lakh'>> = {
 
 const digitValues: Readonly<Record<string, number>> = {
   zero: 0, oh: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
-  'शून्य': 0, 'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4, 'पाँच': 5, 'पांच': 5, 'छह': 6, 'सात': 7, 'आठ': 8, 'नौ': 9,
+  'शून्य': 0, 'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4, 'पाँच': 5, 'पांच': 5, 'छह': 6, 'छः': 6, 'सात': 7, 'आठ': 8, 'नौ': 9,
   'సున్నా': 0, 'శూన్యం': 0, 'ఒకటి': 1, 'ఒక': 1, 'రెండు': 2, 'మూడు': 3, 'నాలుగు': 4, 'ఐదు': 5, 'ఆరు': 6,
   'ఏడు': 7, 'ఎనిమిది': 8, 'తొమ్మిది': 9,
 }
 
-const currencySuffix = /(?:\s+(?:rupees?|rupee|inr|rs\.?|రూపాయలు|రూపాయి|రూపాయ|रुपये|रुपया|रुपए|only|మాత్రమే|केवल))+$/iu
+const currencySuffix = /(?:\s*₹|\s+(?:rupees?|inr|rs\.?|రూపాయలు|రూపాయల|రూపాయి|రూపాయ|रुपये|रुपयों|रुपया|रुपए|रुपएँ|only|మాత్రమే|కేవలం|केवल))+$/iu
 const noIncomePhrases = new Set([
   'no income',
   'no earnings',
@@ -92,7 +103,7 @@ const supportedIncomeWordSuggestions: Readonly<Record<InterfaceLanguage, Readonl
 function stripCurrency(input: string): string {
   let cleaned = normalizeIndianDigits(input.normalize('NFKC').trim())
     .replace(/^(?:₹|INR\b|Rs\.?)\s*/iu, '')
-    .replace(/[.!?؟]+$/u, '')
+    .replace(/[.!?؟।॥]+$/u, '')
     .trim()
   while (currencySuffix.test(cleaned)) cleaned = cleaned.replace(currencySuffix, '').trim()
   return cleaned
@@ -107,7 +118,7 @@ function parseNumberPhrase(input: string): number | null {
     .replace(/\s+/gu, ' ')
     .trim()
   const rawTokens = cleaned.split(' ').filter(Boolean)
-  const connectors = new Set(['and', 'మరియు'])
+  const connectors = new Set(['and', 'और', 'మరియు'])
   if (rawTokens.some((token, index) => connectors.has(token)
     && (index === 0 || index === rawTokens.length - 1 || connectors.has(rawTokens[index - 1]!) || connectors.has(rawTokens[index + 1]!)))) {
     return null
@@ -211,21 +222,34 @@ export function normalizeSpokenAmount(input: string, _language: InterfaceLanguag
   return amount === null ? { status: 'unsupported' } : { status: 'numeric', value: String(amount) }
 }
 
-export function normalizePinCode(input: string): string | null {
-  const cleaned = normalizeIndianDigits(input.normalize('NFKC').toLocaleLowerCase().trim())
+export type PinCodeNormalization =
+  | { status: 'valid'; value: string }
+  | { status: 'ambiguous' | 'invalid' }
+
+export function normalizePinCodeResult(input: string): PinCodeNormalization {
+  const raw = normalizeIndianDigits(input.normalize('NFKC').toLocaleLowerCase().trim())
+  const cleaned = raw
     .replace(/[.!?؟]+$/u, '')
     .replace(/[,،]/gu, ' ')
     .trim()
-  const numericDigits = cleaned.replace(/\s+/gu, '')
-  if (/^\d{6}$/u.test(numericDigits) && /^\d(?:[\s,،]*\d){5}$/u.test(cleaned)) return numericDigits
+  const numericDigits = cleaned.replace(/[\s,،]/gu, '')
+  if (/^\d{6}$/u.test(numericDigits) && /^[\d\s,،]+$/u.test(cleaned)) return { status: 'valid', value: numericDigits }
+  if (/[،,]/u.test(raw) && /^[\d\s,،.!?؟]+$/u.test(raw) && /^\d{1,5}$/u.test(numericDigits)) {
+    return { status: 'ambiguous' }
+  }
 
   const tokens = cleaned.split(/\s+/u).filter(Boolean)
   if (tokens.length === 6) {
     const digits = tokens.map(spokenDigitValue)
-    if (digits.every((digit) => digit !== undefined)) return digits.join('')
+    if (digits.every((digit) => digit !== undefined)) return { status: 'valid', value: digits.join('') }
   }
 
   const amount = parseNumberPhrase(cleaned)
-  if (amount !== null && amount >= 100000 && amount <= 999999) return String(amount)
-  return null
+  if (amount !== null && amount >= 100000 && amount <= 999999) return { status: 'valid', value: String(amount) }
+  return { status: 'invalid' }
+}
+
+export function normalizePinCode(input: string): string | null {
+  const result = normalizePinCodeResult(input)
+  return result.status === 'valid' ? result.value : null
 }
