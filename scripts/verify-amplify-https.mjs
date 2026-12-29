@@ -49,6 +49,7 @@ const missingAssets = [
   '/ocr/__amplify-missing-smoke__.wasm',
   '/tests/fixtures/synthetic-application.pdf',
   '/local-forms/IncomeGeneralApplicationForm.pdf',
+  '/screenshots/sevatatkal-desktop.png',
   '/audio/te-IN/__unapproved-amplify-smoke__.mp3',
 ]
 for (const path of missingAssets) {

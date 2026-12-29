@@ -11,6 +11,7 @@
     "dev": "vite",
     "prebuild": "node scripts/copy-ocr-assets.mjs",
     "build": "tsc -b && vite build",
+    "postbuild": "node scripts/clean-preview-build.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",

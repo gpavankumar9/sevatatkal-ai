@@ -77,9 +77,16 @@ test('production routes load directly and every developer diagnostic stays close
   await expect(page.getByText(/The Telangana preview checks a PDF you select locally; that PDF is not uploaded or bundled/)).toBeVisible()
   await expect(page.getByText(/No government application is submitted/)).toBeVisible()
 
-  const localPdf = await page.request.get('/local-forms/IncomeGeneralApplicationForm.pdf')
-  expect(localPdf.headers()['content-type']).toContain('text/html')
-  expect((await localPdf.text()).startsWith('%PDF-')).toBe(false)
+  for (const [path, contentType] of [
+    ['/local-forms/IncomeGeneralApplicationForm.pdf', 'application/pdf'],
+    ['/tests/fixtures/synthetic-application.pdf', 'application/pdf'],
+    ['/screenshots/sevatatkal-desktop.png', 'image/png'],
+  ] as const) {
+    const response = await page.request.get(path)
+    const servedContentType = response.headers()['content-type'] ?? ''
+    expect(servedContentType).toContain('text/html')
+    expect(servedContentType).not.toContain(contentType)
+  }
 
   for (const route of [
     '/dev/readiness',
