@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "predev": "node scripts/copy-ocr-assets.mjs",
     "dev": "vite",
@@ -12,6 +15,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:source": "playwright test tests/e2e/telangana.spec.ts",
+    "test:e2e:production": "npm run build && playwright test --config playwright.production.config.ts",
+    "verify:amplify-https": "node scripts/verify-amplify-https.mjs",
     "evaluate:ocr": "playwright test --config playwright.evaluation.config.ts",
     "inspect-pdfs": "node scripts/inspect-pdfs.mjs",
     "generate-synthetic-pdf": "node scripts/generate-synthetic-pdf.mjs",

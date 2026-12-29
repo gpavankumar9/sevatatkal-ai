@@ -15,6 +15,7 @@ import { initialQrLanguage } from './qr/qr-service-registry'
 const TelanganaMappingLab = lazy(() => import('./diagnostics/TelanganaMappingLab'))
 const DocumentIntelligenceLab = lazy(() => import('./diagnostics/DocumentIntelligenceLab').then((module) => ({ default: module.DocumentIntelligenceLab })))
 const TelanganaPreparationJourney = lazy(() => import('./components/TelanganaPreparationJourney').then((module) => ({ default: module.TelanganaPreparationJourney })))
+const diagnosticsEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DIAGNOSTICS === 'true'
 
 const languageName: Record<string, string> = { 'te-IN': 'Telugu', 'hi-IN': 'Hindi', 'en-US': 'English' }
 
@@ -52,9 +53,9 @@ function AppLayout() {
           <Route path="/help" element={<HelpPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="/dev/readiness" element={<ReadinessPage />} />
-          <Route path="/dev/telangana-demo" element={<Suspense fallback={<p role="status">{effectiveLanguage === 'te-IN' ? 'తెలంగాణ అభివృద్ధి ప్రయోగాన్ని లోడ్ చేస్తోంది…' : 'Loading the Telangana development workflow…'}</p>}><TelanganaPreparationJourney conversationLanguage={effectiveLanguage} registerLanguageUpdater={registerLanguageUpdater} /></Suspense>} />
-          <Route path="/dev/document-intelligence" element={<Suspense fallback={<p role="status">Loading document intelligence diagnostics…</p>}><DocumentIntelligenceLab /></Suspense>} />
+          <Route path="/dev/readiness" element={diagnosticsEnabled ? <ReadinessPage /> : <NotFound />} />
+          <Route path="/dev/telangana-demo" element={diagnosticsEnabled ? <Suspense fallback={<p role="status">{effectiveLanguage === 'te-IN' ? 'తెలంగాణ అభివృద్ధి ప్రయోగాన్ని లోడ్ చేస్తోంది…' : 'Loading the Telangana development workflow…'}</p>}><TelanganaPreparationJourney conversationLanguage={effectiveLanguage} registerLanguageUpdater={registerLanguageUpdater} /></Suspense> : <NotFound />} />
+          <Route path="/dev/document-intelligence" element={diagnosticsEnabled ? <Suspense fallback={<p role="status">Loading document intelligence diagnostics…</p>}><DocumentIntelligenceLab /></Suspense> : <NotFound />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
