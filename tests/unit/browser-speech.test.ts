@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BrowserSynthesisAdapter } from '../../src/speech/browser-speech'
+import {
+  BrowserRecognitionAdapter,
+  BrowserSynthesisAdapter,
+  type BrowserRecognitionInstance,
+  type RecognitionResultEvent,
+  type RecognitionResultItem,
+} from '../../src/speech/browser-speech'
 
 type MockUtterance = {
   text: string
@@ -200,5 +206,32 @@ describe('BrowserSynthesisAdapter', () => {
     await flushMicrotasks()
     expect(adapter.speak('Question', 'en-US', callbacks)).toEqual({ status: 'already-speaking' })
     expect(browser.utterances).toHaveLength(1)
+  })
+
+  it('passes the raw final recognition transcript on without number normalization', () => {
+    const recognitions: BrowserRecognitionInstance[] = []
+    class TestRecognition implements BrowserRecognitionInstance {
+      lang = ''
+      interimResults = false
+      continuous = false
+      onresult: ((event: RecognitionResultEvent) => void) | null = null
+      onerror: ((event: Event & { error: string }) => void) | null = null
+      onend: (() => void) | null = null
+      constructor() { recognitions.push(this) }
+      start() {}
+      stop() {}
+      abort() {}
+    }
+    vi.stubGlobal('window', { SpeechRecognition: TestRecognition })
+    const adapter = new BrowserRecognitionAdapter()
+    const onResult = vi.fn()
+    const transcript = 'five lakh fifty-eight'
+
+    expect(adapter.start('en-US', { onResult, onError: vi.fn(), onEnd: vi.fn() })).toEqual({ status: 'started' })
+    const item: RecognitionResultItem = { 0: { transcript }, isFinal: true }
+    recognitions.at(-1)?.onresult?.(Object.assign(new Event('result'), { results: [item] }))
+
+    expect(onResult).toHaveBeenCalledWith({ transcript, isFinal: true })
+    adapter.cancel()
   })
 })

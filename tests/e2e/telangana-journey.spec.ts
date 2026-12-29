@@ -214,6 +214,68 @@ test('Telangana voice starts only after activation and accepts mocked speech', a
   await expect(page.locator('.current-question h2')).toContainText('date of birth')
 })
 
+test('Telugu voice unavailability keeps text recovery and does not substitute English speech', async ({ page }) => {
+  await page.addInitScript(() => {
+    const host = window as MockSpeechWindow
+    host.__telanganaSpeech = { recognitions: [], emit: () => undefined }
+
+    class MockRecognition {
+      lang = ''
+      onresult: MockSpeechState['recognitions'][number]['onresult'] = null
+      onerror: ((event: Event & { error: string }) => void) | null = null
+      onend: (() => void) | null = null
+      constructor() { host.__telanganaSpeech.recognitions.push(this) }
+      start() { document.documentElement.dataset.telRecognitionLanguage = this.lang }
+      stop() { this.onend?.() }
+      abort() { this.onend?.() }
+    }
+
+    Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: MockRecognition })
+
+    class MockUtterance {
+      lang = ''
+      voice: SpeechSynthesisVoice | null = null
+      onstart: ((event: SpeechSynthesisEvent) => void) | null = null
+      onend: ((event: SpeechSynthesisEvent) => void) | null = null
+      onerror: ((event: SpeechSynthesisErrorEvent) => void) | null = null
+      constructor(public text: string) {}
+    }
+    const synthesis = window.speechSynthesis
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: MockUtterance })
+    Object.defineProperty(synthesis, 'getVoices', {
+      configurable: true,
+      value: () => [{ name: 'Mock English', lang: 'en-US', voiceURI: 'mock-en', localService: true, default: true }],
+    })
+    Object.defineProperty(synthesis, 'cancel', { configurable: true, value: () => undefined })
+    Object.defineProperty(synthesis, 'speak', {
+      configurable: true,
+      value: (utterance: MockUtterance) => {
+        document.documentElement.dataset.telSpokenLanguage = utterance.lang
+        window.setTimeout(() => utterance.onend?.(new Event('end') as SpeechSynthesisEvent), 0)
+      },
+    })
+    Object.defineProperty(window, 'Audio', {
+      configurable: true,
+      value: class {
+        constructor() { document.documentElement.dataset.telLocalAudioCreated = 'true' }
+      },
+    })
+  })
+
+  await enterFictionalJourney(page)
+  await page.getByLabel('Interface language').selectOption('te-IN')
+  await expect(page.getByText(/Microsoft Edge/)).toBeVisible()
+  await page.getByRole('button', { name: 'వాయిస్ సంభాషణ ప్రారంభించండి' }).click()
+
+  await expect(page.getByRole('status')).toContainText('ఈ ప్రశ్నకు సరిపడే వాయిస్ లేదా స్థానిక రికార్డింగ్ లేదు')
+  await expect(page.getByLabel('మీ సమాధానం')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.dataset.telSpokenLanguage)).toBeUndefined()
+  expect(await page.evaluate(() => document.documentElement.dataset.telLocalAudioCreated)).toBeUndefined()
+  await page.getByLabel('మీ సమాధానం').fill('కల్పిత జవాబు')
+  await page.getByRole('button', { name: 'కొనసాగించండి' }).click()
+  await expect(page.locator('.current-question h2')).toContainText('పుట్టిన తేదీ')
+})
+
 test('confirmed fictional journey creates a synthetic fictional PDF preview only', async ({ page }, testInfo) => {
   await enterFictionalJourney(page)
   await page.getByRole('button', { name: 'Type answers' }).click()

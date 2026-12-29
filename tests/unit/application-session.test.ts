@@ -105,6 +105,10 @@ function incomeTemplate(): ConversationTemplate {
 }
 
 describe('application session engine', () => {
+  it('does not configure owner-withdrawn Telugu recordings', () => {
+    expect(telanganaConversationDemoTemplate.fields.every((field) => field.audio?.['te-IN'] === undefined)).toBe(true)
+  })
+
   it('initializes with separate conversation and document languages and skips prepopulated fields', () => {
     const session = createApplicationSession(fictionalDemoTemplate, 'te-IN', {
       name: { value: 'కల్పిత పేరు', source: 'manual-text' },
@@ -182,10 +186,40 @@ describe('application session engine', () => {
     expect(future.validation['date-of-birth']).toMatchObject({ status: 'invalid' })
   })
 
+  it.each([
+    ['en-US', 'five lakh fifty-eight'],
+    ['te-IN', 'ఐదు లక్షల యాభై ఎనిమిది'],
+  ] as const)('keeps the raw %s PIN transcript separate from its normalized value', (language, transcript) => {
+    const fields = telanganaConversationDemoTemplate.fields.filter((field) => field.id === 'pin-code')
+    const template: ConversationTemplate = { ...telanganaConversationDemoTemplate, templateId: `pin-${language}`, fields }
+    const session = submitSessionAnswer(createApplicationSession(template, language), transcript, 'voice')
+
+    expect(session.fieldStates['pin-code']?.originalTranscript).toBe(transcript)
+    expect(session.fieldStates['pin-code']?.value).toBe('500058')
+    expect(session.fieldStates['pin-code']?.validation.status).toBe('valid')
+  })
+
+  it.each([
+    ['en-US', 'five hundred fifty-eight', 'say each digit separately'],
+    ['te-IN', 'ఐదు వందల యాభై ఎనిమిది', 'ప్రతి అంకెను విడిగా చెప్పండి'],
+  ] as const)('does not pad an incomplete %s PIN transcript', (language, transcript, retryMessage) => {
+    const fields = telanganaConversationDemoTemplate.fields.filter((field) => field.id === 'pin-code')
+    const template: ConversationTemplate = { ...telanganaConversationDemoTemplate, templateId: `incomplete-pin-${language}`, fields }
+    const session = submitSessionAnswer(createApplicationSession(template, language), transcript, 'voice')
+    const state = session.fieldStates['pin-code']
+
+    expect(state?.originalTranscript).toBe(transcript)
+    expect(state?.value).toBe(transcript)
+    expect(state?.validation.status).toBe('invalid')
+    expect(state?.validation.message).toContain(retryMessage)
+  })
+
   it('rejects manually entered PIN codes that are not exactly six digits', () => {
     let session = completeDemo(createApplicationSession(fictionalDemoTemplate, 'en-US'))
     session = updateSessionField(session, 'pinCode', '12345')
-    expect(session.validation.pinCode).toEqual({ status: 'invalid', message: 'Enter a six-digit PIN code, or say each digit clearly.' })
+    expect(session.validation.pinCode.status).toBe('invalid')
+    expect(session.validation.pinCode.message).toContain('five zero zero zero five eight')
+    expect(session.validation.pinCode.message).toContain('I will not add missing digits')
     expect(isApplicationConfirmable(session)).toBe(false)
   })
 

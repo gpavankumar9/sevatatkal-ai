@@ -43,6 +43,17 @@ describe('bounded spoken amount normalization', () => {
     expect(normalizePinCode('12345')).toBeNull()
   })
 
+  it('normalizes English and Telugu PIN cardinal and digit-by-digit speech without padding', () => {
+    expect(normalizePinCode('five lakh fifty-eight')).toBe('500058')
+    expect(normalizePinCode('ఐదు లక్షల యాభై ఎనిమిది')).toBe('500058')
+    expect(normalizePinCode('five zero zero zero five eight')).toBe('500058')
+    expect(normalizePinCode('ఐదు సున్నా సున్నా సున్నా ఐదు ఎనిమిది')).toBe('500058')
+    expect(normalizePinCode('zero zero zero zero zero five')).toBe('000005')
+    expect(normalizePinCode('సున్నా సున్నా సున్నా సున్నా సున్నా ఐదు')).toBe('000005')
+    expect(normalizePinCode('five hundred fifty-eight')).toBeNull()
+    expect(normalizePinCode('ఐదు వందల యాభై ఎనిమిది')).toBeNull()
+  })
+
   it('provides only explicit reviewed amount-in-words suggestions', () => {
     expect(suggestIncomeWords(80000, 'te-IN')).toBe('ఎనభై వేల రూపాయలు')
     expect(suggestIncomeWords(10000, 'hi-IN')).toBe('दस हजार रुपये')

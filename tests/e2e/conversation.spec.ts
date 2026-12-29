@@ -197,6 +197,7 @@ test('Telugu conversation keeps output language separate', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'te-IN')
   await chooseVoiceEntry(page, 'వాయిస్ సంభాషణ ప్రారంభించండి')
   await expect(page.getByRole('heading', { name: 'మీ పూర్తి పేరు ఏమిటి?' })).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.spokenLanguage)).toBe('te-IN')
   await answerAllByVoice(page, 'te-IN', ['కల్పిత పేరు', '1992-02-14', 'Woman', '17', 'Demo District', '000000', 'హైదరాబాద్', '0'])
   await expect(page.getByRole('heading', { name: 'మీ సమాధానాలను పరిశీలించండి' })).toBeVisible()
   await expect(page.locator('.conversation-heading')).toContainText('పత్రం అవుట్‌పుట్ భాష: English')
