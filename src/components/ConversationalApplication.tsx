@@ -124,6 +124,7 @@ export function ConversationalApplication({
   const [speechDiagnosticEvents, setSpeechDiagnosticEvents] = useState<SpeechDiagnosticEvent[]>([])
   const [answerFeedback, setAnswerFeedback] = useState('')
   const [textDraft, setTextDraft] = useState('')
+  const [pinEnglishRecognition, setPinEnglishRecognition] = useState(false)
   const [status, setStatus] = useState(sessionCopy[conversationLanguage].statusReady)
   const [, setVoiceVersion] = useState(0)
   const [voiceRequest, setVoiceRequest] = useState(0)
@@ -259,7 +260,8 @@ export function ConversationalApplication({
         setStatus(sessionCopy[language].statusRecognitionError)
       }
     }, 8000)
-    const result = recognition.start(language, {
+    const recognitionLanguage = field.documentField === 'pinCode' && pinEnglishRecognition ? 'en-US' : language
+    const result = recognition.start(recognitionLanguage, {
       onStart: () => {
         if (turnRef.current !== turn || sessionRef.current.currentQuestionId !== questionId) return
         recognitionReadyRef.current = true
@@ -375,7 +377,7 @@ export function ConversationalApplication({
       setStatus(`${sessionCopy[language].statusRecognitionError} ${result.message}`)
       return
     }
-  }, [recognition, queueQuestionPlayback])
+  }, [recognition, queueQuestionPlayback, pinEnglishRecognition])
   useEffect(() => {
     startRecognitionRef.current = startRecognition
   }, [startRecognition])
@@ -948,6 +950,16 @@ export function ConversationalApplication({
                 <p>{copy.startHint}</p>
                 <p className="conversation-status" role="status" aria-live="polite">{status}</p>
                 <p>{recognition.isAvailable() ? copy.recognitionAvailable : copy.statusUnsupportedRecognition}</p>
+                {currentField.documentField === 'pinCode' && (
+                  <label className="pin-recognition-option" lang={session.conversationLanguage}>
+                    <input
+                      type="checkbox"
+                      checked={pinEnglishRecognition}
+                      onChange={(event) => setPinEnglishRecognition(event.currentTarget.checked)}
+                    />
+                    {copy.pinEnglishRecognition}
+                  </label>
+                )}
                 {!capabilities.supported && <p>{copy.statusUnsupportedSynthesis}</p>}
                 {capabilities.matchingVoice && <p>{languageNames[session.conversationLanguage]} · {capabilities.voiceName}</p>}
                 <details className="speech-diagnostics">
@@ -990,17 +1002,34 @@ export function ConversationalApplication({
                     ) : (
                       <>
                         <label className="answer-label" htmlFor="conversation-answer">{copy.answerLabel}</label>
-                        <textarea
-                          id="conversation-answer"
-                          lang={session.conversationLanguage}
-                          inputMode={currentField.type === 'number' || currentField.type === 'currency' ? 'numeric' : 'text'}
-                          value={textDraft}
-                          onChange={(event) => setTextDraft(event.target.value)}
-                          aria-describedby="conversation-answer-help"
-                        />
+                        {currentField.documentField === 'pinCode' ? (
+                          <input
+                            id="conversation-answer"
+                            className="conversation-pin-input"
+                            type="text"
+                            lang={session.conversationLanguage}
+                            inputMode="numeric"
+                            autoComplete="off"
+                            value={textDraft}
+                            onChange={(event) => setTextDraft(event.target.value)}
+                            aria-describedby="conversation-answer-help"
+                          />
+                        ) : (
+                          <textarea
+                            id="conversation-answer"
+                            lang={session.conversationLanguage}
+                            inputMode={currentField.type === 'number' || currentField.type === 'currency' ? 'numeric' : 'text'}
+                            value={textDraft}
+                            onChange={(event) => setTextDraft(event.target.value)}
+                            aria-describedby="conversation-answer-help"
+                          />
+                        )}
                       </>
                     )}
-                    <small id="conversation-answer-help" lang={session.conversationLanguage}>{localizedText(currentField.help, session.conversationLanguage)}</small>
+                    <small id="conversation-answer-help" lang={session.conversationLanguage}>
+                      {localizedText(currentField.help, session.conversationLanguage)}
+                      {currentField.documentField === 'pinCode' && <> {copy.pinNumericHelp}</>}
+                    </small>
                     <button className="button button-primary" type="submit" disabled={!textDraft.trim()}>{copy.submitResponse}</button>
                   </form>
                 )}

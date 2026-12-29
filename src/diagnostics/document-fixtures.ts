@@ -97,7 +97,7 @@ export const documentFixtures: readonly DocumentFixture[] = [
   },
   {
     id: 'address-proof',
-    title: 'Fictional address proof practice sheet',
+    title: 'Fictional address information sheet',
     languages: ['eng'],
     width: 1600,
     height: 1000,

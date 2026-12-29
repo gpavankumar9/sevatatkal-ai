@@ -47,7 +47,7 @@ Tesseract.js and Tesseract.js Core are Apache-2.0. The npm language-data package
 
 ## Browser support and limitations
 
-The lab requires a browser with Web Workers, WebAssembly, Canvas, Blob/object URLs and JPEG/PNG decoding. `createImageBitmap` is preferred with an HTML image fallback. The camera button uses the standard file input `capture` hint; browser/device behavior varies and an upload button is always available. Automated verification used Playwright Chromium; Safari, Firefox and physical mobile camera flows have not been independently device-tested.
+The lab requires a browser with Web Workers, WebAssembly, Canvas, Blob/object URLs and JPEG/PNG decoding. `createImageBitmap` is preferred with an HTML image fallback. The public flow offers an explicitly user-triggered `getUserMedia` camera preview, plus the phone-camera file-input hint and a gallery-upload fallback. Camera streams are stopped on capture, close, and unmount; browser/device behavior varies, so gallery upload remains available. Automated verification used Playwright Chromium with simulated camera streams and file-return events; Safari, Firefox and physical mobile camera flows have not been independently device-tested.
 
 OCR is fallible. Engine-reported confidence is not a calibrated probability. Quality warnings are heuristics, not image-quality certification. Results must be checked against the source image. Speech recognition has separate privacy behavior and may use an external provider; OCR does not start speech.
 

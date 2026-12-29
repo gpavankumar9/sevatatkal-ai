@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createOcrFailureResult, ocrResultSchema } from '../../src/ocr/ocr-types'
+import { createOcrFailureResult, defaultOcrLanguagesForInterface, ocrResultSchema } from '../../src/ocr/ocr-types'
 
 const diagnostics = {
   sourceWidth: 100,
@@ -17,6 +17,12 @@ const diagnostics = {
 }
 
 describe('OCR result contract', () => {
+  it('defaults OCR languages by conversation language while keeping English enabled', () => {
+    expect(defaultOcrLanguagesForInterface('en-US')).toEqual(['eng'])
+    expect(defaultOcrLanguagesForInterface('te-IN')).toEqual(['eng', 'tel'])
+    expect(defaultOcrLanguagesForInterface('hi-IN')).toEqual(['eng', 'hin'])
+  })
+
   it('accepts successful OCR metrics and nullable bounds', () => {
     expect(ocrResultSchema.parse({
       status: 'success',

@@ -274,13 +274,13 @@ describe('application session engine', () => {
     expect(conflict.fieldStates['pin-code']?.value).toBe('five lakh fifty-eight')
   })
 
-  it('asks for clarification on grouped incomplete PINs and never pads ungrouped digits', () => {
+  it('asks for a retry on incomplete PINs and never pads ungrouped digits', () => {
     const fields = telanganaConversationDemoTemplate.fields.filter((field) => field.id === 'pin-code')
     const template: ConversationTemplate = { ...telanganaConversationDemoTemplate, templateId: 'pin-incomplete', fields }
     const session = createApplicationSession(template, 'en-US')
 
-    const ambiguous = submitSessionAnswer(session, '5,58', 'voice')
-    expect(ambiguous.fieldStates['pin-code']?.validation.status).toBe('ambiguous')
+    const grouped = submitSessionAnswer(session, '5,58', 'voice')
+    expect(grouped.fieldStates['pin-code']?.validation.status).toBe('invalid')
     const incomplete = submitSessionAnswer(session, '558', 'voice')
     expect(incomplete.fieldStates['pin-code']?.validation.status).toBe('invalid')
     expect(incomplete.fieldStates['pin-code']?.value).toBe('558')

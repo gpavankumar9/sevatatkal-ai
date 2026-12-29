@@ -51,6 +51,55 @@
   border-radius: 0.5rem;
 }
 
+.public-document-samples li p {
+  margin-block: 0.4rem 0;
+  line-height: 1.5;
+}
+
+.public-document-sample-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.public-document-camera {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 48rem;
+  padding: 1rem;
+  border: 1px solid #c8d3cd;
+  border-radius: 0.5rem;
+  background: #f0f4f1;
+}
+
+.public-document-camera video {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  background: #15211d;
+}
+
+.public-ocr-diagnostics summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.public-ocr-diagnostics dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem 1.25rem;
+}
+
+.public-ocr-diagnostics dt {
+  font-weight: 700;
+}
+
+.public-ocr-diagnostics dd {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+
 .public-document-languages {
   display: flex;
   flex-wrap: wrap;

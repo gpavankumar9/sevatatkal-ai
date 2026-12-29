@@ -125,7 +125,10 @@ a { color: inherit; }
 .speech-diagnostics-content li { margin: 6px 0; font-size: .9rem; }
 .conversation-text-form { margin-top: 22px; }
 .conversation-text-form textarea { width: 100%; min-height: 112px; border: 1px solid #9cb0a7; border-radius: 9px; padding: 12px; resize: vertical; }
+.conversation-text-form .conversation-pin-input { width: 100%; min-height: 56px; border: 1px solid #9cb0a7; border-radius: 9px; padding: 12px; font-size: 1.25rem; letter-spacing: .12em; }
 .conversation-text-form small { display: block; margin: 6px 0 14px; color: var(--muted); }
+.pin-recognition-option { display: flex; align-items: flex-start; gap: 10px; margin-block: 12px; font-weight: 700; }
+.pin-recognition-option input { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; accent-color: var(--primary); }
 .conversation-choice-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .conversation-choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
 .conversation-choice { min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #9cb0a7; border-radius: 10px; background: #fff; font-weight: 800; cursor: pointer; }

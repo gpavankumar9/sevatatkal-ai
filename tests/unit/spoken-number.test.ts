@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeIncomeWords, normalizePinCode, normalizeSpokenAmount, suggestIncomeWords } from '../../src/engine/spoken-number'
+import { normalizeIncomeWords, normalizePinCode, normalizePinCodeResult, normalizeSpokenAmount, suggestIncomeWords } from '../../src/engine/spoken-number'
 
 describe('bounded spoken amount normalization', () => {
   it('converts only supported number words in the selected language', () => {
@@ -80,8 +80,11 @@ describe('bounded spoken amount normalization', () => {
     expect(normalizePinCode('5 lakh 58')).toBe('500058')
     expect(normalizePinCode('पाँच शून्य शून्य शून्य पाँच आठ')).toBe('500058')
     expect(normalizePinCode('000 058')).toBe('000058')
+    expect(normalizePinCode('5 ० ૦ ౦ 0 ８')).toBe('500008')
     expect(normalizePinCode('5,58')).toBeNull()
+    expect(normalizePinCodeResult('5,58')).toEqual({ status: 'invalid' })
     expect(normalizePinCode('558')).toBeNull()
+    expect(normalizePinCode('zero zero five')).toBeNull()
   })
 
   it('provides only explicit reviewed amount-in-words suggestions', () => {

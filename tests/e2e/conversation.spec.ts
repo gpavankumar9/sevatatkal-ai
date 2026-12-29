@@ -26,7 +26,7 @@ type MockWindow = Window & {
     cancellationCount: number
     emitError: (error: string, recognitionIndex?: number) => void
     finishSynthesis: () => void
-    emit: (transcript: string, isFinal?: boolean, recognitionIndex?: number) => void
+    emit: (transcript: string, isFinal?: boolean, recognitionIndex?: number, alternatives?: string[]) => void
   }
 }
 
@@ -99,12 +99,12 @@ async function installSpeechMocks(page: Page, options: {
       }
 
       Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: MockRecognition })
-      host.__mockSpeech.emit = (transcript, isFinal = true, recognitionIndex = host.__mockSpeech.recognitions.length - 1) => {
+      host.__mockSpeech.emit = (transcript, isFinal = true, recognitionIndex = host.__mockSpeech.recognitions.length - 1, alternatives = []) => {
         const recognition = host.__mockSpeech.recognitions[recognitionIndex] as MockRecognition & {
           onresult: ((event: MockResultEvent) => void) | null
         }
         if (!recognition) return
-        const result = Object.assign([{ transcript }], { isFinal })
+        const result = Object.assign([transcript, ...alternatives].map((value) => ({ transcript: value })), { isFinal })
         recognition.onresult?.({ results: [result] } as unknown as MockResultEvent)
       }
       host.__mockSpeech.emitError = (error, recognitionIndex = host.__mockSpeech.recognitions.length - 1) => {
@@ -225,6 +225,53 @@ test('English voice conversation accepts final results and ignores stale events'
   await expect(page.getByRole('heading', { name: 'Review your answers' })).toBeVisible()
   const accessibility = await new AxeBuilder({ page }).analyze()
   expect(accessibility.violations).toEqual([])
+})
+
+test('Telugu PIN recovery keeps incomplete speech pending and offers text fallback', async ({ page }) => {
+  await installSpeechMocks(page)
+  await page.goto('/apply/demo')
+  await page.getByLabel('Interface language').selectOption('te-IN')
+  await page.locator('.public-entry-options').getByRole('button').nth(1).click()
+  await expect(page.getByRole('heading', { name: 'మీ పూర్తి పేరు ఏమిటి?' })).toBeVisible()
+  await answerAllByVoice(page, 'te-IN', ['మీరా ఉదాహరణ', '14-02-1992', 'మహిళ', '17', 'నమూనా జిల్లా'])
+
+  const englishPinRecognition = page.locator('.pin-recognition-option input')
+  await expect(englishPinRecognition).toBeVisible()
+  await englishPinRecognition.check()
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.recognitionLanguage)).toBe('en-US')
+
+  await page.evaluate(() => (window as MockWindow).__mockSpeech.emit('5,58', true))
+  await expect(page.locator('.conversation-status')).toContainText('ఈ పిన్ కోడ్ పూర్తి కాలేదు')
+  await expect(page.locator('.conversation-progress')).toContainText('5 / 8')
+
+  const pinInput = page.getByLabel('మీ సమాధానం')
+  await expect(pinInput).toBeVisible()
+  await expect(pinInput).toHaveAttribute('inputmode', 'numeric')
+  await pinInput.fill('500058')
+  await page.getByRole('button', { name: 'కొనసాగించండి' }).click()
+  await expect(page.getByRole('heading', { name: 'మీరు ఎక్కడ నివసిస్తున్నారు? నగరం లేదా పట్టణం పేరు చాలు.' })).toBeVisible()
+  await expect(page.locator('.conversation-progress')).toContainText('6 / 8')
+})
+
+test('PIN text fallback exposes a numeric keyboard and rejects short values without padding', async ({ page }) => {
+  await installSpeechMocks(page)
+  await page.goto('/apply/demo')
+  await chooseVoiceEntry(page)
+  await answerAllByVoice(page, 'en-US', ['Alex Example', '1992-02-14', 'Woman', '17', 'Demo District'])
+  await page.getByRole('button', { name: 'Switch to text' }).click()
+
+  const pinInput = page.getByLabel('Your answer')
+  await expect(pinInput).toHaveAttribute('inputmode', 'numeric')
+  await expect(pinInput).toHaveAttribute('type', 'text')
+  await pinInput.fill('558')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.locator('.conversation-status')).toContainText('That PIN was incomplete or unclear')
+  await expect(page.locator('.conversation-progress')).toContainText('5 / 8')
+  await expect(pinInput).toHaveValue('558')
+
+  await pinInput.fill('000058')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByRole('heading', { name: 'Where do you live? A city or town is enough.' })).toBeVisible()
 })
 
 test('recoverable synthesis failure retries once before automatically listening', async ({ page }) => {

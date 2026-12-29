@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 
 const expectDiagnostics = process.env.EXPECT_DIAGNOSTICS === 'true'
 
@@ -149,10 +150,35 @@ test('same-origin OCR assets, worker, and WebAssembly run in the production prev
   test.setTimeout(240_000)
   await page.goto('/apply/demo')
   await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
-  await page.getByRole('button', { name: 'Load fictional sample' }).first().click()
+  await page.getByRole('button', { name: 'Load fictional sample', exact: true }).first().click()
   await page.getByRole('button', { name: 'Extract and review fields' }).click()
   await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 220_000 })
   await expect(page.locator('.public-document-status').getByRole('status')).toContainText('Text recognition complete.')
+})
+
+test('fictional identity and address samples download as PNGs in the production preview', async ({ page }) => {
+  await page.goto('/apply/demo')
+  await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
+
+  const downloadableSamples = [
+    ['English fictional information card', 'english-card.png'],
+    ['తెలుగు కల్పిత సమాచారం కార్డు', 'telugu-card.png'],
+    ['हिंदी काल्पनिक जानकारी कार्ड', 'hindi-card.png'],
+    ['Fictional address information sheet', 'address-proof.png'],
+  ] as const
+
+  for (const [title, filename] of downloadableSamples) {
+    const sample = page.locator('.public-document-samples li').filter({ hasText: title })
+    const downloadPromise = page.waitForEvent('download')
+    await sample.getByRole('button', { name: 'Download fictional sample', exact: true }).click()
+    const download = await downloadPromise
+    expect(download.suggestedFilename()).toBe(filename)
+
+    const filePath = await download.path()
+    if (!filePath) throw new Error(`The fictional sample download has no local file: ${filename}`)
+    const contents = await readFile(filePath)
+    expect(contents.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+  }
 })
 
 test('browser speech synthesis and recognition handoff run in the production preview', async ({ page }) => {

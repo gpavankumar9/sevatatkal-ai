@@ -37,6 +37,21 @@ describe('OCR document field mapping', () => {
     expect(mapped.candidates[0]?.duplicateOriginalValues).toEqual(['Alice Example'])
   })
 
+  it('maps bounded OCR label confusions and missing Telugu label spacing', () => {
+    const mapped = mapDocumentText([
+      'Fu11 name: Meera Example',
+      'Date of b1rth: 14/02/1992',
+      'P1N C0de: 000000',
+      'పూర్తిపేరు: మీరా ఉదాహరణ',
+    ].join('\n'), fictionalDemoTemplate, source)
+    expect(mapped.candidates.map((candidate) => [candidate.fieldId, candidate.normalizedValue])).toEqual([
+      ['name', 'Meera Example'],
+      ['name', 'మీరా ఉదాహరణ'],
+      ['dateOfBirth', '1992-02-14'],
+      ['pinCode', '000000'],
+    ])
+  })
+
   it('surfaces conflicting values and does not choose the first occurrence', () => {
     const mapped = mapDocumentText('पूरा नाम: मीरा उदाहरण\nFull name: Meera Example', fictionalDemoTemplate, source)
     const names = mapped.candidates.filter((candidate) => candidate.fieldId === 'name')

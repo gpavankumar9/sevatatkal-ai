@@ -1,7 +1,14 @@
 import { z } from 'zod'
+import type { InterfaceLanguage } from '../i18n'
 
 export const ocrLanguageSchema = z.enum(['eng', 'hin', 'tel'])
 export type OcrLanguage = z.infer<typeof ocrLanguageSchema>
+
+export function defaultOcrLanguagesForInterface(language: InterfaceLanguage): OcrLanguage[] {
+  if (language === 'te-IN') return ['eng', 'tel']
+  if (language === 'hi-IN') return ['eng', 'hin']
+  return ['eng']
+}
 
 export const imagePreprocessingSchema = z.enum(['none', 'grayscale', 'contrast', 'adaptive-threshold'])
 export type ImagePreprocessing = z.infer<typeof imagePreprocessingSchema>

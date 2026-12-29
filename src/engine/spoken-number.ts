@@ -52,6 +52,20 @@ const digitValues: Readonly<Record<string, number>> = {
   'ఏడు': 7, 'ఎనిమిది': 8, 'తొమ్మిది': 9,
 }
 
+const additionalPinDigitZeroes = [
+  0x0660, 0x06f0, 0x09e6, 0x0a66, 0x0ae6, 0x0b66, 0x0be6, 0x0ce6, 0x0d66, 0x0de6,
+] as const
+
+function normalizePinDigits(input: string): string {
+  const normalized = normalizeIndianDigits(input.normalize('NFKC'))
+  return Array.from(normalized, (character) => {
+    const codePoint = character.codePointAt(0)
+    if (codePoint === undefined) return character
+    const zero = additionalPinDigitZeroes.find((candidate) => codePoint >= candidate && codePoint <= candidate + 9)
+    return zero === undefined ? character : String(codePoint - zero)
+  }).join('')
+}
+
 const currencySuffix = /(?:\s*₹|\s+(?:rupees?|inr|rs\.?|రూపాయలు|రూపాయల|రూపాయి|రూపాయ|रुपये|रुपयों|रुपया|रुपए|रुपएँ|only|మాత్రమే|కేవలం|केवल))+$/iu
 const noIncomePhrases = new Set([
   'no income',
@@ -184,7 +198,7 @@ export function parseSpokenCardinalNumber(input: string): number | null {
 }
 
 export function spokenDigitValue(token: string): number | undefined {
-  const normalized = normalizeIndianDigits(token.normalize('NFKC').toLocaleLowerCase().trim())
+  const normalized = normalizePinDigits(token).toLocaleLowerCase().trim()
   if (/^\d$/u.test(normalized)) return Number(normalized)
   return digitValues[normalized]
 }
@@ -227,16 +241,13 @@ export type PinCodeNormalization =
   | { status: 'ambiguous' | 'invalid' }
 
 export function normalizePinCodeResult(input: string): PinCodeNormalization {
-  const raw = normalizeIndianDigits(input.normalize('NFKC').toLocaleLowerCase().trim())
+  const raw = normalizePinDigits(input).toLocaleLowerCase().trim()
   const cleaned = raw
     .replace(/[.!?؟]+$/u, '')
     .replace(/[,،]/gu, ' ')
     .trim()
   const numericDigits = cleaned.replace(/[\s,،]/gu, '')
   if (/^\d{6}$/u.test(numericDigits) && /^[\d\s,،]+$/u.test(cleaned)) return { status: 'valid', value: numericDigits }
-  if (/[،,]/u.test(raw) && /^[\d\s,،.!?؟]+$/u.test(raw) && /^\d{1,5}$/u.test(numericDigits)) {
-    return { status: 'ambiguous' }
-  }
 
   const tokens = cleaned.split(/\s+/u).filter(Boolean)
   if (tokens.length === 6) {

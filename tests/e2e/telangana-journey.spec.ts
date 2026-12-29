@@ -74,7 +74,7 @@ for (const fixture of languageSamples) {
 
     await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
     await expect(page.getByRole('heading', { name: 'Scan or upload a sample document' })).toBeVisible()
-    await page.getByRole('button', { name: 'Load fictional sample' }).nth(fixture.sampleIndex).click()
+    await page.getByRole('button', { name: 'Load fictional sample', exact: true }).nth(fixture.sampleIndex).click()
     await expect(page.getByLabel('English', { exact: true })).toBeChecked()
     await expect(page.getByLabel(fixture.ocrLanguage, { exact: true })).toBeChecked()
     await page.getByRole('button', { name: 'Extract and review fields' }).click()
@@ -118,7 +118,7 @@ for (const fixture of languageSamples) {
       await expect(diagnostic).toBeVisible()
       await page.getByRole('button', { name: 'Scan another document' }).click()
       await expect(diagnostic).toHaveCount(0)
-      await page.getByRole('button', { name: 'Load fictional sample' }).first().click()
+      await page.getByRole('button', { name: 'Load fictional sample', exact: true }).first().click()
       await page.getByRole('button', { name: 'Extract and review fields' }).click()
       await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 240_000 })
       await expect(page.getByRole('button', { name: 'Continue without document' })).toHaveCount(1)
