@@ -128,6 +128,23 @@ test('production routes load directly and diagnostics default closed', async ({ 
   await expect(page.getByRole('heading', { name: 'Page unavailable' })).toBeVisible()
 })
 
+test('QR poster uses the deployed HTTPS origin and routes to the fictional demo', async ({ page }) => {
+  await page.goto('/service-posters')
+  const destinationLink = page.locator('.poster-destination a')
+  await expect(destinationLink).toBeVisible()
+
+  const destination = new URL((await destinationLink.getAttribute('href')) ?? '')
+  expect(destination.origin).toBe(new URL(page.url()).origin)
+  expect(destination.pathname).toBe('/start/demo')
+  expect(destination.searchParams.get('lang')).toBe('en-US')
+  if (process.env.PLAYWRIGHT_BASE_URL) expect(destination.protocol).toBe('https:')
+  await expect(page.locator('.poster-qr-frame img')).toHaveAttribute('src', /^data:image\/png;base64,/)
+
+  const response = await page.goto(destination.href)
+  expect(response?.status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Fictional SevaTatkal AI demo' })).toBeVisible()
+})
+
 test('same-origin OCR assets, worker, and WebAssembly run in the production preview', async ({ page }) => {
   test.setTimeout(240_000)
   await page.goto('/apply/demo')

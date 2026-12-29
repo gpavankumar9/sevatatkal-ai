@@ -24,4 +24,20 @@ describe('Amplify Gen 3 configuration', () => {
     expect(config.backend).toBeUndefined()
     expect(config.headers).toBeUndefined()
   })
+
+  it('excludes local credentials, documents, fixtures and unapproved audio from deployment uploads', async () => {
+    const ignore = await readFile(new URL('../../.amplifyignore', import.meta.url), 'utf8')
+    for (const path of [
+      '.env*',
+      '.aws/',
+      '.secrets/',
+      'local-forms/',
+      'tests/fixtures/',
+      'public/tests/',
+      'public/audio/',
+      'docs/*screenshot.png',
+    ]) {
+      expect(ignore).toContain(path)
+    }
+  })
 })

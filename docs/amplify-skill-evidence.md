@@ -39,3 +39,19 @@ Final local validation evidence:
 | Diagnostics-enabled production preview | PASS — 4 smoke tests including the synthetic PDF |
 | `node --check scripts/verify-amplify-https.mjs` | PASS |
 | Post-deployment HTTPS script | NOT RUN — no AWS deployment was created |
+
+## Increment 3B preview preflight skill evidence
+
+- The installed `aws-amplify` skill was active for this task. Its locally installed `getting-started.md`, `core-app.md`, `core-routes.md`, and `deployment-deploy.md` references were read and applied.
+- Skill guidance was used to verify credentials with `aws amplifygen3 app list` in the requested region, confirm the account identity without recording its full identifier, check for an existing app before creation, retain the top-level SPA fallback, and confirm that `aws amplifygen3 deploy` defaults to `preview`.
+- Skill deployment-packaging guidance says the source upload excludes `node_modules`, `.git`, the configured output directory, and ignored files. That review found the tracked `public/tests/fixtures/synthetic-application.pdf` would otherwise be copied into the deployed static output. Added `.amplifyignore` rules for local credentials/configuration, local PDFs and fixtures, unapproved audio, and local console screenshots; the focused unit test guards these exclusions.
+- Preflight calls succeeded and found no existing `sevatatkal-ai` app in `ap-southeast-2`. Before owner approval, no create, deploy, paid-plan change, or other AWS resource operation was run.
+- Validation after these preflight changes: `npm test` passed (120 tests); `npm run lint` passed; `npm run test:e2e:production` passed (4 tests, 1 diagnostics-only test skipped in the default build); and `node --check scripts/verify-amplify-https.mjs` passed. The local production build copied all 13 expected same-origin OCR assets. The existing large-bundle advisory remains.
+- The production E2E configuration now supports `PLAYWRIGHT_BASE_URL` for an owner-approved HTTPS preview run without starting a local server. Its QR check confirms the destination uses the deployed origin and resolves to the fictional demo. The HTTPS checker now expects local PDF fixtures, private local-form PDFs, and unapproved Telugu audio URLs to return non-HTML 404s.
+- The preceding bullets record preflight only. Deployment, cloud validation, usage, and cost results after approval are recorded below.
+
+### Post-approval deployment and cost evidence
+
+- After the owner confirmed the authenticated account and explicitly approved creation/deployment, `aws amplifygen3 create --name sevatatkal-ai --region ap-southeast-2` created the app, and `aws amplifygen3 deploy --app sevatatkal-ai -e preview --region ap-southeast-2` completed successfully. The CLI-reported deployment URL and ID, validation results, Basic-plan cost basis, and Cost Explorer result are recorded in [the Increment 3B deployment report](./increment-3b-preview-deployment.md).
+- The `aws-amplify` skill's app and routes guidance informed use of the default `preview` environment and the no-extension SPA fallback; its deployment guidance informed the source exclusions and post-deployment checks. The AWS billing skill's `cost-explorer.md` guidance was used to query the confirmed current date with `UnblendedCost`, daily granularity, and an exclusive end date. The exact date was obtained from the system clock before the query.
+- The app metadata reports no backend. Production was not deployed; the app's production environment was only initialized as part of Gen 3 app creation.

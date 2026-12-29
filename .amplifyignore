@@ -1,0 +1,19 @@
+# Keep local credentials and configuration out of the build upload.
+.env*
+.aws/
+.secrets/
+**/credentials
+**/credentials.*
+*.pem
+*.p12
+*.pfx
+*.key
+docs/*screenshot.png
+
+# Local government documents and test fixtures are not part of the hosted app.
+local-forms/
+tests/fixtures/
+public/tests/
+
+# No unapproved audio recordings are included in deployments.
+public/audio/
