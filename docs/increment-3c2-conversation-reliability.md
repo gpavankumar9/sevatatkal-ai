@@ -2,7 +2,7 @@
 
 ## Status
 
-Prepared for owner review. This change has not been committed, pushed, or deployed. Automated speech tests use browser API mocks; no new Motorola Edge 70 or desktop Edge test has been performed for this increment.
+Increment 3C.2 is committed and deployed to the existing preview; owner acceptance testing remains pending. Automated speech tests use browser API mocks; no new Motorola Edge 70 or desktop Edge test has been performed for this increment.
 
 ## Owner-reported findings
 
@@ -25,6 +25,24 @@ The reported completion time and issue count are owner observations, not automat
 - Cleared pending handoffs during pause, repeat, cancellation, reset, question changes, and language changes. Repeat cancels the active recognizer before replaying. Late callbacks are ignored by the existing generation/turn guards.
 - Replaced the text-path enumerated select control with large, labeled radio choices, retaining an explicit Continue action and the existing final review/correction step. Speech diagnostics remain collapsed by default and do not record applicant data.
 - Preserved DD-MM-YYYY date presentation, text input recovery, OCR/QR/PDF functionality, fictional-only safeguards, and the existing 21 Telangana PDF coordinate proposals. No AWS resources, backend services, paid APIs, recordings, or dependencies were added.
+
+## Preview deployment and remote smoke tests
+
+| Item | Result |
+|---|---|
+| Commit | `0086b02` |
+| Environment | Existing Amplify Gen 3 `preview` in `ap-southeast-2` |
+| Deployment ID | `tghj2ycj9l` |
+| Status | Succeeded |
+| Preview URL | [Open preview](https://preview-3yyb--sevatatkal-ai.amplify.app) |
+
+- The existing `npm ci`, `npm run build`, `dist`, and `/index.html` SPA fallback configuration was retained.
+- The HTTPS checker passed direct routing for `/`, `/apply/demo`, `/start/demo?lang=te-IN`, and `/privacy`; HSTS and `X-Content-Type-Options: nosniff` were present.
+- Missing JS, image, WASM, fixture PDF, local-form PDF, and Telugu audio paths returned non-HTML 404 responses.
+- Remote production smoke tests: 4 passed; the diagnostics-only fictional PDF preview test was skipped because production diagnostics remain disabled by default.
+- Remote smoke coverage passed QR routing to the deployed HTTPS origin, same-origin OCR worker/WASM, direct SPA routes, production diagnostics restrictions, and browser speech handoff using API mocks.
+- No Content-Security-Policy header was present, consistent with the documented limitation for plain static Amplify Gen 3 Vite sites.
+- No production deployment or additional AWS resource was created. Physical-device speech retesting remains pending.
 
 ## Owner real-device retest
 
@@ -58,4 +76,4 @@ Mock-based automation cannot validate a handset's voice inventory, Telugu pronun
 | `npm run test:telangana-local` | PASS; checksum, page count, geometry, rotation, and no-AcroForm checks |
 | `git diff --check` | PASS |
 
-No Telangana PDF coordinate proposal file was changed. No deployment, commit, push, AWS resource creation, or real-device validation was performed.
+No Telangana PDF coordinate proposal file was changed. No new real-device validation was performed for this increment. Production was not deployed.
