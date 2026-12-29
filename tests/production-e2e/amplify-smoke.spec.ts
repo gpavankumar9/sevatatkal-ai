@@ -150,7 +150,7 @@ test('same-origin OCR assets, worker, and WebAssembly run in the production prev
   test.setTimeout(240_000)
   await page.goto('/apply/demo')
   await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
-  await page.getByRole('button', { name: 'Load fictional sample', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Use this sample', exact: true }).click()
   await page.getByRole('button', { name: 'Extract and review fields' }).click()
   await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 220_000 })
   await expect(page.locator('.public-document-status').getByRole('status')).toContainText('Text recognition complete.')
@@ -159,11 +159,12 @@ test('same-origin OCR assets, worker, and WebAssembly run in the production prev
 test('fictional identity and address samples download as PNGs in the production preview', async ({ page }) => {
   await page.goto('/apply/demo')
   await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
+  await page.locator('details.public-document-advanced summary').click()
 
   const downloadableSamples = [
     ['English fictional information card', 'english-card.png'],
-    ['తెలుగు కల్పిత సమాచారం కార్డు', 'telugu-card.png'],
-    ['हिंदी काल्पनिक जानकारी कार्ड', 'hindi-card.png'],
+    ['Telugu fictional information card', 'telugu-card.png'],
+    ['Hindi fictional information card', 'hindi-card.png'],
     ['Fictional address information sheet', 'address-proof.png'],
   ] as const
 

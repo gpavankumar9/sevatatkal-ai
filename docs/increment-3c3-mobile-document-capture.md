@@ -30,7 +30,7 @@
 | `npm run test:telangana-local` | Passed checksum, page count, geometry, rotation and no-AcroForm checks; mapping verification remains pending |
 | `git diff --check` | Passed |
 
-E2E coverage includes simulated camera streams and file-return events, cancellation, unsupported files, rotation, language defaults and manual selection, OCR against uploaded fictional English/Telugu/Hindi/address images, and incomplete spoken-PIN recovery. The OCR evaluation recovered all fields from its rotated Telugu holdout after its recommended correction (98.1% character similarity). A separate tightly cropped Indic-name OCR case produced unreadable text and no mapped name; this is correctly not presented as a successful extraction. Full-document OCR results remain subject to user review.
+E2E coverage includes simulated native-camera file-return events, cancellation, unsupported files, rotation, language defaults and manual selection, OCR against uploaded fictional English/Telugu/Hindi/address images, and incomplete spoken-PIN recovery. Browser live-camera streaming is not part of the public MVP. The OCR evaluation recovered all fields from its rotated Telugu holdout after its recommended correction (98.1% character similarity). A separate tightly cropped Indic-name OCR case produced unreadable text and no mapped name; this is correctly not presented as a successful extraction. Full-document OCR results remain subject to user review.
 
 The changed-path review found no PDF assets or coordinate proposal files modified. The local Telangana verification confirms the existing document checksum and geometry; it does not certify the still-pending manual mapping review.
 
@@ -44,8 +44,8 @@ The changed-path review found no PDF assets or coordinate proposal files modifie
 
 On Motorola Edge 70 with current Chrome, open the deployed preview only after a separately approved deployment, or use a local HTTPS-accessible build:
 
-1. Open the public fictional demo and choose the camera-preview action. Grant camera permission only after the browser prompt; verify live preview, capture, visible captured-image preview, and camera indicator shutdown after capture.
-2. Close the camera before capture and deny permission in a separate attempt. Confirm a clear cancellation/permission message, no stuck camera indicator, and that native camera-file input and gallery upload still work.
+1. Open the public fictional demo and use the native phone camera action. Verify Android opens its camera flow, returns the captured image, shows the application preview, and releases the camera when capture completes.
+2. Cancel the native camera flow without taking a photo. Confirm a clear cancellation message and that gallery/file selection remains available.
 3. Capture a rotated fictional identity information card and fictional address information sheet. Confirm rotation controls, visible OCR status, correct interface-language OCR defaults (`eng`; `eng + tel`; `eng + hin`), manual language selection, and user-reviewable suggestions. Try a blurry/unsupported file and a readable image with no supported labels; verify each gets a distinct actionable message and no hardcoded sample values appear.
 4. Start and cancel OCR, select another image while processing, then leave and return to the route. Confirm stale results do not replace the current image's results and camera/OCR resources are released.
 5. Enter a PIN with repeated and leading zeros using speech in Telugu and English, then use the six-digit numeric keyboard fallback. Confirm complete digits are preserved, while partial input is never padded and prompts a retry.

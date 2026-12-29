@@ -10,10 +10,19 @@ type MockSpeechState = {
 type MockSpeechWindow = Window & { __telanganaSpeech: MockSpeechState }
 
 const languageSamples = [
-  { language: 'English', sampleIndex: 0, ocrLanguage: 'English' },
-  { language: 'Telugu', sampleIndex: 1, ocrLanguage: 'Telugu' },
-  { language: 'Hindi', sampleIndex: 2, ocrLanguage: 'Hindi' },
+  { language: 'English', sampleTitle: 'English fictional information card', ocrLanguage: 'English' },
+  { language: 'Telugu', sampleTitle: 'Telugu fictional information card', ocrLanguage: 'Telugu' },
+  { language: 'Hindi', sampleTitle: 'Hindi fictional information card', ocrLanguage: 'Hindi' },
 ] as const
+
+async function loadFictionalSample(page: import('@playwright/test').Page, title: string) {
+  let sample = page.locator('.public-document-samples li').filter({ hasText: title })
+  if (!await sample.isVisible()) {
+    await page.locator('.public-document-advanced summary').click()
+    sample = page.locator('.public-document-samples li').filter({ hasText: title })
+  }
+  await sample.getByRole('button').first().click()
+}
 
 async function enterFictionalJourney(page: import('@playwright/test').Page) {
   await page.goto('/dev/telangana-demo')
@@ -74,7 +83,7 @@ for (const fixture of languageSamples) {
 
     await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
     await expect(page.getByRole('heading', { name: 'Scan or upload a sample document' })).toBeVisible()
-    await page.getByRole('button', { name: 'Load fictional sample', exact: true }).nth(fixture.sampleIndex).click()
+    await loadFictionalSample(page, fixture.sampleTitle)
     await expect(page.getByLabel('English', { exact: true })).toBeChecked()
     await expect(page.getByLabel(fixture.ocrLanguage, { exact: true })).toBeChecked()
     await page.getByRole('button', { name: 'Extract and review fields' }).click()
@@ -118,11 +127,11 @@ for (const fixture of languageSamples) {
       await expect(diagnostic).toBeVisible()
       await page.getByRole('button', { name: 'Scan another document' }).click()
       await expect(diagnostic).toHaveCount(0)
-      await page.getByRole('button', { name: 'Load fictional sample', exact: true }).first().click()
+      await loadFictionalSample(page, 'English fictional information card')
       await page.getByRole('button', { name: 'Extract and review fields' }).click()
       await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 240_000 })
       await expect(page.getByRole('button', { name: 'Continue without document' })).toHaveCount(1)
-      await page.getByRole('radio', { name: 'Use this document value' }).first().check()
+      await page.getByRole('radio', { name: 'Choose this value' }).first().check()
       await page.getByRole('button', { name: 'Accept reviewed information and continue' }).click()
       await expect(diagnostic).toHaveCount(0)
     }

@@ -3,10 +3,19 @@ import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 const fixtures = [
-  { index: 0, name: 'English fictional sample', sampleTitle: 'English fictional information card', title: 'Meera Example', completion: 'Text recognition complete.' },
-  { index: 1, name: 'Telugu fictional sample', sampleTitle: 'తెలుగు కల్పిత సమాచారం కార్డు', title: 'Meera Example', completion: 'Text recognition complete.' },
-  { index: 2, name: 'Hindi fictional sample', sampleTitle: 'हिंदी काल्पनिक जानकारी कार्ड', title: 'Meera Example', completion: 'Text recognition complete.' },
+  { name: 'English fictional sample', sampleTitle: 'English fictional information card', title: 'Meera Example', completion: 'Text recognition complete.' },
+  { name: 'Telugu fictional sample', sampleTitle: 'Telugu fictional information card', title: 'Meera Example', completion: 'Text recognition complete.' },
+  { name: 'Hindi fictional sample', sampleTitle: 'Hindi fictional information card', title: 'Meera Example', completion: 'Text recognition complete.' },
 ] as const
+
+async function loadFictionalSample(page: import('@playwright/test').Page, title: string): Promise<void> {
+  let sample = page.locator('.public-document-samples li').filter({ hasText: title })
+  if (!await sample.isVisible()) {
+    await page.locator('.public-document-advanced summary').click()
+    sample = page.locator('.public-document-samples li').filter({ hasText: title })
+  }
+  await sample.getByRole('button').first().click()
+}
 
 async function chooseValue(page: import('@playwright/test').Page, field: string, value: string): Promise<boolean> {
   const group = page.getByRole('group', { name: field, exact: true })
@@ -14,7 +23,7 @@ async function chooseValue(page: import('@playwright/test').Page, field: string,
   for (const input of await inputs.all()) {
     if (await input.inputValue() !== value) continue
     const candidate = input.locator('xpath=../..')
-    const radio = candidate.getByRole('radio', { name: 'Use this document value' })
+    const radio = candidate.getByRole('radio', { name: 'Choose this value' })
     if (await radio.count()) await radio.check()
     return true
   }
@@ -34,9 +43,8 @@ for (const fixture of fixtures) {
 
     await page.goto('/apply/demo')
     await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
-    const sampleButton = page.getByRole('button', { name: 'Load fictional sample', exact: true }).nth(fixture.index)
-    await sampleButton.click()
-    await expect(page.locator('.public-document-status').first()).toContainText(fixture.sampleTitle, { timeout: 30_000 })
+    await loadFictionalSample(page, fixture.sampleTitle)
+    await expect(page.locator('.public-document-status').first()).toContainText('Sample ready.', { timeout: 30_000 })
     await expect(page.getByRole('img', { name: 'Selected fictional document image preview' })).toBeVisible({ timeout: 30_000 })
     await page.getByRole('button', { name: 'Extract and review fields' }).click()
     await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 240_000 })
@@ -45,6 +53,20 @@ for (const fixture of fixtures) {
     await expect(page.getByText('No recognition has been run.')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Continue without document' })).toHaveCount(1)
 
+    await expect(page.getByLabel(/Date of birth Edit reviewed value/).first()).toHaveValue('14-02-1992')
+    await expect(page.getByLabel(/Gender Edit reviewed value/).first()).toHaveValue('Woman')
+    if (fixture.name === 'Telugu fictional sample') {
+      const nameGroup = page.getByRole('group', { name: 'Full name', exact: true })
+      const sourceChoices = nameGroup.getByRole('radio', { name: 'Choose this value' })
+      await expect(sourceChoices).toHaveCount(2)
+      await expect(sourceChoices.nth(0)).not.toBeChecked()
+      await expect(sourceChoices.nth(1)).not.toBeChecked()
+      await expect(nameGroup).toContainText('మీరా ఉదాహరణ')
+      await expect(nameGroup).toContainText('Meera Example')
+      const genderGroup = page.getByRole('group', { name: 'Gender', exact: true })
+      await expect(genderGroup).toContainText('మహిళ')
+      await expect(genderGroup).toContainText('Woman')
+    }
     expect(await chooseValue(page, 'Full name', fixture.title)).toBe(true)
     expect(await chooseValue(page, 'District', 'Demo District')).toBe(true)
     await expect(page.getByText('Selected', { exact: true }).locator('..')).toContainText('6')
@@ -79,7 +101,7 @@ test('cancelling OCR and immediately retrying does not use a stale result', asyn
   test.setTimeout(240_000)
   await page.goto('/apply/demo')
   await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
-  await page.getByRole('button', { name: 'Load fictional sample', exact: true }).first().click()
+  await loadFictionalSample(page, 'English fictional information card')
   await page.getByRole('button', { name: 'Extract and review fields' }).click()
   await expect(page.getByRole('button', { name: 'Cancel extraction' })).toBeEnabled()
   await page.getByRole('button', { name: 'Cancel extraction' }).click()
@@ -93,13 +115,12 @@ test('cancelling OCR before selecting another document invalidates the previous 
   test.setTimeout(240_000)
   await page.goto('/apply/demo')
   await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
-  await page.getByRole('button', { name: 'Load fictional sample', exact: true }).first().click()
+  await loadFictionalSample(page, 'English fictional information card')
   await page.getByRole('button', { name: 'Extract and review fields' }).click()
   await expect(page.getByRole('button', { name: 'Cancel extraction' })).toBeEnabled()
   await page.getByRole('button', { name: 'Cancel extraction' }).click()
   await expect(page.getByRole('status')).toContainText('Extraction was cancelled')
-  await page.getByRole('button', { name: 'Load fictional sample', exact: true }).nth(1).click()
-  await expect(page.locator('.public-document-status').first()).toContainText('తెలుగు కల్పిత సమాచారం కార్డు')
+  await loadFictionalSample(page, 'Telugu fictional information card')
   await expect(page.getByRole('img', { name: 'Selected fictional document image preview' })).toBeVisible()
   await page.getByRole('button', { name: 'Extract and review fields' }).click()
   await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 240_000 })
@@ -110,7 +131,7 @@ test('cancelling OCR before selecting another document invalidates the previous 
 test('reset during OCR clears the document flow and session draft', async ({ page }) => {
   await page.goto('/apply/demo')
   await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
-  await page.getByRole('button', { name: 'Load fictional sample', exact: true }).first().click()
+  await loadFictionalSample(page, 'English fictional information card')
   await page.getByRole('button', { name: 'Extract and review fields' }).click()
   await expect(page.getByRole('button', { name: 'Cancel extraction' })).toBeEnabled()
   await page.getByRole('button', { name: 'Reset sample' }).click()
@@ -183,7 +204,7 @@ test('phone-camera file return, cancellation, invalid files, and preview replace
   await expect(page.getByRole('img', { name: 'Selected fictional document image preview' })).not.toHaveAttribute('src', firstPreview)
 
   await cameraInput.dispatchEvent('cancel')
-  await expect(page.getByRole('status')).toContainText('Camera closed without a photo')
+  await expect(page.getByRole('status')).toContainText('No photo selected')
   await expect(page.getByRole('img', { name: 'Selected fictional document image preview' })).toBeVisible()
 
   await cameraInput.setInputFiles({
@@ -203,76 +224,53 @@ test('phone-camera file return, cancellation, invalid files, and preview replace
   expect(uploadedRequests).toEqual([])
 })
 
-test('live camera permission is user-triggered and the stream is stopped on close', async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'mediaDevices', {
-      configurable: true,
-      value: {
-        getUserMedia: async () => {
-          if (document.documentElement.dataset.denyCamera === 'true') {
-            throw new DOMException('Permission denied', 'NotAllowedError')
-          }
-          document.documentElement.dataset.cameraPermissionRequested = 'true'
-          const stream = new MediaStream()
-          let stopped = false
-          const track = {
-            stop: () => {
-              if (stopped) return
-              stopped = true
-              const stoppedCount = Number(document.documentElement.dataset.cameraTrackStopped ?? '0') + 1
-              document.documentElement.dataset.cameraTrackStopped = String(stoppedCount)
-            },
-          }
-          Object.defineProperty(stream, 'getTracks', { value: () => [track] })
-          return stream
-        },
-      },
-    })
-    Object.defineProperty(HTMLVideoElement.prototype, 'videoWidth', { configurable: true, get: () => 640 })
-    Object.defineProperty(HTMLVideoElement.prototype, 'videoHeight', { configurable: true, get: () => 480 })
-    Object.defineProperty(CanvasRenderingContext2D.prototype, 'drawImage', {
-      configurable: true,
-      value: () => undefined,
-    })
-    Object.defineProperty(HTMLMediaElement.prototype, 'play', {
-      configurable: true,
-      value: () => Promise.resolve(),
-    })
-  })
-
+test('native phone camera is primary and desktop/gallery file selection remains available', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/apply/demo')
   await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
-  await expect(page.locator('html')).not.toHaveAttribute('data-camera-permission-requested')
-  await page.getByRole('button', { name: 'Open live camera' }).click()
-  await expect(page.locator('html')).toHaveAttribute('data-camera-permission-requested', 'true')
-  await expect(page.locator('video[aria-label="Camera ready. Frame the fictional sample and capture a clear image."]')).toBeVisible()
-  await page.locator('video').dispatchEvent('loadedmetadata')
-  await page.getByRole('button', { name: 'Capture photo' }).click()
+  await expect(page.locator('.public-document-primary-sample')).toContainText('English fictional information card')
+  await expect(page.locator('details.public-document-advanced')).not.toHaveAttribute('open')
+  await expect(page.locator('video')).toHaveCount(0)
+  const cameraButton = page.locator('.public-document-actions > button.button-primary').first()
+  const galleryButton = page.locator('.public-document-actions > button.button-secondary').first()
+  const cameraInput = page.locator('input[type="file"]').first()
+  await expect(cameraInput).toHaveAttribute('capture', 'environment')
+  await expect(cameraButton).toBeVisible()
+  await expect(galleryButton).toBeVisible()
+
+  const sampleDownload = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download fictional sample', exact: true }).click()
+  const samplePath = await (await sampleDownload).path()
+  if (!samplePath) throw new Error('The fictional sample did not download.')
+  const image = await readFile(samplePath)
+  const cameraChooserPromise = page.waitForEvent('filechooser')
+  await cameraButton.click()
+  const cameraChooser = await cameraChooserPromise
+  await cameraChooser.setFiles({ name: 'native-camera-photo.png', mimeType: 'image/png', buffer: image })
   await expect(page.getByRole('img', { name: 'Selected fictional document image preview' })).toBeVisible()
   await expect(page.locator('.public-document-status').first()).toContainText('Photo captured and ready to preview')
-  await expect(page.locator('html')).toHaveAttribute('data-camera-track-stopped', '1')
 
-  await page.getByRole('button', { name: 'Open live camera' }).click()
-  await expect(page.locator('video')).toBeVisible()
-  await page.getByRole('button', { name: 'Close camera' }).click()
-  await expect(page.locator('html')).toHaveAttribute('data-camera-track-stopped', '2')
-  await expect(page.getByRole('status')).toContainText('Camera closed without a photo')
-
-  await page.locator('html').evaluate((element) => { (element as HTMLElement).dataset.denyCamera = 'true' })
-  await page.getByRole('button', { name: 'Open live camera' }).click()
-  await expect(page.getByRole('status')).toContainText('Camera permission was denied')
-  await expect(page.locator('.public-document-actions').first().getByRole('button', { name: 'Upload from gallery', exact: true }).first()).toBeEnabled()
+  const galleryChooserPromise = page.waitForEvent('filechooser')
+  await galleryButton.click()
+  const galleryChooser = await galleryChooserPromise
+  await galleryChooser.setFiles({ name: 'gallery-photo.png', mimeType: 'image/png', buffer: image })
+  await expect(page.getByRole('img', { name: 'Selected fictional document image preview' })).toBeVisible()
+  await expect(page.locator('.public-document-status').first()).toContainText('Photo ready. Check the preview')
 })
 
 for (const language of [
-  { code: 'en-US', selected: 'English' },
-  { code: 'te-IN', selected: 'Telugu' },
-  { code: 'hi-IN', selected: 'Hindi' },
+  { code: 'en-US', selected: 'English fictional information card' },
+  { code: 'te-IN', selected: 'తెలుగు కల్పిత సమాచారం కార్డు' },
+  { code: 'hi-IN', selected: 'हिंदी काल्पनिक जानकारी कार्ड' },
 ] as const) {
   test(`document OCR defaults and manual language selection work for ${language.selected}`, async ({ page }) => {
     await page.goto('/apply/demo')
     await page.getByLabel('Interface language').selectOption(language.code)
     await page.locator('.public-entry-options').getByRole('button').first().click()
+    await expect(page.locator('.public-document-primary-sample')).toContainText(language.selected)
+    const advanced = page.locator('details.public-document-advanced')
+    await expect(advanced).not.toHaveAttribute('open')
+    await advanced.locator('summary').click()
     const ocrLanguages = page.locator('.public-document-languages')
     await expect(ocrLanguages.getByRole('checkbox', { name: 'English' })).toBeChecked()
     await expect(ocrLanguages.getByRole('checkbox', { name: 'Telugu' })).toBeChecked({ checked: language.code === 'te-IN' })
@@ -294,10 +292,27 @@ for (const language of [
   })
 }
 
+test('Telugu OCR review shows localized gender and DD-MM-YYYY dates', async ({ page }) => {
+  test.setTimeout(240_000)
+  await page.goto('/apply/demo')
+  await page.getByLabel('Interface language').selectOption('te-IN')
+  await page.locator('.public-entry-options').getByRole('button').first().click()
+  await page.getByRole('button', { name: 'ఈ నమూనాను ఉపయోగించండి' }).click()
+  await page.getByRole('button', { name: 'వివరాలను వెలికితీసి సమీక్షించండి' }).click()
+  await expect(page.getByRole('heading', { name: 'వెలికితీసిన వివరాలను సమీక్షించండి' })).toBeVisible({ timeout: 240_000 })
+
+  const dateGroup = page.getByRole('group', { name: 'పుట్టిన తేదీ', exact: true })
+  const genderGroup = page.getByRole('group', { name: 'లింగం', exact: true })
+  const editableValue = 'input:not([type="radio"]):not([type="checkbox"])'
+  await expect(dateGroup.locator(editableValue).first()).toHaveValue('14-02-1992')
+  await expect(genderGroup.locator(editableValue).first()).toHaveValue('మహిళ')
+})
+
 test('fictional samples are downloadable, printable, and accessible on a mobile viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/apply/demo')
   await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
+  await page.locator('details.public-document-advanced summary').click()
   await expect(page.getByText('Fictional address information sheet', { exact: true })).toBeVisible()
 
   const downloadPromise = page.waitForEvent('download')
@@ -334,7 +349,10 @@ test('uploaded Telugu and Hindi cards and the address sheet map actual OCR text'
 
     await page.goto('/apply/demo')
     await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
-    if (sample.language) await page.getByLabel(sample.language).check()
+    if (sample.language) {
+      await page.locator('details.public-document-advanced summary').click()
+      await page.getByLabel(sample.language).check()
+    }
     await page.locator('input[type="file"]').nth(1).setInputFiles({
       name: `${sample.title.replaceAll(' ', '-').toLowerCase()}.png`,
       mimeType: 'image/png',

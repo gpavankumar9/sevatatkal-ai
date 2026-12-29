@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { InterfaceLanguage } from '../i18n'
 import { localizedText } from '../engine/application-session'
+import { formatDateForDisplay } from '../engine/date-normalization'
+import { genderChoiceLabels, normalizeGenderChoice } from '../engine/gender-normalization'
 import type { ConversationFieldState, ConversationTemplate, ValueCandidate } from '../engine/session-types'
 import { createDocumentFixture, documentFixtures, type DocumentFixtureId } from '../diagnostics/document-fixtures'
 import {
   DEFAULT_MAX_DECODED_PIXELS,
   ImageInputFailure,
-  MAX_OCR_IMAGE_SIDE,
   inspectImageFile,
   prepareImageForOcr,
   type ImageRotation,
@@ -27,21 +28,12 @@ const copy = {
     title: 'Scan or upload a sample document',
     privacy: 'Use fictional sample documents only. Do not upload real Aadhaar cards or sensitive personal documents. OCR processing takes place in this browser.',
     privacySpeech: 'Browser speech has separate privacy considerations and may use an external provider.',
-    intro: 'Scanning is optional. The fictional information card can provide name, birth date, gender and address fields; the address information sheet can provide name and address fields. Choose a sample or use a JPEG/PNG. OCR stays in this browser.',
-    cameraPrivacy: 'The browser asks for camera permission only after you open the live camera. Photos are processed locally and are not uploaded.',
-    camera: 'Open live camera',
-    cameraApp: 'Use phone camera app',
-    upload: 'Upload from gallery',
-    cameraRequest: 'Requesting camera permission. Live camera frames stay on this device.',
-    cameraReady: 'Camera ready. Frame the fictional sample and capture a clear image.',
+    intro: 'Take a photo of a fictional sample or choose an image.',
+    photoGuidance: 'Good light, sharp focus, document filling the frame, and correct orientation help.',
+    camera: 'Take photo / choose file',
+    upload: 'Choose from gallery or files',
     cameraCaptured: 'Photo captured and ready to preview. It has not been uploaded.',
-    cameraCancelled: 'Camera closed without a photo. Try again or choose an image from the gallery.',
-    cameraDenied: 'Camera permission was denied. Allow camera access in browser settings or use the phone camera app or gallery.',
-    cameraUnavailable: 'Live camera is unavailable. Use the phone camera app or upload from the gallery.',
-    cameraCaptureFailed: 'The photo could not be captured. Keep the camera open and try again.',
-    cameraNotReady: 'Wait until the camera preview appears before capturing.',
-    capture: 'Capture photo',
-    closeCamera: 'Close camera',
+    cameraCancelled: 'No photo selected. Try again or choose an image from your files.',
     downloadSample: 'Download fictional sample',
     printSample: 'Print fictional sample',
     printTitle: 'Fictional practice document',
@@ -51,14 +43,16 @@ const copy = {
     identityCardFields: 'Practice information card: name, date of birth, gender, house number, district and PIN.',
     addressSheetFields: 'Practice address information sheet: name, address/house number, district and PIN.',
     samplePrivacy: 'FICTIONAL PRACTICE SAMPLE — NOT A GOVERNMENT ID OR PROOF OF ADDRESS',
-    sample: 'Load fictional sample',
-    readySelected: 'Image selected and preview ready. Choose the document OCR language(s), then extract fields.',
+    sample: 'Use this sample',
+    sampleLoaded: 'Sample ready.',
+    readySelected: 'Photo ready. Check the preview, then extract details.',
     fileValidating: 'Checking the selected image format, size and dimensions…',
-    uploadCancelled: 'No image was selected. Try again or choose a built-in fictional sample.',
+    uploadCancelled: 'No image selected. Try again or use the fictional sample.',
     selectDocument: 'Choose a fictional image',
-    sampleLabel: 'Built-in fictional documents',
+    sampleLabel: 'Fictional practice card',
+    advanced: 'Other samples and OCR settings',
     language: 'Document OCR language(s)',
-    languageHelp: 'Choose language(s) that appear on the document. Do not choose based only on the conversation language.',
+    languageHelp: 'Choose the languages printed on the document.',
     languageRequired: 'Keep at least one OCR language selected.',
     preview: 'Document preview',
     rotate: 'Rotate image',
@@ -68,17 +62,14 @@ const copy = {
     extract: 'Extract and review fields',
     retry: 'Retry extraction',
     cancel: 'Cancel extraction',
-    loading: 'Loading OCR engine and selected language models…',
-    recognizing: 'Recognizing text in this browser…',
-    preparing: 'Validating and preparing the image…',
-    noDocument: 'Select a fictional image to begin. No applicant data is saved.',
-    modelIdle: 'OCR models have not been loaded.',
-    recognitionIdle: 'No recognition has been run.',
-    noText: 'OCR could not detect text in this image. Retake it in good light, keep it in focus, rotate it if needed, or continue without scanning.',
-    textNoFields: 'Text was detected, but no supported fields were mapped. Use a fictional information card or address sheet with clear labels, adjust OCR languages, and retry.',
+    preparing: 'Preparing the photo…',
+    noDocument: 'Take a photo or choose a fictional sample.',
+    recognitionIdle: 'Not run',
+    noText: 'No text found. Try a clear, well-lit photo, or continue without scanning.',
+    textNoFields: 'Text found, but no supported details matched. Try the fictional card or continue without scanning.',
     errorUnsupported: 'This image format is not supported. Choose a JPEG or PNG; if your camera saved HEIC, change its photo format or use a fictional sample.',
     errorTooLarge: 'This image is over 10 MB. Retake at a lower resolution or use a smaller gallery image.',
-    errorPixels: 'This image is over the 24-million-pixel limit. Retake at a lower resolution, use the live camera, or choose a smaller image.',
+    errorPixels: 'This image is too large to read. Retake at a lower resolution or choose a smaller image.',
     errorDecode: 'This image could not be decoded. Choose a different image.',
     errorBrowser: 'This browser does not support local OCR workers or WebAssembly.',
     errorEngine: 'The local OCR engine could not start. Retry or continue without scanning.',
@@ -99,16 +90,15 @@ const copy = {
     diagnosticError: 'Last error category',
     noValue: 'None',
     resultTitle: 'Review extracted information',
-    resultIntro: 'Check the source image. OCR can be wrong. Nothing is added to the application until you accept this review.',
-    fieldSource: 'Source: selected fictional document',
+    resultIntro: 'Check the photo and choose or correct the values before continuing.',
+    sourceValue: 'Text on document',
     fieldUnmapped: 'This value is not supported by this application template.',
-    duplicate: 'Equivalent repeated values were grouped; the original OCR text is retained.',
-    conflict: 'Different values were found. Choose one only after checking the document.',
+    conflict: 'Choose the value that matches the document.',
     invalid: 'This value is invalid. Edit it to a valid value or exclude it.',
-    docConfidence: 'Document-level OCR engine score',
     uncalibrated: '(uncalibrated; not a field-level probability)',
+    diagnosticScore: 'OCR engine score',
     keepExisting: 'Keep current answer',
-    useCandidate: 'Use this document value',
+    useCandidate: 'Choose this value',
     edit: 'Edit reviewed value',
     exclude: 'Exclude this value',
     accept: 'Accept reviewed information and continue',
@@ -123,7 +113,7 @@ const copy = {
     accessibleChoose: 'Choose a JPEG or PNG image with fictional information only',
     accessibilityImage: 'Selected fictional document image preview',
     clear: 'Clear document',
-    retakeHint: 'You may rotate, retake, upload another image, or continue without scanning.',
+    retakeHint: 'Rotate if needed, or take/select another photo.',
     unresolved: 'Unresolved values will be left out; the application may ask about them later.',
     imageLimits: 'JPEG/PNG · 10 MB maximum · 24,000,000 decoded pixels maximum',
     selected: 'Selected',
@@ -132,21 +122,12 @@ const copy = {
     title: 'నమూనా పత్రాన్ని స్కాన్ చేయండి లేదా అప్‌లోడ్ చేయండి',
     privacy: 'కల్పిత నమూనా పత్రాలను మాత్రమే ఉపయోగించండి. నిజమైన గుర్తింపు పత్రాలు లేదా సున్నితమైన వ్యక్తిగత సమాచారాన్ని అప్‌లోడ్ చేయవద్దు. OCR ఈ బ్రౌజర్‌లోనే జరుగుతుంది.',
     privacySpeech: 'బ్రౌజర్ స్పీచ్‌కు వేరు గోప్యతా అంశాలు ఉన్నాయి; అది బాహ్య సేవను ఉపయోగించవచ్చు.',
-    intro: 'స్కానింగ్ ఐచ్ఛికం. కల్పిత సమాచారం కార్డు పేరు, పుట్టిన తేదీ, లింగం, చిరునామా వివరాలను సూచించవచ్చు; చిరునామా సమాచారం షీట్ పేరు మరియు చిరునామా వివరాలను సూచించవచ్చు. నమూనాను ఎంచుకోండి లేదా JPEG/PNG ఉపయోగించండి. OCR ఈ బ్రౌజర్‌లోనే ఉంటుంది.',
-    cameraPrivacy: 'లైవ్ కెమెరా తెరిచిన తర్వాత మాత్రమే బ్రౌజర్ కెమెరా అనుమతి అడుగుతుంది. ఫోటోలు స్థానికంగా ప్రాసెస్ అవుతాయి; అప్‌లోడ్ కావు.',
-    camera: 'లైవ్ కెమెరా తెరవండి',
-    cameraApp: 'ఫోన్ కెమెరా యాప్ ఉపయోగించండి',
-    upload: 'గ్యాలరీ నుంచి అప్‌లోడ్ చేయండి',
-    cameraRequest: 'కెమెరా అనుమతి కోరుతోంది. లైవ్ కెమెరా చిత్రాలు ఈ పరికరంలోనే ఉంటాయి.',
-    cameraReady: 'కెమెరా సిద్ధంగా ఉంది. కల్పిత నమూనాను స్పష్టంగా ఫ్రేమ్ చేసి ఫోటో తీయండి.',
+    intro: 'కల్పిత నమూనాను ఫోటో తీయండి లేదా చిత్రాన్ని ఎంచుకోండి.',
+    photoGuidance: 'మంచి వెలుతురు, స్పష్టమైన ఫోకస్, ఫ్రేమ్ నిండా పత్రం, సరైన దిశ ఉండేలా చూడండి.',
+    camera: 'ఫోటో తీయండి / చిత్రం ఎంచుకోండి',
+    upload: 'గ్యాలరీ లేదా ఫైళ్ల నుంచి ఎంచుకోండి',
     cameraCaptured: 'ఫోటో తీసి ప్రివ్యూ కోసం సిద్ధం చేశాం. ఇది అప్‌లోడ్ కాలేదు.',
-    cameraCancelled: 'ఫోటో లేకుండా కెమెరా మూసుకుంది. మళ్లీ ప్రయత్నించండి లేదా గ్యాలరీ నుంచి చిత్రాన్ని ఎంచుకోండి.',
-    cameraDenied: 'కెమెరా అనుమతి నిరాకరించబడింది. బ్రౌజర్ సెట్టింగుల్లో అనుమతించండి లేదా ఫోన్ కెమెరా యాప్/గ్యాలరీ ఉపయోగించండి.',
-    cameraUnavailable: 'లైవ్ కెమెరా అందుబాటులో లేదు. ఫోన్ కెమెరా యాప్ లేదా గ్యాలరీ ఉపయోగించండి.',
-    cameraCaptureFailed: 'ఫోటో తీయలేకపోయాం. కెమెరాను తెరిచి ఉంచి మళ్లీ ప్రయత్నించండి.',
-    cameraNotReady: 'ఫోటో తీయడానికి ముందు కెమెరా ప్రివ్యూ కనిపించే వరకు వేచి ఉండండి.',
-    capture: 'ఫోటో తీయండి',
-    closeCamera: 'కెమెరాను మూసివేయండి',
+    cameraCancelled: 'ఫోటో ఎంచుకోలేదు. మళ్లీ ప్రయత్నించండి లేదా ఫైళ్ల నుంచి ఎంచుకోండి.',
     downloadSample: 'కల్పిత నమూనాను డౌన్‌లోడ్ చేయండి',
     printSample: 'కల్పిత నమూనాను ముద్రించండి',
     printTitle: 'కల్పిత అభ్యాస పత్రం',
@@ -156,14 +137,16 @@ const copy = {
     identityCardFields: 'అభ్యాస సమాచారం కార్డు: పేరు, పుట్టిన తేదీ, లింగం, ఇంటి నంబరు, జిల్లా మరియు పిన్ కోడ్.',
     addressSheetFields: 'అభ్యాస చిరునామా సమాచారం షీట్: పేరు, చిరునామా/ఇంటి నంబరు, జిల్లా మరియు పిన్ కోడ్.',
     samplePrivacy: 'కల్పిత అభ్యాస నమూనా — ప్రభుత్వ గుర్తింపు పత్రం లేదా చిరునామా రుజువు కాదు',
-    sample: 'కల్పిత నమూనాను లోడ్ చేయండి',
-    readySelected: 'చిత్రం ఎంచుకుని ప్రివ్యూ సిద్ధం చేశాం. పత్ర OCR భాష(లను) ఎంచుకుని వివరాలను వెలికితీయండి.',
+    sample: 'ఈ నమూనాను ఉపయోగించండి',
+    sampleLoaded: 'నమూనా సిద్ధంగా ఉంది.',
+    readySelected: 'ఫోటో సిద్ధంగా ఉంది. ప్రివ్యూ చూసి వివరాలను వెలికితీయండి.',
     fileValidating: 'చిత్ర ఫార్మాట్, పరిమాణం మరియు కొలతలను పరిశీలిస్తోంది…',
-    uploadCancelled: 'చిత్రం ఎంచుకోలేదు. మళ్లీ ప్రయత్నించండి లేదా కల్పిత నమూనాను ఎంచుకోండి.',
+    uploadCancelled: 'చిత్రం ఎంచుకోలేదు. మళ్లీ ప్రయత్నించండి లేదా కల్పిత నమూనాను ఉపయోగించండి.',
     selectDocument: 'కల్పిత చిత్రాన్ని ఎంచుకోండి',
-    sampleLabel: 'అంతర్నిర్మిత కల్పిత పత్రాలు',
+    sampleLabel: 'కల్పిత అభ్యాస కార్డు',
+    advanced: 'ఇతర నమూనాలు, OCR సెట్టింగులు',
     language: 'పత్ర OCR భాష(లు)',
-    languageHelp: 'పత్రంలో ఉన్న భాష(లను) ఎంచుకోండి. సంభాషణ భాష ఆధారంగా మాత్రమే ఎంచుకోవద్దు.',
+    languageHelp: 'పత్రంపై ఉన్న భాషలను ఎంచుకోండి.',
     languageRequired: 'కనీసం ఒక OCR భాషను ఎంచుకున్నట్టుగా ఉంచండి.',
     preview: 'పత్రం ప్రివ్యూ',
     rotate: 'చిత్రాన్ని తిప్పండి',
@@ -173,17 +156,14 @@ const copy = {
     extract: 'వివరాలను వెలికితీసి సమీక్షించండి',
     retry: 'మళ్లీ ప్రయత్నించండి',
     cancel: 'వెలికితీతను రద్దు చేయండి',
-    loading: 'OCR ఇంజిన్ మరియు ఎంచుకున్న భాషా నమూనాలు లోడ్ అవుతున్నాయి…',
-    recognizing: 'ఈ బ్రౌజర్‌లో అక్షరాలను గుర్తిస్తోంది…',
-    preparing: 'చిత్రాన్ని ధృవీకరించి సిద్ధం చేస్తోంది…',
-    noDocument: 'ప్రారంభించడానికి కల్పిత చిత్రాన్ని ఎంచుకోండి. దరఖాస్తుదారు వివరాలు సేవ్ కావు.',
-    modelIdle: 'OCR నమూనాలు ఇంకా లోడ్ కాలేదు.',
-    recognitionIdle: 'ఇంకా అక్షరాల గుర్తింపు జరగలేదు.',
-    noText: 'ఈ చిత్రంలో OCR అక్షరాలను గుర్తించలేకపోయింది. మంచి వెలుతురులో ఫోకస్‌తో మళ్లీ ఫోటో తీయండి, అవసరమైతే తిప్పండి లేదా స్కాన్ లేకుండా కొనసాగండి.',
-    textNoFields: 'అక్షరాలు గుర్తించబడ్డాయి, కానీ మద్దతు ఉన్న వివరాలు మ్యాప్ కాలేదు. స్పష్టమైన లేబుళ్లున్న కల్పిత సమాచారం కార్డు లేదా చిరునామా షీట్ ఉపయోగించి, OCR భాషలను సరిచేసి మళ్లీ ప్రయత్నించండి.',
+    preparing: 'ఫోటో సిద్ధం చేస్తోంది…',
+    noDocument: 'ఫోటో తీయండి లేదా కల్పిత నమూనాను ఎంచుకోండి.',
+    recognitionIdle: 'ప్రారంభం కాలేదు',
+    noText: 'అక్షరాలు కనిపించలేదు. మంచి వెలుతురులో స్పష్టంగా ఫోటో తీయండి లేదా స్కాన్ లేకుండా కొనసాగండి.',
+    textNoFields: 'అక్షరాలు కనిపించాయి, కానీ ఉపయోగపడే వివరాలు లేవు. కల్పిత కార్డుతో మళ్లీ ప్రయత్నించండి లేదా కొనసాగండి.',
     errorUnsupported: 'ఈ చిత్ర ఫార్మాట్‌కు మద్దతు లేదు. JPEG లేదా PNG ఎంచుకోండి. కెమెరా HEICగా సేవ్ చేస్తే ఫోటో ఫార్మాట్ మార్చండి లేదా కల్పిత నమూనా ఉపయోగించండి.',
     errorTooLarge: 'చిత్రం 10 MB కంటే పెద్దది. తక్కువ రిజల్యూషన్‌లో మళ్లీ తీయండి లేదా చిన్న గ్యాలరీ చిత్రాన్ని ఉపయోగించండి.',
-    errorPixels: 'చిత్రం 24 మిలియన్ పిక్సెల్ పరిమితిని మించింది. తక్కువ రిజల్యూషన్‌లో మళ్లీ తీయండి, లైవ్ కెమెరా లేదా చిన్న చిత్రాన్ని ఉపయోగించండి.',
+    errorPixels: 'చిత్రం చదవడానికి చాలా పెద్దది. తక్కువ రిజల్యూషన్‌లో మళ్లీ తీయండి లేదా చిన్న చిత్రాన్ని ఎంచుకోండి.',
     errorDecode: 'ఈ చిత్రాన్ని చదవలేకపోయాం. మరో చిత్రాన్ని ఎంచుకోండి.',
     errorBrowser: 'ఈ బ్రౌజర్‌లో స్థానిక OCR వర్కర్లు లేదా WebAssembly మద్దతు లేదు.',
     errorEngine: 'స్థానిక OCR ఇంజిన్ ప్రారంభం కాలేదు. మళ్లీ ప్రయత్నించండి లేదా స్కాన్ లేకుండా కొనసాగించండి.',
@@ -204,16 +184,15 @@ const copy = {
     diagnosticError: 'చివరి లోప వర్గం',
     noValue: 'ఏదీ లేదు',
     resultTitle: 'వెలికితీసిన వివరాలను సమీక్షించండి',
-    resultIntro: 'మూల చిత్రాన్ని పరిశీలించండి. OCR తప్పు కావచ్చు. ఈ సమీక్షను అంగీకరించే వరకు ఏదీ దరఖాస్తులో చేరదు.',
-    fieldSource: 'మూలం: ఎంచుకున్న కల్పిత పత్రం',
+    resultIntro: 'ఫోటో చూసి, కొనసాగించే ముందు విలువను ఎంచుకోండి లేదా సరిచేయండి.',
+    sourceValue: 'పత్రంలోని అక్షరాలు',
     fieldUnmapped: 'ఈ దరఖాస్తు నమూనాలో ఈ విలువకు మద్దతు లేదు.',
-    duplicate: 'సమానమైన పునరావృత విలువలు సమూహం చేయబడ్డాయి; అసలు OCR పాఠ్యం ఉంచబడింది.',
-    conflict: 'వేర్వేరు విలువలు కనిపించాయి. పత్రాన్ని పరిశీలించిన తర్వాత మాత్రమే ఒకదాన్ని ఎంచుకోండి.',
+    conflict: 'పత్రంతో సరిపోలే విలువను ఎంచుకోండి.',
     invalid: 'ఈ విలువ చెల్లదు. సరిచేయండి లేదా మినహాయించండి.',
-    docConfidence: 'పత్ర స్థాయి OCR ఇంజిన్ స్కోరు',
     uncalibrated: '(కాలిబ్రేట్ చేయలేదు; ఫీల్డ్ స్థాయి సంభావ్యత కాదు)',
+    diagnosticScore: 'OCR ఇంజిన్ స్కోరు',
     keepExisting: 'ప్రస్తుత సమాధానాన్ని ఉంచండి',
-    useCandidate: 'ఈ పత్ర విలువను ఉపయోగించండి',
+    useCandidate: 'ఈ విలువను ఎంచుకోండి',
     edit: 'సమీక్షించిన విలువను సవరించండి',
     exclude: 'ఈ విలువను మినహాయించండి',
     accept: 'సమీక్షించిన వివరాలను అంగీకరించి కొనసాగించండి',
@@ -228,7 +207,7 @@ const copy = {
     accessibleChoose: 'కల్పిత సమాచారం ఉన్న JPEG లేదా PNG చిత్రాన్ని మాత్రమే ఎంచుకోండి',
     accessibilityImage: 'ఎంచుకున్న కల్పిత పత్ర చిత్రం ప్రివ్యూ',
     clear: 'పత్రాన్ని క్లియర్ చేయండి',
-    retakeHint: 'చిత్రాన్ని తిప్పండి, మళ్లీ ఫోటో తీయండి, మరోదాన్ని అప్‌లోడ్ చేయండి లేదా స్కాన్ లేకుండా కొనసాగండి.',
+    retakeHint: 'అవసరమైతే తిప్పండి లేదా మరో ఫోటో ఎంచుకోండి.',
     unresolved: 'పరిష్కరించని విలువలు మినహాయించబడతాయి; దరఖాస్తు తర్వాత వాటి గురించి అడగవచ్చు.',
     imageLimits: 'JPEG/PNG · గరిష్ఠంగా 10 MB · గరిష్ఠంగా 24,000,000 డీకోడ్ పిక్సెల్‌లు',
     selected: 'ఎంచుకున్నవి',
@@ -237,21 +216,12 @@ const copy = {
     title: 'नमूना दस्तावेज़ स्कैन करें या अपलोड करें',
     privacy: 'केवल काल्पनिक नमूना दस्तावेज़ उपयोग करें। असली पहचान-पत्र या संवेदनशील व्यक्तिगत जानकारी अपलोड न करें। OCR इसी ब्राउज़र में चलता है।',
     privacySpeech: 'ब्राउज़र वाक् सुविधा की गोपनीयता अलग है और यह बाहरी सेवा का उपयोग कर सकती है।',
-    intro: 'स्कैन वैकल्पिक है। काल्पनिक जानकारी कार्ड से नाम, जन्म तिथि, लिंग और पते के फ़ील्ड मिल सकते हैं; पता जानकारी शीट से नाम और पते के फ़ील्ड मिल सकते हैं। नमूना चुनें या JPEG/PNG उपयोग करें। OCR इसी ब्राउज़र में रहता है।',
-    cameraPrivacy: 'लाइव कैमरा खोलने के बाद ही ब्राउज़र कैमरा अनुमति माँगेगा। फ़ोटो इसी डिवाइस पर संसाधित होती हैं और अपलोड नहीं होतीं।',
-    camera: 'लाइव कैमरा खोलें',
-    cameraApp: 'फ़ोन कैमरा ऐप उपयोग करें',
-    upload: 'गैलरी से अपलोड करें',
-    cameraRequest: 'कैमरा अनुमति माँगी जा रही है। लाइव कैमरा फ़्रेम इसी डिवाइस पर रहते हैं।',
-    cameraReady: 'कैमरा तैयार है। काल्पनिक नमूने को फ़्रेम में रखकर साफ़ फ़ोटो लें।',
+    intro: 'काल्पनिक नमूने की फ़ोटो लें या कोई छवि चुनें।',
+    photoGuidance: 'अच्छी रोशनी, साफ़ फ़ोकस, फ़्रेम में पूरा दस्तावेज़ और सही दिशा रखें।',
+    camera: 'फ़ोटो लें / छवि चुनें',
+    upload: 'गैलरी या फ़ाइलों से चुनें',
     cameraCaptured: 'फ़ोटो ली गई और पूर्वावलोकन के लिए तैयार है। इसे अपलोड नहीं किया गया।',
-    cameraCancelled: 'बिना फ़ोटो के कैमरा बंद हुआ। फिर प्रयास करें या गैलरी से छवि चुनें।',
-    cameraDenied: 'कैमरा अनुमति नहीं मिली। ब्राउज़र सेटिंग में अनुमति दें या फ़ोन कैमरा ऐप/गैलरी उपयोग करें।',
-    cameraUnavailable: 'लाइव कैमरा उपलब्ध नहीं है। फ़ोन कैमरा ऐप या गैलरी उपयोग करें।',
-    cameraCaptureFailed: 'फ़ोटो नहीं ली जा सकी। कैमरा खुला रखें और फिर प्रयास करें।',
-    cameraNotReady: 'फ़ोटो लेने से पहले कैमरा पूर्वावलोकन दिखाई देने तक प्रतीक्षा करें।',
-    capture: 'फ़ोटो लें',
-    closeCamera: 'कैमरा बंद करें',
+    cameraCancelled: 'कोई फ़ोटो नहीं चुनी गई। फिर प्रयास करें या फ़ाइलों से चुनें।',
     downloadSample: 'काल्पनिक नमूना डाउनलोड करें',
     printSample: 'काल्पनिक नमूना प्रिंट करें',
     printTitle: 'काल्पनिक अभ्यास दस्तावेज़',
@@ -261,14 +231,16 @@ const copy = {
     identityCardFields: 'अभ्यास जानकारी कार्ड: नाम, जन्म तिथि, लिंग, मकान नंबर, जिला और PIN।',
     addressSheetFields: 'अभ्यास पता जानकारी शीट: नाम, पता/मकान नंबर, जिला और PIN।',
     samplePrivacy: 'काल्पनिक अभ्यास नमूना — सरकारी पहचान-पत्र या पते का प्रमाण नहीं',
-    sample: 'काल्पनिक नमूना खोलें',
-    readySelected: 'छवि चुनी गई और पूर्वावलोकन तैयार है। दस्तावेज़ OCR भाषा चुनें, फिर जानकारी निकालें।',
+    sample: 'यह नमूना उपयोग करें',
+    sampleLoaded: 'नमूना तैयार है।',
+    readySelected: 'फ़ोटो तैयार है। पूर्वावलोकन जाँचें, फिर जानकारी निकालें।',
     fileValidating: 'छवि का फ़ॉर्मैट, आकार और आयाम जाँचे जा रहे हैं…',
-    uploadCancelled: 'कोई छवि नहीं चुनी गई। फिर प्रयास करें या काल्पनिक नमूना चुनें।',
+    uploadCancelled: 'कोई छवि नहीं चुनी गई। फिर प्रयास करें या काल्पनिक नमूना उपयोग करें।',
     selectDocument: 'काल्पनिक छवि चुनें',
-    sampleLabel: 'अंतर्निहित काल्पनिक दस्तावेज़',
+    sampleLabel: 'काल्पनिक अभ्यास कार्ड',
+    advanced: 'अन्य नमूने और OCR सेटिंग',
     language: 'दस्तावेज़ OCR भाषा(एँ)',
-    languageHelp: 'दस्तावेज़ में मौजूद भाषा(एँ) चुनें। केवल बातचीत की भाषा के आधार पर न चुनें।',
+    languageHelp: 'दस्तावेज़ पर मौजूद भाषाएँ चुनें।',
     languageRequired: 'कम से कम एक OCR भाषा चुनी हुई रखें।',
     preview: 'दस्तावेज़ पूर्वावलोकन',
     rotate: 'छवि घुमाएँ',
@@ -278,17 +250,14 @@ const copy = {
     extract: 'जानकारी निकालें और समीक्षा करें',
     retry: 'फिर प्रयास करें',
     cancel: 'निकालना रद्द करें',
-    loading: 'OCR इंजन और चुने हुए भाषा मॉडल लोड हो रहे हैं…',
-    recognizing: 'इस ब्राउज़र में पाठ पहचाना जा रहा है…',
-    preparing: 'छवि की जाँच और तैयारी हो रही है…',
-    noDocument: 'शुरू करने के लिए काल्पनिक छवि चुनें। आवेदक की जानकारी सहेजी नहीं जाती।',
-    modelIdle: 'OCR मॉडल अभी लोड नहीं हुए हैं।',
-    recognitionIdle: 'अभी कोई पहचान नहीं हुई है।',
-    noText: 'इस छवि में OCR को पाठ नहीं मिला। अच्छी रोशनी में फ़ोकस करके फिर से फ़ोटो लें, ज़रूरत हो तो घुमाएँ, या स्कैन के बिना जारी रखें।',
-    textNoFields: 'पाठ मिला, लेकिन कोई समर्थित फ़ील्ड मैप नहीं हुआ। साफ़ लेबल वाला काल्पनिक जानकारी कार्ड या पता शीट उपयोग करें, OCR भाषा जाँचें और फिर प्रयास करें।',
+    preparing: 'फ़ोटो तैयार हो रही है…',
+    noDocument: 'फ़ोटो लें या काल्पनिक नमूना चुनें।',
+    recognitionIdle: 'शुरू नहीं हुआ',
+    noText: 'पाठ नहीं मिला। अच्छी रोशनी में साफ़ फ़ोटो लें या स्कैन के बिना जारी रखें।',
+    textNoFields: 'पाठ मिला, लेकिन उपयोगी जानकारी नहीं मिली। काल्पनिक कार्ड से फिर प्रयास करें या जारी रखें।',
     errorUnsupported: 'यह छवि फ़ॉर्मैट समर्थित नहीं है। JPEG या PNG चुनें। कैमरा HEIC में सहेजता है तो फ़ोटो फ़ॉर्मैट बदलें या काल्पनिक नमूना चुनें।',
     errorTooLarge: 'छवि 10 MB से बड़ी है। कम रिज़ॉल्यूशन पर फिर से लें या छोटी गैलरी छवि चुनें।',
-    errorPixels: 'छवि 24 मिलियन पिक्सेल सीमा से बड़ी है। कम रिज़ॉल्यूशन पर फिर से लें, लाइव कैमरा या छोटी छवि उपयोग करें।',
+    errorPixels: 'छवि पढ़ने के लिए बहुत बड़ी है। कम रिज़ॉल्यूशन पर फिर से लें या छोटी छवि चुनें।',
     errorDecode: 'यह छवि पढ़ी नहीं जा सकी। दूसरी छवि चुनें।',
     errorBrowser: 'यह ब्राउज़र स्थानीय OCR worker या WebAssembly समर्थित नहीं करता।',
     errorEngine: 'स्थानीय OCR इंजन शुरू नहीं हो सका। फिर प्रयास करें या स्कैन के बिना जारी रखें।',
@@ -309,16 +278,15 @@ const copy = {
     diagnosticError: 'अंतिम त्रुटि श्रेणी',
     noValue: 'कोई नहीं',
     resultTitle: 'निकाली गई जानकारी की समीक्षा करें',
-    resultIntro: 'मूल छवि जाँचें। OCR गलत हो सकता है। इस समीक्षा को स्वीकार करने तक कुछ भी आवेदन में नहीं जोड़ा जाएगा।',
-    fieldSource: 'स्रोत: चुना हुआ काल्पनिक दस्तावेज़',
+    resultIntro: 'फ़ोटो जाँचें और आगे बढ़ने से पहले मान चुनें या सुधारें।',
+    sourceValue: 'दस्तावेज़ का पाठ',
     fieldUnmapped: 'इस आवेदन टेम्पलेट में यह जानकारी समर्थित नहीं है।',
-    duplicate: 'समान दोहराए गए मान समूहित किए गए हैं; मूल OCR पाठ सुरक्षित है।',
-    conflict: 'अलग-अलग मान मिले। दस्तावेज़ जाँचने के बाद ही एक चुनें।',
+    conflict: 'दस्तावेज़ से मेल खाने वाला मान चुनें।',
     invalid: 'यह मान अमान्य है। इसे संपादित करें या बाहर रखें।',
-    docConfidence: 'दस्तावेज़-स्तरीय OCR इंजन स्कोर',
     uncalibrated: '(कैलिब्रेटेड नहीं; यह फ़ील्ड-स्तरीय संभावना नहीं है)',
+    diagnosticScore: 'OCR इंजन स्कोर',
     keepExisting: 'मौजूदा उत्तर रखें',
-    useCandidate: 'दस्तावेज़ का यह मान उपयोग करें',
+    useCandidate: 'यह मान चुनें',
     edit: 'समीक्षित मान संपादित करें',
     exclude: 'इस मान को बाहर रखें',
     accept: 'समीक्षित जानकारी स्वीकार करके जारी रखें',
@@ -333,12 +301,39 @@ const copy = {
     accessibleChoose: 'केवल काल्पनिक जानकारी वाली JPEG या PNG छवि चुनें',
     accessibilityImage: 'चुनी हुई काल्पनिक दस्तावेज़ छवि का पूर्वावलोकन',
     clear: 'दस्तावेज़ साफ़ करें',
-    retakeHint: 'आप छवि घुमा सकते हैं, फिर से फ़ोटो ले सकते हैं, दूसरी अपलोड कर सकते हैं या स्कैन के बिना जारी रख सकते हैं।',
+    retakeHint: 'ज़रूरत हो तो घुमाएँ या दूसरी फ़ोटो चुनें।',
     unresolved: 'अनसुलझे मान शामिल नहीं होंगे; आवेदन आगे उनके बारे में पूछ सकता है।',
     imageLimits: 'JPEG/PNG · अधिकतम 10 MB · अधिकतम 24,000,000 डिकोड किए गए पिक्सेल',
     selected: 'चुने गए',
   },
 } satisfies Record<InterfaceLanguage, Record<string, string>>
+
+const publicSampleTitles: Record<InterfaceLanguage, Partial<Record<DocumentFixtureId, string>>> = {
+  'en-US': {
+    'english-card': 'English fictional information card',
+    'telugu-card': 'Telugu fictional information card',
+    'hindi-card': 'Hindi fictional information card',
+    'address-proof': 'Fictional address information sheet',
+  },
+  'te-IN': {
+    'english-card': 'ఆంగ్ల కల్పిత సమాచారం కార్డు',
+    'telugu-card': 'తెలుగు కల్పిత సమాచారం కార్డు',
+    'hindi-card': 'హిందీ కల్పిత సమాచారం కార్డు',
+    'address-proof': 'కల్పిత చిరునామా సమాచారం షీట్',
+  },
+  'hi-IN': {
+    'english-card': 'अंग्रेज़ी काल्पनिक जानकारी कार्ड',
+    'telugu-card': 'तेलुगु काल्पनिक जानकारी कार्ड',
+    'hindi-card': 'हिंदी काल्पनिक जानकारी कार्ड',
+    'address-proof': 'काल्पनिक पता जानकारी पत्रक',
+  },
+}
+
+const preferredSample: Record<InterfaceLanguage, DocumentFixtureId> = {
+  'en-US': 'english-card',
+  'te-IN': 'telugu-card',
+  'hi-IN': 'hindi-card',
+}
 
 interface DocumentCaptureProps {
   language: InterfaceLanguage
@@ -384,6 +379,15 @@ function groupByField(candidates: readonly MappedDocumentCandidate[]): Map<strin
   return groups
 }
 
+function displayReviewValue(field: ConversationTemplate['fields'][number], value: string, language: InterfaceLanguage): string {
+  if (field.documentField === 'dateOfBirth') return formatDateForDisplay(value, 'DMY')
+  if (field.documentField === 'gender') {
+    const gender = normalizeGenderChoice(value)
+    if (gender) return genderChoiceLabels[gender][language] ?? gender
+  }
+  return value
+}
+
 export function DocumentCapture({
   language,
   template,
@@ -402,17 +406,12 @@ export function DocumentCapture({
   const cancellationRef = useRef<Promise<void> | null>(null)
   const uploadRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const cameraStreamRef = useRef<MediaStream | null>(null)
-  const cameraRequestRef = useRef(0)
   const manualLanguagesRef = useRef(false)
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [imageInfo, setImageInfo] = useState<{ type: string; size: number; width: number; height: number } | null>(null)
   const [rotation, setRotation] = useState<ImageRotation>(0)
   const [languages, setLanguages] = useState<OcrLanguage[]>(() => defaultOcrLanguagesForInterface(language))
-  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null)
-  const [cameraVideoReady, setCameraVideoReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [stage, setStage] = useState<'idle' | 'validating' | 'preparing' | 'models' | 'recognition'>('idle')
   const [progress, setProgress] = useState<OcrProgress | null>(null)
@@ -443,29 +442,6 @@ export function DocumentCapture({
   }, [language])
 
   useEffect(() => {
-    if (!cameraStream || !videoRef.current) return
-    const video = videoRef.current
-    const stream = cameraStream
-    video.srcObject = stream
-    void video.play().catch(() => {
-      stopCamera()
-      setLastErrorCategory('camera-playback')
-      setStatus(text.cameraUnavailable)
-    })
-    return () => {
-      if (video.srcObject === stream) video.srcObject = null
-    }
-  }, [cameraStream, text.cameraUnavailable])
-
-  useEffect(() => {
-    if (!cameraStream) return
-    const stream = cameraStream
-    return () => {
-      stream.getTracks().forEach((track) => track.stop())
-    }
-  }, [cameraStream])
-
-  useEffect(() => {
     const cameraInput = cameraRef.current
     const uploadInput = uploadRef.current
     const handleCameraCancel = () => {
@@ -492,87 +468,9 @@ export function DocumentCapture({
     }
   }, [provider])
 
-  function stopCamera(): void {
-    cameraRequestRef.current++
-    cameraStreamRef.current?.getTracks().forEach((track) => track.stop())
-    cameraStreamRef.current = null
-    setCameraStream(null)
-    setCameraVideoReady(false)
-  }
-
-  async function openLiveCamera(): Promise<void> {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setLastErrorCategory('camera-unavailable')
-      setStatus(text.cameraUnavailable)
-      return
-    }
-    const request = ++cameraRequestRef.current
-    setLastErrorCategory(null)
-    setStatus(text.cameraRequest)
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: 'environment' } },
-      })
-      if (cameraRequestRef.current !== request || !cameraRef.current) {
-        stream.getTracks().forEach((track) => track.stop())
-        return
-      }
-      cameraStreamRef.current = stream
-      setCameraStream(stream)
-      setCameraVideoReady(false)
-      setStatus(text.cameraReady)
-    } catch (error) {
-      if (cameraRequestRef.current !== request || !cameraRef.current) return
-      const permissionDenied = error instanceof DOMException
-        && (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError')
-      setLastErrorCategory(permissionDenied ? 'camera-permission-denied' : 'camera-unavailable')
-      setStatus(permissionDenied ? text.cameraDenied : text.cameraUnavailable)
-    }
-  }
-
   function openPhoneCamera(): void {
     setLastErrorCategory(null)
-    setStatus(text.cameraRequest)
     cameraRef.current?.click()
-  }
-
-  function closeLiveCamera(): void {
-    stopCamera()
-    setStatus(text.cameraCancelled)
-  }
-
-  async function captureLiveCameraPhoto(): Promise<void> {
-    const video = videoRef.current
-    if (!video || !cameraVideoReady || video.videoWidth <= 0 || video.videoHeight <= 0) {
-      setStatus(text.cameraNotReady)
-      return
-    }
-    const scale = Math.min(1, MAX_OCR_IMAGE_SIDE / Math.max(video.videoWidth, video.videoHeight))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(video.videoWidth * scale))
-    canvas.height = Math.max(1, Math.round(video.videoHeight * scale))
-    const context = canvas.getContext('2d')
-    if (!context) {
-      setLastErrorCategory('camera-capture-failed')
-      setStatus(text.cameraCaptureFailed)
-      return
-    }
-    try {
-      context.drawImage(video, 0, 0, canvas.width, canvas.height)
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((value) => value ? resolve(value) : reject(new Error('Camera image encoding failed.')), 'image/jpeg', 0.88)
-      })
-      const photo = new File([blob], `fictional-capture-${Date.now()}.jpg`, {
-        type: 'image/jpeg',
-        lastModified: Date.now(),
-      })
-      stopCamera()
-      await acceptSelectedFile(photo, 'camera')
-    } catch {
-      setLastErrorCategory('camera-capture-failed')
-      setStatus(text.cameraCaptureFailed)
-    }
   }
 
   function isCurrent(operation: number, documentId: string, capturedSessionId: string): boolean {
@@ -595,7 +493,6 @@ export function DocumentCapture({
   }
 
   function beginDocumentChange(): { operation: number; documentId: string; cancellation: Promise<void> } {
-    stopCamera()
     const operation = ++operationRef.current
     const documentId = `document-${++documentSequenceRef.current}`
     documentIdRef.current = documentId
@@ -673,7 +570,7 @@ export function DocumentCapture({
       setLanguages([...fixture.languages])
       setStage('idle')
       setLastErrorCategory(null)
-      setStatus(`${fixture.title}. ${text.privacy}`)
+      setStatus(text.sampleLoaded)
     } catch (error) {
       if (isCurrent(operation, documentId, sessionId)) {
         setStage('idle')
@@ -943,6 +840,8 @@ export function DocumentCapture({
   const samples = documentFixtures.filter((fixture) =>
     !fixture.evaluationOnly && ['english-card', 'hindi-card', 'telugu-card', 'address-proof'].includes(fixture.id),
   )
+  const primarySample = samples.find((sample) => sample.id === preferredSample[language])
+  const otherSamples = samples.filter((sample) => sample.id !== preferredSample[language])
 
   return (
     <div className="public-document-flow" lang={language}>
@@ -958,14 +857,12 @@ export function DocumentCapture({
 
       <section className="diagnostic-card" aria-labelledby="public-document-input-title">
         <h2 id="public-document-input-title">{text.selectDocument}</h2>
-        <p>{text.imageLimits}</p>
-        <p>{text.cameraPrivacy}</p>
+        <p className="public-document-photo-guidance">{text.photoGuidance}</p>
         <div className="public-document-actions">
-          <button type="button" className="button button-primary" disabled={busy || Boolean(cameraStream)} onClick={() => void openLiveCamera()}>{text.camera}</button>
-          <button type="button" className="button button-secondary" disabled={busy || Boolean(cameraStream)} onClick={openPhoneCamera}>{text.cameraApp}</button>
-          <button type="button" className="button button-secondary" disabled={busy || Boolean(cameraStream)} onClick={() => uploadRef.current?.click()}>{text.upload}</button>
+          <button type="button" className="button button-primary" disabled={busy} onClick={openPhoneCamera}>{text.camera}</button>
+          <button type="button" className="button button-secondary" disabled={busy} onClick={() => uploadRef.current?.click()}>{text.upload}</button>
           <button type="button" className="button button-quiet" disabled={!file || busy} onClick={() => void clearDocument()}>{text.remove}</button>
-          <input ref={cameraRef} className="public-document-file" type="file" accept="image/jpeg,image/png" capture="environment" aria-label={text.cameraApp} disabled={busy} onChange={(event) => {
+          <input ref={cameraRef} className="public-document-file" type="file" accept="image/jpeg,image/png" capture="environment" aria-label={text.camera} disabled={busy} onChange={(event) => {
             const selected = event.currentTarget.files?.[0]
             event.currentTarget.value = ''
             void acceptSelectedFile(selected, 'camera')
@@ -976,48 +873,53 @@ export function DocumentCapture({
             void acceptSelectedFile(selected, 'gallery')
           }} />
         </div>
-        {cameraStream && (
-          <div className="public-document-camera" aria-label={text.cameraReady}>
-            <video
-              ref={videoRef}
-              autoPlay
-              muted
-              playsInline
-              aria-label={text.cameraReady}
-              onLoadedMetadata={() => setCameraVideoReady(true)}
-            />
-            <div className="public-document-actions">
-              <button type="button" className="button button-primary" disabled={!cameraVideoReady} onClick={() => void captureLiveCameraPhoto()}>{text.capture}</button>
-              <button type="button" className="button button-secondary" onClick={closeLiveCamera}>{text.closeCamera}</button>
-            </div>
+        {primarySample && (
+          <div className="public-document-primary-sample">
+            <h3>{text.sampleLabel}</h3>
+            <ul className="public-document-samples">
+              <li key={primarySample.id}>
+                <div>
+                  <strong>{publicSampleTitles[language][primarySample.id] ?? primarySample.title}</strong>
+                  <p>{text.identityCardFields}</p>
+                </div>
+                <div className="public-document-sample-actions">
+                  <button type="button" className="button button-secondary" disabled={busy} onClick={() => void selectFixture(primarySample.id)}>{text.sample}</button>
+                  <button type="button" className="button button-quiet" onClick={() => void downloadFixture(primarySample.id)}>{text.downloadSample}</button>
+                  <button type="button" className="button button-quiet" onClick={() => void printFixture(primarySample.id)}>{text.printSample}</button>
+                </div>
+              </li>
+            </ul>
           </div>
         )}
-        <h3>{text.sampleLabel}</h3>
-        <ul className="public-document-samples">
-          {samples.map((sample) => (
-            <li key={sample.id}>
-              <div>
-                <strong>{sample.title}</strong>
-                <p>{sample.id === 'address-proof' ? text.addressSheetFields : text.identityCardFields}</p>
-              </div>
-              <div className="public-document-sample-actions">
-                <button type="button" className="button button-secondary" disabled={busy} onClick={() => void selectFixture(sample.id)}>{text.sample}</button>
-                <button type="button" className="button button-quiet" onClick={() => void downloadFixture(sample.id)}>{text.downloadSample}</button>
-                <button type="button" className="button button-quiet" onClick={() => void printFixture(sample.id)}>{text.printSample}</button>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <fieldset className="public-document-languages" disabled={busy}>
-          <legend>{text.language}</legend>
-          <p>{text.languageHelp}</p>
-          {languageOptions.map((option) => (
-            <label key={option.code}>
-              <input type="checkbox" checked={languages.includes(option.code)} onChange={() => toggleLanguage(option.code)} />
-              {option.label}
-            </label>
-          ))}
-        </fieldset>
+        <details className="diagnostic-card public-document-advanced">
+          <summary>{text.advanced}</summary>
+          <ul className="public-document-samples">
+            {otherSamples.map((sample) => (
+              <li key={sample.id}>
+                <div>
+                  <strong>{publicSampleTitles[language][sample.id] ?? sample.title}</strong>
+                  <p>{sample.id === 'address-proof' ? text.addressSheetFields : text.identityCardFields}</p>
+                </div>
+                <div className="public-document-sample-actions">
+                  <button type="button" className="button button-secondary" disabled={busy} onClick={() => void selectFixture(sample.id)}>{text.sample}</button>
+                  <button type="button" className="button button-quiet" onClick={() => void downloadFixture(sample.id)}>{text.downloadSample}</button>
+                  <button type="button" className="button button-quiet" onClick={() => void printFixture(sample.id)}>{text.printSample}</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <fieldset className="public-document-languages" disabled={busy}>
+            <legend>{text.language}</legend>
+            <p>{text.languageHelp}</p>
+            {languageOptions.map((option) => (
+              <label key={option.code}>
+                <input type="checkbox" checked={languages.includes(option.code)} onChange={() => toggleLanguage(option.code)} />
+                {option.label}
+              </label>
+            ))}
+          </fieldset>
+          <p>{text.imageLimits}</p>
+        </details>
         {status !== text.noDocument && <p className="public-document-status">{status}</p>}
       </section>
 
@@ -1055,12 +957,8 @@ export function DocumentCapture({
         </div>
         <div className="public-document-status" aria-busy={busy}>
           <p role="status" aria-live="polite">{status}</p>
-          {busy && <p>{stage === 'models' ? text.progressModel : text.modelIdle}</p>}
-          {busy && <p>{stage === 'recognition' ? text.progressRecognition : text.recognitionIdle}</p>}
+          {busy && <p>{stage === 'models' ? text.progressModel : stage === 'recognition' ? text.progressRecognition : text.preparing}</p>}
           {busy && <progress aria-label={stage === 'models' ? text.progressModel : stage === 'recognition' ? text.progressRecognition : text.preparing} max={1} value={progress?.progress ?? 0} />}
-          {result?.status === 'success' && result.engineConfidence !== null && (
-            <p>{text.docConfidence}: {result.engineConfidence.toFixed(1)} / 100 {text.uncalibrated}</p>
-          )}
         </div>
       </section>
 
@@ -1073,6 +971,9 @@ export function DocumentCapture({
             ? `${imageInfo.type} · ${imageInfo.size.toLocaleString(language)} bytes · ${imageInfo.width} × ${imageInfo.height}`
             : text.noValue}</dd></div>
           <div><dt>{text.diagnosticOutcome}</dt><dd>{result?.status ?? (busy ? stage : text.recognitionIdle)}</dd></div>
+          <div><dt>{text.diagnosticScore}</dt><dd>{result?.status === 'success' && result.engineConfidence !== null
+            ? `${result.engineConfidence.toFixed(1)} / 100 ${text.uncalibrated}`
+            : text.noValue}</dd></div>
           <div><dt>{text.diagnosticCharacters}</dt><dd>{result?.status === 'success' || result?.status === 'no-text' ? result.extractedText.length : text.noValue}</dd></div>
           <div><dt>{text.diagnosticMapped}</dt><dd>{mapping?.candidates.filter((candidate) => candidate.fieldId !== null).length ?? text.noValue}</dd></div>
           <div><dt>{text.diagnosticError}</dt><dd>{lastErrorCategory ?? text.noValue}</dd></div>
@@ -1083,8 +984,6 @@ export function DocumentCapture({
         <section className="diagnostic-card public-document-review" aria-labelledby="public-document-review-title">
           <h2 id="public-document-review-title">{text.resultTitle}</h2>
           <p>{text.resultIntro}</p>
-          {mapping.conflictCount > 0 && <p role="status">{text.conflict}</p>}
-          {mapping.invalidCount > 0 && <p role="status">{text.invalid}</p>}
           <dl className="public-document-counts">
             <div><dt>{text.counts}</dt><dd>{text.validCount}: {mapping.candidates.filter((candidate) => candidate.validationStatus === 'valid' || candidate.validationStatus === 'ambiguous').length}</dd></div>
             <div><dt>{text.conflictCount}</dt><dd>{mapping.conflictCount}</dd></div>
@@ -1102,14 +1001,15 @@ export function DocumentCapture({
                 {state?.value !== null && state?.value !== undefined && (
                   <label className="public-document-choice">
                     <input type="radio" name={radioName} checked={selection[fieldId] === 'existing'} onChange={() => choose(fieldId, 'existing')} />
-                    <span>{text.keepExisting}: <strong lang={language}>{state.value}</strong></span>
+                    <span>{text.keepExisting}: <strong lang={language}>{displayReviewValue(field, state.value, language)}</strong></span>
                   </label>
                 )}
                 {candidates.map((candidate) => {
                   const edited = effectiveValue(candidate)
+                  const displayedValue = displayReviewValue(field, edited, language)
                   const validation = candidateValidation(candidate)
                   const allowed = validation.valid
-                  const duplicateNote = candidate.duplicateOriginalValues.length > 0
+                  const sourceValues = [candidate.originalValue, ...candidate.duplicateOriginalValues].join(' · ')
                   const choiceLabel = candidates.length > 1 || state?.answered ? text.useCandidate : text.exclude
                   return (
                     <div className="public-document-candidate" key={candidate.id}>
@@ -1127,7 +1027,7 @@ export function DocumentCapture({
                       <label className="public-document-value">{text.edit}
                         <input
                           aria-label={`${localizedText(field.label, language)} ${text.edit} ${candidate.id}`}
-                          value={edited}
+                          value={displayedValue}
                           onChange={(event) => {
                             const newValue = event.currentTarget.value
                             setEditedValues((current) => ({ ...current, [candidate.id]: newValue }))
@@ -1135,10 +1035,8 @@ export function DocumentCapture({
                           }}
                         />
                       </label>
-                      <small>{text.fieldSource}</small>
-                      {duplicateNote && <small>{text.duplicate}</small>}
+                      <small>{text.sourceValue}: <bdi dir="auto">{sourceValues}</bdi></small>
                       {(candidate.validationStatus !== 'valid' || !allowed) && <small role="alert">{candidate.validationStatus === 'ambiguous' ? text.conflict : validation.warning ?? text.invalid}</small>}
-                      {candidate.documentConfidence && <small>{text.docConfidence}: {candidate.documentConfidence.score.toFixed(1)} / 100 {text.uncalibrated}</small>}
                     </div>
                   )
                 })}

@@ -4,7 +4,7 @@
 
 The public `/apply/demo` and developer `/dev/document-intelligence` routes share the Tesseract.js browser worker and image preparation. Public OCR is limited to the fictional demo: it creates untrusted document suggestions, not official application data. The user must inspect and explicitly accept selected valid values before the session uses them. All real-form workflows remain gated. There is no QR feature, PDF input, cloud OCR API, backend, or applicant-data persistence.
 
-Before public file selection or camera input, the UI warns: "Use fictional sample documents only. Do not upload real Aadhaar cards or sensitive personal documents. OCR processing takes place in this browser." Browser speech has separate privacy considerations and may use an external provider. OCR does not start speech recognition or request microphone access.
+Before public file selection or native camera capture, the UI warns users to use fictional sample documents only and not to upload real identity cards or sensitive personal documents. OCR runs in this browser; images and recognized text are not sent in application requests. Browser speech has separate privacy considerations and may use an external provider. OCR does not start speech recognition or request microphone access.
 
 ## Processing flow
 
@@ -47,7 +47,7 @@ Tesseract.js and Tesseract.js Core are Apache-2.0. The npm language-data package
 
 ## Browser support and limitations
 
-The lab requires a browser with Web Workers, WebAssembly, Canvas, Blob/object URLs and JPEG/PNG decoding. `createImageBitmap` is preferred with an HTML image fallback. The public flow offers an explicitly user-triggered `getUserMedia` camera preview, plus the phone-camera file-input hint and a gallery-upload fallback. Camera streams are stopped on capture, close, and unmount; browser/device behavior varies, so gallery upload remains available. Automated verification used Playwright Chromium with simulated camera streams and file-return events; Safari, Firefox and physical mobile camera flows have not been independently device-tested.
+The lab requires a browser with Web Workers, WebAssembly, Canvas, Blob/object URLs and JPEG/PNG decoding. `createImageBitmap` is preferred with an HTML image fallback. Public mobile capture uses the native phone camera through a user-triggered file input with `capture="environment"`; gallery upload and desktop file selection remain available. No browser live-camera stream is requested. Playwright verifies the file chooser, returned-file handoff, preview and gallery fallback; owner testing confirmed native camera capture and OCR on Motorola Edge 70 Chrome. Other physical devices and browsers have not been independently device-tested.
 
 OCR is fallible. Engine-reported confidence is not a calibrated probability. Quality warnings are heuristics, not image-quality certification. Results must be checked against the source image. Speech recognition has separate privacy behavior and may use an external provider; OCR does not start speech.
 

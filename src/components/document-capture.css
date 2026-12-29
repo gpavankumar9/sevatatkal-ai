@@ -21,6 +21,23 @@
   margin-block: 0.75rem;
 }
 
+.public-document-photo-guidance {
+  margin-block: 0.5rem;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 0.2rem solid #1b6c51;
+  line-height: 1.5;
+}
+
+.public-document-primary-sample h3,
+.public-document-advanced h3 {
+  margin-block: 0.75rem;
+}
+
+.public-document-advanced summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
 .public-document-file {
   position: absolute;
   width: 1px;
@@ -60,24 +77,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-}
-
-.public-document-camera {
-  display: grid;
-  gap: 0.75rem;
-  max-width: 48rem;
-  padding: 1rem;
-  border: 1px solid #c8d3cd;
-  border-radius: 0.5rem;
-  background: #f0f4f1;
-}
-
-.public-document-camera video {
-  display: block;
-  width: 100%;
-  max-height: 60vh;
-  object-fit: contain;
-  background: #15211d;
 }
 
 .public-ocr-diagnostics summary {
@@ -288,7 +287,8 @@
 
 @media (max-width: 640px) {
   .public-document-actions > .button,
-  .public-document-samples .button {
+  .public-document-samples .button,
+  .public-document-primary-sample .button {
     width: 100%;
     min-height: 2.9rem;
   }
