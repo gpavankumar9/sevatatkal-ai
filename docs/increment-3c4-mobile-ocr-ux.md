@@ -13,6 +13,7 @@ The owner reported successful native Android camera capture and OCR on a Motorol
 - Simplified review while retaining the original OCR source text for each candidate. Conflicting candidates remain unselected until the user chooses one.
 - Displays canonical gender labels in the selected interface language and dates as DD-MM-YYYY in review. Accepted values continue through the existing mapping flow, which retains the internal ISO date value.
 - Moved the engine score and other OCR details into collapsed, browser-local diagnostics.
+- Follow-up Increment 4A.1 review controls retain the original OCR source text while date/gender values are edited, display the active OCR languages beside extraction, and normalize values when the user confirms them.
 
 OCR remains browser-local and uses the existing same-origin assets. The public demo remains fictional; it does not process real government identity documents or submit applications. No AWS resources, backend services, paid APIs, or dependencies were added. No government PDF coordinate proposals were changed.
 

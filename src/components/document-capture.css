@@ -17,8 +17,46 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+.public-document-active-languages {
+  margin-block: 0.5rem;
+  font-weight: 600;
   align-items: center;
   margin-block: 0.75rem;
+}
+
+.public-document-association {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid #c8d3cd;
+  border-radius: 0.5rem;
+}
+
+.public-document-association legend {
+  padding-inline: 0.35rem;
+  font-weight: 700;
+}
+
+.public-document-association label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  min-height: 2.75rem;
+}
+
+.public-document-association input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex: 0 0 auto;
+  accent-color: #145a43;
+}
+
+.public-document-association p {
+  margin: 0;
+  line-height: 1.5;
 }
 
 .public-document-photo-guidance {

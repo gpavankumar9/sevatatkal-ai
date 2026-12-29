@@ -82,6 +82,33 @@ describe('OCR document field mapping', () => {
     })
   })
 
+  it('keeps raw OCR date and gender text until the user confirms canonical values', () => {
+    const mapped = mapDocumentText('Date of birth: 14/02/1992\nGender: महिला', fictionalDemoTemplate, source)
+    const dateCandidate = mapped.candidates.find((candidate) => candidate.fieldId === 'dateOfBirth')!
+    const genderCandidate = mapped.candidates.find((candidate) => candidate.fieldId === 'gender')!
+    expect(dateCandidate.originalValue).toBe('14/02/1992')
+    expect(genderCandidate.originalValue).toBe('महिला')
+
+    const dateValue = toValueCandidate(
+      dateCandidate,
+      fictionalDemoTemplate.fields.find((field) => field.id === 'dateOfBirth')!,
+      dateCandidate.originalValue,
+      92,
+      false,
+    )
+    const genderValue = toValueCandidate(
+      genderCandidate,
+      fictionalDemoTemplate.fields.find((field) => field.id === 'gender')!,
+      genderCandidate.originalValue,
+      92,
+      false,
+    )
+    expect(dateValue.value).toBe('1992-02-14')
+    expect(genderValue.value).toBe('Woman')
+    expect(dateValue.evidence).toMatchObject({ originalValue: '14/02/1992', normalizedValue: '1992-02-14' })
+    expect(genderValue.evidence).toMatchObject({ originalValue: 'महिला', normalizedValue: 'Woman' })
+  })
+
   it('rejects malformed dates and identifiers instead of proposing them', () => {
     const mapped = mapDocumentText('Date of birth: 31/02/1992\nPIN code: 12-3456', fictionalDemoTemplate, source)
     expect(mapped.invalidCount).toBe(2)

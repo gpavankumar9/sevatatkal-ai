@@ -1,0 +1,115 @@
+.telangana-income-demo {
+  color: var(--ink);
+}
+
+.telangana-income-demo .page-heading {
+  max-width: 52rem;
+}
+
+.income-demo-card {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 52rem;
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.income-demo-card legend,
+.income-demo-card > label,
+.income-demo-output h2 {
+  font-weight: 700;
+}
+
+.income-demo-card select,
+.income-demo-card input[type='file'] {
+  min-height: 2.8rem;
+  max-width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #72857b;
+  border-radius: 0.35rem;
+  font: inherit;
+}
+
+.income-demo-option,
+.income-demo-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  line-height: 1.55;
+}
+
+.income-demo-option input,
+.income-demo-consent input {
+  inline-size: 1.35rem;
+  block-size: 1.35rem;
+  flex: 0 0 auto;
+  accent-color: #145a43;
+}
+
+.income-demo-context {
+  padding-block-end: 0;
+}
+
+.income-demo-output {
+  max-width: 900px;
+  margin: 0 auto;
+  padding-block-start: 1rem;
+}
+
+.income-demo-field-list {
+  margin-block: 0.85rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: #fff;
+}
+
+.income-demo-field-list summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.income-demo-field-list li {
+  margin-block: 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+.income-demo-pending-ack {
+  margin-block: 1rem;
+  padding: 1rem;
+  border-inline-start: 0.3rem solid #9b2d26;
+  background: #fff8f4;
+}
+
+.income-demo-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+
+.income-demo-preview {
+  flex: 1 0 100%;
+  width: 100%;
+  min-height: 65vh;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.telangana-income-demo input:focus-visible,
+.telangana-income-demo select:focus-visible,
+.telangana-income-demo button:focus-visible,
+.telangana-income-demo a:focus-visible {
+  outline: 3px solid #1b6c51;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .income-demo-preview {
+    min-height: 56vh;
+  }
+}

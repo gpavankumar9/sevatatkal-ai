@@ -8,14 +8,18 @@ The source is one page, 612 × 792 points, rotation 0, with no AcroForm fields.
 These source identity and geometry checks do not verify field meanings,
 requirements, coordinates, Telugu shaping or public readiness.
 
-All 21 existing coordinate proposals are marked `pending`; their numeric
-coordinates have not changed. `/dev/telangana-demo` can produce only a
-synthetic fictional summary PDF from explicitly confirmed test values; it
-does not load or fill the government PDF. The separate `/dev/readiness` route
-can produce a calibration-marked diagnostic after explicit confirmation and
-local source verification, not a completed application PDF. The original PDF
-belongs in ignored `local-forms/` only and must not be committed or
-redistributed without a separate permissions review.
+The historical baseline had 21 coordinate-bearing field proposals. The
+current candidate inventory has 22 mapped field IDs and 23 rectangles:
+`ward-village` uses segments 04a and 04b, and `income-total` is a new
+candidate. All current coordinates and field meanings remain `pending`;
+04a/04b replace the prior ward/village candidate rectangles. See the current
+[Increment 4A mapping matrix](../increment-4a-telangana-income-form.md) for
+the current inventory and evidence. `/telangana-income-certificate-demo`
+offers a fictional-only, watermarked preview; it is not a government
+application and cannot submit anything. Developer diagnostics remain local
+development-only. The original PDF must not be committed or bundled; select
+it locally after downloading from its official source. Redistribution
+permission has not been established.
 
 PDF text extraction returns unusable legacy-encoded characters. The Telugu
 snippets below are preliminary observations from the existing rendered-page
@@ -34,7 +38,7 @@ person to either opening name blank.
 | `opening-blank-1` | Opening sentence is not reliably extractable; transcribe exact surrounding Telugu text | First name blank; role unknown | page 0: x=115, y=635, w=170, h=12 | `Fictional A` (no role assigned) | Pending. What person/relationship does this blank represent? |
 | `opening-blank-2` | Opening sentence is not reliably extractable; transcribe exact surrounding Telugu text | Second name blank; role unknown | page 0: x=310, y=635, w=125, h=12 | `Fictional B` (no role assigned) | Pending. What person/relationship does this blank represent? |
 | `mandal` | `మండలములోని` (preliminary reading) | Mandal | page 0: x=225, y=616, w=145, h=12 | `Example mandal` | Pending. Confirm exact text, role, required status and field bounds. |
-| `ward-village` | `వార్డు / గ్రామములో` (preliminary reading) | Ward or village; visible response space appears multiline | page 0: x=445, y=616, w=50, h=12 (first-line proposal only) | `Example ward` | Pending. Is this one field? What is the full multiline region and overflow behavior? |
+| `ward-village` | `వార్డు / గ్రామములో` (preliminary reading) | Ward or village; visible response space appears multiline | page 0: 04a `(445, 616, 55, 12)` and 04b `(111, 596, 60, 12)` | `Example ward` | Pending. Is this one field? What is the full multiline region and overflow behavior? |
 | `house-number` | `నెంబరు గల ఇంటిలో` (preliminary reading) | House number | page 0: x=265, y=596, w=135, h=12 | `12-3` | Pending. Confirm label, constraints and placement. |
 | `ration-card-number` | `గులాబీ / తెలుపు రేషన్ కార్డు` (preliminary reading) | Ration card number and/or card-type choice are unclear | page 0: x=215, y=576, w=115, h=12 | `TEST-000` | Pending. Is a number requested, a card type, both, or neither? |
 | `annual-income-figures` | `ఆదాయము సంవత్సరమునకు` (preliminary reading) | Annual income in figures | page 0: x=395, y=555, w=95, h=12 | `80000` | Pending. Confirm the period, household scope, required status and exact field boundary. |
@@ -95,9 +99,10 @@ form and are excluded from PDF diagnostics.
 2. Run `npm run test:telangana-local` and `npm run inspect-pdfs`; these check
    source identity/geometry and report extraction limitations, not field
    semantics.
-3. Open `/dev/readiness` to inspect the proposed-coordinate calibration lab,
-   or `/dev/telangana-demo` for the consent-gated fictional OCR/conversation
-   journey and synthetic fictional summary PDF.
+3. Use `/telangana-income-certificate-demo` for the fictional-only
+   watermarked preview. Developer calibration and diagnostic tools are only
+   available while running local Vite development (`/dev/readiness`,
+   `/dev/telangana-demo`).
 4. Compare the original, every red grid line and blue proposed box with a
    Telugu-reading reviewer. Verify that signatures/declaration stay
    untouched. Save reviewer findings outside source control until permissions

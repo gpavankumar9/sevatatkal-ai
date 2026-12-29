@@ -1,0 +1,459 @@
+import { expect, test, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { PDFDocument } from 'pdf-lib'
+
+const sourcePdf = join(process.cwd(), 'local-forms', 'IncomeGeneralApplicationForm.pdf')
+
+type MockSpeechWindow = Window & {
+  __incomeDemoSpeech: {
+    recognitionStarts: number
+    emit: (transcript: string) => void
+  }
+}
+
+async function enterDemo(page: Page, language: 'en-US' | 'te-IN' = 'en-US'): Promise<void> {
+  await page.goto('/dev/telangana-income-certificate-demo')
+  await expect(page.getByRole('heading', { name: 'Telangana Income Certificate' })).toBeVisible()
+  await page.getByRole('radio', { name: /Telangana Income Certificate/ }).check()
+  await page.getByLabel('Conversation language').selectOption(language)
+  await page.getByLabel(language === 'en-US' ? 'Select the original Telangana PDF' : 'అసలు తెలంగాణ PDF‌ను ఎంచుకోండి').setInputFiles(sourcePdf)
+  await expect(page.getByText(language === 'en-US' ? 'Original source verified in this browser. It remains local.' : 'అసలు మూలాన్ని ఈ బ్రౌజర్‌లో ధృవీకరించాం. ఇది పరికరంలోనే ఉంటుంది.')).toBeVisible()
+  await page.getByRole('checkbox', { name: language === 'en-US' ? /I will use fictional values only/ : /కల్పిత విలువలనే ఉపయోగిస్తాను/ }).check()
+  await page.getByRole('button', { name: language === 'en-US' ? 'Continue to demonstration' : 'నమూనాకు కొనసాగండి' }).click()
+}
+
+async function enterPublicDemo(page: Page, language: 'en-US' | 'te-IN' = 'en-US'): Promise<void> {
+  const telugu = language === 'te-IN'
+  await page.goto(`/telangana-income-certificate-demo?lang=${language}`)
+  await expect(page.getByRole('heading', { name: telugu ? 'తెలంగాణ ఆదాయ ధ్రువపత్రం' : 'Telangana Income Certificate' })).toBeVisible()
+  await page.getByLabel(telugu ? 'సంభాషణ భాష' : 'Conversation language').selectOption(language)
+  await page.getByLabel(telugu ? 'అసలు తెలంగాణ PDF‌ను ఎంచుకోండి' : 'Select the original Telangana PDF').setInputFiles(sourcePdf)
+  await expect(page.getByText(telugu ? 'అసలు మూలాన్ని ఈ బ్రౌజర్‌లో ధృవీకరించాం. ఇది పరికరంలోనే ఉంటుంది.' : 'Original source verified in this browser. It remains local.')).toBeVisible()
+  await page.getByRole('checkbox', { name: telugu ? /కల్పిత విలువలనే ఉపయోగిస్తాను/ : /I will use fictional values only/ }).check()
+  await page.getByRole('button', { name: telugu ? 'నమూనాకు కొనసాగండి' : 'Continue to demonstration' }).click()
+}
+
+function answerForPrompt(prompt: string, scenario: 'all-positive' | 'zero' = 'all-positive'): string | null {
+  if (prompt.includes('form does not establish whose gender')) return 'Woman'
+  if (prompt.includes('date of birth')) return '14-02-1992'
+  if (prompt.includes('locality')) return 'Fictional locality'
+  if (prompt.includes('district')) return 'Fictional district'
+  if (prompt.includes('pin code')) return '123456'
+  if (prompt.includes('name of the parent making the declaration')) return 'Fictional declaring parent'
+  if (prompt.includes('name of the person named as the beneficiary')) return 'Fictional beneficiary'
+  if (prompt.includes('mandal')) return 'Fictional mandal'
+  if (prompt.includes('ward or village')) return 'Fictional village'
+  if (prompt.includes('house number')) return '12-3'
+  if (prompt.includes('ration card number')) return 'TEST-000'
+  if (prompt.includes('pink or white')) return 'Pink'
+  if (prompt.includes('certificate needed for')) return 'Fictional evaluation'
+  if (prompt.includes('land or buildings? answer yes or no')) return scenario === 'all-positive' ? 'yes' : 'no'
+  if (prompt.includes('income from land or buildings')) return '20000'
+  if (prompt.includes('annual income from a business? answer yes or no')) return scenario === 'all-positive' ? 'yes' : 'no'
+  if (prompt.includes('kind of business')) return 'Fictional grocery shop'
+  if (prompt.includes('annual business income')) return '15000'
+  if (prompt.includes('combined salary income in the printed category? answer yes or no')) return scenario === 'all-positive' ? 'yes' : 'no'
+  if (prompt.includes('combined annual salary income')) return '30000'
+  if (prompt.includes('daily-wage work? answer yes or no')) return scenario === 'all-positive' ? 'yes' : 'no'
+  if (prompt.includes('what daily-wage work')) return 'Fictional farm work'
+  if (prompt.includes('annual income from daily-wage work')) return '15000'
+  if (prompt.includes('another source? answer yes or no')) return scenario === 'all-positive' ? 'yes' : 'no'
+  if (prompt.includes('source of this other income')) return 'Fictional tailoring'
+  if (prompt.includes('annual income from other sources')) return '5000'
+  return null
+}
+
+function teluguAnswerForPrompt(prompt: string, scenario: 'all-positive' | 'zero' = 'all-positive'): string | null {
+  if (prompt.includes('లింగ వివరము')) return 'మహిళ'
+  if (prompt.includes('పుట్టిన తే')) return '14-02-1992'
+  if (prompt.includes('లబ్ధిదారుగా పేర్కొన్న')) return 'Fictional beneficiary'
+  if (prompt.includes('తండ్రి లేదా తల్లి పేరు')) return 'Fictional declaring parent'
+  if (prompt.includes('ప్రాంతం') || prompt.includes('గుర్తింపు స్థలం')) return 'Fictional locality'
+  if (prompt.includes('జిల్లా')) return 'Fictional district'
+  if (prompt.includes('పిన్ కోడ్')) return '123456'
+  if (prompt.includes('మండలం')) return 'Fictional mandal'
+  if (prompt.includes('వార్డు లేదా గ్రామం')) return 'Fictional village'
+  if (prompt.includes('ఇంటి నంబర్')) return '12-3'
+  if (prompt.includes('రేషన్ కార్డు నంబర్')) return 'TEST-000'
+  if (prompt.includes('గులాబీ') || prompt.includes('పింక్') || prompt.includes('తెలుపు కార్డు')) return 'గులాబీ'
+  if (prompt.includes('ధ్రువపత్రం') && prompt.includes('ప్రయోజనం')) return 'Fictional evaluation'
+  if (prompt.includes('అవును లేదా కాదు')) return scenario === 'all-positive' ? 'అవును' : 'కాదు'
+  if (prompt.includes('ఏ వ్యాపారం')) return 'Fictional grocery shop'
+  if (prompt.includes('ఏ రోజు కూలి పని')) return 'Fictional farm work'
+  if (prompt.includes('ఇతర ఆదాయానికి మూలం')) return 'Fictional tailoring'
+  if (prompt.includes('ఇతర వనరుల నుండి వార్షిక ఆదాయం')) return '5000'
+  if (prompt.includes('భూమి లేదా భవనాల నుండి వార్షిక ఆదాయం')) return '20000'
+  if (prompt.includes('వ్యాపారం ద్వారా వార్షిక ఆదాయం')) return '15000'
+  if (prompt.includes('కలిపిన') && prompt.includes('జీతం ఆదాయం')) return '30000'
+  if (prompt.includes('రోజువారీ కూలి పని ద్వారా వార్షిక ఆదాయం')) return '15000'
+  if (prompt.includes('ఇతర వనరు ద్వారా వార్షిక ఆదాయం')) return '5000'
+  return null
+}
+
+async function answerCurrentTextQuestion(page: Page, scenario: 'all-positive' | 'zero' = 'all-positive'): Promise<string> {
+  const question = page.locator('.current-question h2')
+  const prompt = (await question.innerText()).toLowerCase()
+  const answer = answerForPrompt(prompt, scenario)
+  if (answer === null) throw new Error(`Missing fictional answer for question: ${prompt}`)
+  const choices = page.getByRole('group', { name: 'Your answer', exact: true })
+  if (await choices.count()) await choices.getByRole('radio', { name: new RegExp(`^${answer}$`, 'i') }).check()
+  else await page.getByLabel('Your answer').fill(answer)
+  await page.getByRole('button', { name: 'Continue' }).click()
+  return prompt
+}
+
+async function completeTextQuestions(page: Page, scenario: 'all-positive' | 'zero' = 'all-positive'): Promise<void> {
+  for (let count = 0; count < 40; count++) {
+    if (!await page.locator('.current-question h2').count()) break
+    await answerCurrentTextQuestion(page, scenario)
+  }
+  await expect(page.getByRole('heading', { name: 'Review your answers' })).toBeVisible()
+}
+
+async function confirmAndDownload(page: Page, language: 'en-US' | 'te-IN' = 'en-US'): Promise<string[]> {
+  const telugu = language === 'te-IN'
+  await page.getByRole('button', { name: telugu ? 'సమీక్షించిన కల్పిత సమాధానాలను నిర్ధారించండి' : 'Confirm reviewed fictional answers' }).click()
+  const output = page.getByRole('region', { name: telugu ? 'వాటర్‌మార్క్ అసలు ఫారమ్ నమూనా' : 'Watermarked original-form demonstration' })
+  await expect(output).toBeVisible()
+  await expect(output).toContainText(telugu ? 'రేషన్ కార్డు రకం' : 'Ration card type')
+  await expect(output).toContainText(telugu ? 'ఇతర ఆదాయ వనరు వివరాలు' : 'Other income source description')
+  await output.getByRole('checkbox').check()
+  await output.getByRole('button', { name: telugu ? 'వాటర్‌మార్క్ నమూనా PDF సృష్టించండి' : 'Generate watermarked demonstration PDF' }).click()
+  await expect(output.locator('p[aria-live="polite"]')).toContainText(telugu ? 'వాటర్‌మార్క్ నమూనా PDF సిద్ధంగా ఉంది' : 'Watermarked demonstration PDF is ready', { timeout: 30_000 })
+  await expect(output.getByRole('link', { name: telugu ? 'PDF డౌన్‌లోడ్ చేయండి' : 'Download PDF' })).toBeVisible()
+  const downloadPromise = page.waitForEvent('download')
+  await output.getByRole('link', { name: telugu ? 'PDF డౌన్‌లోడ్ చేయండి' : 'Download PDF' }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toContain('DEMONSTRATION-DRAFT-NOT-FOR-SUBMISSION')
+  const stream = await download.createReadStream()
+  if (!stream) throw new Error('The watermarked PDF download did not produce a readable file.')
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
+  const pdf = await PDFDocument.load(Buffer.concat(chunks))
+  expect(pdf.getPageCount()).toBe(1)
+  expect(pdf.getForm().getFields()).toHaveLength(0)
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const parsed = await getDocument({ data: new Uint8Array(Buffer.concat(chunks)), useSystemFonts: true }).promise
+  const items = (await (await parsed.getPage(1)).getTextContent()).items
+    .filter((item) => 'str' in item)
+    .map((item) => 'str' in item ? item.str : '')
+  expect(items).toContain('DEMONSTRATION DRAFT — NOT FOR SUBMISSION')
+  expect(items).not.toContain('01')
+  return items
+}
+
+test('OCR-assisted journey associates a fictional document with the declaring parent and generates the clean original PDF', async ({ page }) => {
+  test.setTimeout(300_000)
+  test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
+  await enterDemo(page)
+  await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
+  await expect(page.getByRole('heading', { name: 'Scan or upload a sample document' })).toBeVisible()
+  await page.locator('.public-document-primary-sample').getByRole('button', { name: 'Use this sample' }).click()
+  const extract = page.getByRole('button', { name: 'Extract and review fields' })
+  await expect(extract).toBeDisabled()
+  await page.getByRole('radio', { name: /The declaring parent/ }).check()
+  await extract.click()
+  await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 240_000 })
+  await page.getByRole('button', { name: 'Accept reviewed information and continue' }).click()
+  await expect(page.locator('.current-question h2')).toBeVisible()
+  expect((await page.locator('.current-question h2').innerText()).toLowerCase()).not.toContain('gender')
+  expect((await page.locator('.current-question h2').innerText()).toLowerCase()).not.toContain('date of birth')
+
+  await completeTextQuestions(page)
+  await expect(page.getByLabel('Declaring parent name')).toHaveValue('Fictional declaring parent')
+  await expect(page.getByLabel('Named beneficiary name')).toHaveValue('Fictional beneficiary')
+  await expect(page.getByLabel('Annual income in figures')).toHaveValue('85000')
+  await expect(page.getByLabel('Annual income in words')).toHaveValue('ఎనభై ఐదు వేల రూపాయలు')
+  await expect(page.getByLabel('Calculated total of income categories')).toHaveValue('85000')
+  await expect(page.getByText(/Names are asked separately and are never inferred from OCR/)).toBeVisible()
+  const items = await confirmAndDownload(page)
+  expect(items).toContain('85,000')
+  expect(items).toContain('Fictional declaring parent')
+  expect(items).toContain('Fictional beneficiary')
+})
+
+test('beneficiary document OCR is not assigned to the declaring parent', async ({ page }) => {
+  test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
+  await enterDemo(page)
+  await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
+  await page.locator('.public-document-primary-sample').getByRole('button', { name: 'Use this sample' }).click()
+  await page.getByRole('radio', { name: /The named beneficiary/ }).check()
+  await page.getByRole('button', { name: 'Extract and review fields' }).click()
+  await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 240_000 })
+  await expect(page.locator('p.public-document-status')).toContainText('Text found, but no supported details matched.')
+  await page.getByRole('button', { name: 'Continue without document' }).click()
+  await expect(page.locator('.current-question h2')).toContainText('gender')
+})
+
+test('text-only mobile journey skips optional questions and omits unanswered or unmapped fields', async ({ page }) => {
+  test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enterDemo(page)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.getByRole('button', { name: 'Type answers' }).click()
+  await page.getByRole('button', { name: 'Skip optional question' }).click()
+  await page.getByRole('button', { name: 'Skip optional question' }).click()
+  await completeTextQuestions(page, 'zero')
+  await expect(page.locator('.current-question h2')).toHaveCount(0)
+  await expect(page.getByLabel('Calculated total of income categories')).toHaveValue('0')
+  await expect(page.getByLabel('Annual income in figures')).toHaveValue('0')
+  await expect(page.getByLabel('Annual income in words')).toHaveValue('సున్నా రూపాయలు')
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  const items = await confirmAndDownload(page)
+  expect(items).toContain('0')
+})
+
+test('public fictional preview supports mobile PDF preview, overflow correction, download retry and reset', async ({ page }) => {
+  test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
+  test.setTimeout(240_000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enterPublicDemo(page)
+  await expect(page.getByText('Fictional prototype only. Field meanings and candidate PDF placements remain unverified. No government application or submission is available.')).toBeVisible()
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.getByRole('button', { name: 'Type answers' }).click()
+  await completeTextQuestions(page)
+
+  await page.getByLabel('Declaring parent name').fill('Fictional applicant '.repeat(30))
+  await page.getByRole('button', { name: 'Confirm reviewed fictional answers' }).click()
+  const output = page.getByRole('region', { name: 'Watermarked original-form demonstration' })
+  await output.getByRole('checkbox').check()
+  await output.getByRole('button', { name: 'Generate watermarked demonstration PDF' }).click()
+  await expect(output.getByRole('alert')).toContainText('exceeds the mapped area')
+  await expect(output.getByRole('button', { name: 'Retry PDF generation' })).toBeVisible()
+  await expect(output.getByRole('link', { name: 'Download PDF' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Edit answer' }).click()
+  await page.getByLabel('Declaring parent name').fill('Fictional applicant')
+  await page.getByRole('button', { name: 'Confirm reviewed fictional answers' }).click()
+  await output.getByRole('checkbox').check()
+  await output.getByRole('button', { name: 'Generate watermarked demonstration PDF' }).click()
+  await expect(output.locator('iframe')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 })
+  const frame = await output.locator('iframe').boundingBox()
+  expect(frame).not.toBeNull()
+  expect(frame!.x).toBeGreaterThanOrEqual(0)
+  expect(frame!.x + frame!.width).toBeLessThanOrEqual(390)
+  await expect(output.getByRole('link', { name: 'Open PDF' })).toHaveAttribute('href', /^blob:/)
+  const downloadPromise = page.waitForEvent('download')
+  await output.getByRole('link', { name: 'Download PDF' }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toContain('DEMONSTRATION-DRAFT-NOT-FOR-SUBMISSION')
+
+  await page.getByRole('button', { name: 'Reset sample' }).click()
+  await expect(page.getByRole('heading', { name: 'Telangana Income Certificate' })).toBeVisible()
+  await expect(page.getByLabel('Select the original Telangana PDF')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: /I will use fictional values only/ })).not.toBeChecked()
+  await expect(page.getByRole('button', { name: 'Continue to demonstration' })).toBeDisabled()
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+})
+
+test('voice-only journey completes with browser recognition and no document scan', async ({ page }) => {
+  test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
+  await page.addInitScript(() => {
+    type RecognitionResult = Event & { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }
+    type RecognitionMock = {
+      lang: string
+      onstart: (() => void) | null
+      onresult: ((event: RecognitionResult) => void) | null
+    }
+    const host = window as MockSpeechWindow
+    host.__incomeDemoSpeech = {
+      recognitionStarts: 0,
+      emit: (transcript) => {
+        const recognition = (window as MockSpeechWindow & { __activeRecognition?: RecognitionMock }).__activeRecognition
+        const result = Object.assign([{ transcript }], { isFinal: true })
+        recognition?.onresult?.({ results: [result] } as RecognitionResult)
+      },
+    }
+    class MockRecognition {
+      lang = ''
+      onstart: (() => void) | null = null
+      onresult: ((event: RecognitionResult) => void) | null = null
+      onerror: ((event: Event & { error: string }) => void) | null = null
+      onend: (() => void) | null = null
+      constructor() {
+        Object.defineProperty(host, '__activeRecognition', { configurable: true, value: this })
+      }
+      start() {
+        host.__incomeDemoSpeech.recognitionStarts++
+        this.onstart?.()
+      }
+      stop() { this.onend?.() }
+      abort() { this.onend?.() }
+    }
+    class MockUtterance {
+      lang = ''
+      voice: SpeechSynthesisVoice | null = null
+      onstart: ((event: SpeechSynthesisEvent) => void) | null = null
+      onend: ((event: SpeechSynthesisEvent) => void) | null = null
+      onerror: ((event: SpeechSynthesisErrorEvent) => void) | null = null
+      constructor(public text: string) {}
+    }
+    const synthesis = {
+      getVoices: () => [{ name: 'Fictional English', lang: 'en-US', voiceURI: 'fictional-en', localService: true, default: true }],
+      cancel: () => undefined,
+      speak: (utterance: MockUtterance) => window.setTimeout(() => {
+        utterance.onstart?.(new Event('start') as SpeechSynthesisEvent)
+        utterance.onend?.(new Event('end') as SpeechSynthesisEvent)
+      }, 0),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      speaking: false,
+      pending: false,
+      paused: false,
+      pause: () => undefined,
+      resume: () => undefined,
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: MockRecognition })
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: MockUtterance })
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synthesis })
+  })
+
+  await enterDemo(page)
+  await page.getByRole('button', { name: 'Start voice conversation' }).click()
+  for (let count = 0; count < 40; count++) {
+    const question = page.locator('.current-question h2')
+    if (!await question.count()) break
+    const prompt = (await question.innerText()).toLowerCase()
+    const answer = answerForPrompt(prompt, 'zero')
+    if (answer === null) throw new Error(`Missing fictional voice answer for question: ${prompt}`)
+    await expect.poll(() => page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.recognitionStarts), { timeout: 15_000 }).toBeGreaterThan(count)
+    await page.evaluate((transcript) => (window as MockSpeechWindow).__incomeDemoSpeech.emit(transcript), answer)
+    await expect.poll(async () => {
+      const current = page.locator('.current-question h2')
+      return await current.count() === 0 || (await current.innerText()).toLowerCase() !== prompt
+    }).toBe(true)
+  }
+  await expect(page.getByRole('heading', { name: 'Review your answers' })).toBeVisible()
+  await expect(page.getByLabel('Annual income in figures')).toHaveValue('0')
+  await confirmAndDownload(page)
+})
+
+test('Telugu voice-only journey uses localized answers and retains the watermarked original PDF', async ({ page }) => {
+  test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
+  await page.addInitScript(() => {
+    type RecognitionResult = Event & { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }
+    type RecognitionMock = {
+      lang: string
+      onstart: (() => void) | null
+      onresult: ((event: RecognitionResult) => void) | null
+    }
+    const host = window as MockSpeechWindow
+    host.__incomeDemoSpeech = {
+      recognitionStarts: 0,
+      emit: (transcript) => {
+        const recognition = (window as MockSpeechWindow & { __activeRecognition?: RecognitionMock }).__activeRecognition
+        const result = Object.assign([{ transcript }], { isFinal: true })
+        recognition?.onresult?.({ results: [result] } as RecognitionResult)
+      },
+    }
+    class MockRecognition {
+      lang = ''
+      onstart: (() => void) | null = null
+      onresult: ((event: RecognitionResult) => void) | null = null
+      onerror: ((event: Event & { error: string }) => void) | null = null
+      onend: (() => void) | null = null
+      constructor() {
+        Object.defineProperty(host, '__activeRecognition', { configurable: true, value: this })
+      }
+      start() {
+        host.__incomeDemoSpeech.recognitionStarts++
+        document.documentElement.dataset.recognitionLanguage = this.lang
+        this.onstart?.()
+      }
+      stop() { this.onend?.() }
+      abort() { this.onend?.() }
+    }
+    class MockUtterance {
+      lang = ''
+      voice: SpeechSynthesisVoice | null = null
+      onstart: ((event: SpeechSynthesisEvent) => void) | null = null
+      onend: ((event: SpeechSynthesisEvent) => void) | null = null
+      onerror: ((event: SpeechSynthesisErrorEvent) => void) | null = null
+      constructor(public text: string) {}
+    }
+    const synthesis = {
+      getVoices: () => [{ name: 'Fictional English', lang: 'en-US', voiceURI: 'fictional-en', localService: true, default: true }],
+      cancel: () => undefined,
+      speak: (utterance: MockUtterance) => window.setTimeout(() => {
+        utterance.onstart?.(new Event('start') as SpeechSynthesisEvent)
+        utterance.onend?.(new Event('end') as SpeechSynthesisEvent)
+      }, 0),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      speaking: false,
+      pending: false,
+      paused: false,
+      pause: () => undefined,
+      resume: () => undefined,
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: MockRecognition })
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: MockUtterance })
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synthesis })
+  })
+
+  await enterDemo(page, 'te-IN')
+  await page.getByRole('button', { name: 'వాయిస్ సంభాషణ ప్రారంభించండి' }).click()
+  await expect(page.locator('.current-question h2')).toHaveAttribute('lang', 'te-IN')
+  for (let count = 0; count < 40; count++) {
+    const question = page.locator('.current-question h2')
+    if (!await question.count()) break
+    const prompt = await question.innerText()
+    const answer = teluguAnswerForPrompt(prompt)
+    if (answer === null) throw new Error(`Missing fictional Telugu voice answer for question: ${prompt}`)
+    await expect.poll(() => page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.recognitionStarts), { timeout: 15_000 }).toBeGreaterThan(count)
+    await expect.poll(() => page.locator('html').getAttribute('data-recognition-language')).toBe('te-IN')
+    await page.evaluate((transcript) => (window as MockSpeechWindow).__incomeDemoSpeech.emit(transcript), answer)
+    await expect.poll(async () => {
+      const current = page.locator('.current-question h2')
+      return await current.count() === 0 || (await current.innerText()) !== prompt
+    }).toBe(true)
+  }
+  await expect(page.getByRole('heading', { name: 'మీ సమాధానాలను పరిశీలించండి' })).toBeVisible()
+  await expect(page.getByLabel('వార్షిక ఆదాయం అంకెలలో')).toHaveValue('85000')
+  await expect(page.getByLabel('వార్షిక ఆదాయం అక్షరాలలో')).toHaveValue('ఎనభై ఐదు వేల రూపాయలు')
+  await confirmAndDownload(page, 'te-IN')
+})
+
+test('income validation rejects invalid currency and PDF generation refuses overflowing text', async ({ page }) => {
+  test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
+  await enterDemo(page)
+  await page.getByRole('button', { name: 'Type answers' }).click()
+  await page.getByRole('button', { name: 'Skip optional question' }).click()
+  await page.getByRole('button', { name: 'Skip optional question' }).click()
+
+  for (let count = 0; count < 40; count++) {
+    const question = page.locator('.current-question h2')
+    if (!await question.count()) break
+    const prompt = (await question.innerText()).toLowerCase()
+    if (prompt.includes('land or buildings? answer yes or no')) {
+      await page.getByRole('group', { name: 'Your answer', exact: true }).getByRole('radio', { name: 'Yes' }).check()
+      await page.getByRole('button', { name: 'Continue' }).click()
+      continue
+    }
+    if (prompt.includes('income from land or buildings')) {
+      await page.getByLabel('Your answer').fill('1.2')
+      await page.getByRole('button', { name: 'Continue' }).click()
+      await expect(page.locator('.conversation-status')).toContainText('could not reliably understand that amount')
+      await expect(page.locator('.current-question h2')).toContainText('income from land or buildings')
+      await page.getByLabel('Your answer').fill('0')
+      await page.getByRole('button', { name: 'Continue' }).click()
+      continue
+    }
+    const answer = answerForPrompt(prompt, 'zero')
+    if (answer === null) throw new Error(`Missing fictional answer for question: ${prompt}`)
+    const choices = page.getByRole('group', { name: 'Your answer', exact: true })
+    if (await choices.count()) await choices.getByRole('radio', { name: new RegExp(`^${answer}$`, 'i') }).check()
+    else await page.getByLabel('Your answer').fill(answer)
+    await page.getByRole('button', { name: 'Continue' }).click()
+  }
+  await expect(page.getByRole('heading', { name: 'Review your answers' })).toBeVisible()
+  await page.getByLabel('Declaring parent name').fill('Fictional applicant '.repeat(30))
+  await page.getByRole('button', { name: 'Confirm reviewed fictional answers' }).click()
+  const output = page.getByRole('region', { name: 'Watermarked original-form demonstration' })
+  await output.getByRole('checkbox').check()
+  await output.getByRole('button', { name: 'Generate watermarked demonstration PDF' }).click()
+  await expect(output.getByRole('alert')).toContainText('exceeds the mapped area')
+  await expect(output.getByRole('link', { name: 'Download PDF' })).toHaveCount(0)
+})

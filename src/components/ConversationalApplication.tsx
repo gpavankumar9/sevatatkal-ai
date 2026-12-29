@@ -25,7 +25,7 @@ import { BrowserRecognitionAdapter, BrowserSynthesisAdapter, type SpeechDiagnost
 import { LocalAudioPlaybackAdapter } from '../speech/local-audio'
 import { QuestionPlaybackController } from '../speech/question-playback'
 import { fictionalDemoTemplate } from '../templates/demo'
-import { DocumentCapture } from './DocumentCapture'
+import { DocumentCapture, type DocumentAssociationPolicy } from './DocumentCapture'
 
 const languageNames: Record<InterfaceLanguage, string> = {
   'en-US': 'English',
@@ -88,7 +88,10 @@ export function ConversationalApplication({
   documentLanguageNote,
   confirmLabel,
   reviewGroups,
+  documentAssociation,
+  reviewNotice,
   onConfirmationChange,
+  onReset,
 }: {
   conversationLanguage: InterfaceLanguage
   registerLanguageUpdater: (updater: ((language: InterfaceLanguage) => void) | null) => void
@@ -99,7 +102,10 @@ export function ConversationalApplication({
   documentLanguageNote?: LocalizedText
   confirmLabel?: LocalizedText
   reviewGroups?: readonly ReviewGroup[]
+  documentAssociation?: Partial<Record<InterfaceLanguage, DocumentAssociationPolicy>>
+  reviewNotice?: LocalizedText
   onConfirmationChange?: (confirmation: ApplicationConfirmation | null) => void
+  onReset?: () => void
 }) {
   const initialLanguage = template.interactionLanguages.includes(conversationLanguage)
     ? conversationLanguage
@@ -707,6 +713,7 @@ export function ConversationalApplication({
       completionSeconds: null,
     })
     setStatus(sessionCopy[sessionRef.current.conversationLanguage].statusReady)
+    onReset?.()
   }
 
   function confirmSample() {
@@ -800,6 +807,7 @@ export function ConversationalApplication({
           sessionId={session.sessionId}
           getCurrentSessionId={() => sessionRef.current.sessionId}
           fieldStates={session.fieldStates}
+          documentAssociation={documentAssociation}
           onAccept={acceptReviewedDocumentValues}
           onContinueWithoutDocument={continueWithoutDocument}
         />
@@ -822,6 +830,7 @@ export function ConversationalApplication({
           <h1 id="conversation-title">{session.phase === 'review' ? copy.reviewTitle : session.phase === 'confirmed' ? copy.confirmedTitle : localizedText(session.template.title, session.conversationLanguage)}</h1>
           <p><strong>{copy.documentLanguage}:</strong> {languageNames[session.documentLanguage]}. {visibleDocumentLanguageNote}</p>
           {session.phase === 'review' && <p>{copy.reviewIntro}</p>}
+          {session.phase === 'review' && reviewNotice && <StatusMessage>{localizedText(reviewNotice, session.conversationLanguage)}</StatusMessage>}
           {answerFeedback && <StatusMessage>{answerFeedback}</StatusMessage>}
         </header>
 

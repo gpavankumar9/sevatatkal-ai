@@ -3,9 +3,9 @@ import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 const fixtures = [
-  { name: 'English fictional sample', sampleTitle: 'English fictional information card', title: 'Meera Example', completion: 'Text recognition complete.' },
-  { name: 'Telugu fictional sample', sampleTitle: 'Telugu fictional information card', title: 'Meera Example', completion: 'Text recognition complete.' },
-  { name: 'Hindi fictional sample', sampleTitle: 'Hindi fictional information card', title: 'Meera Example', completion: 'Text recognition complete.' },
+  { name: 'English fictional sample', sampleTitle: 'English fictional information card', title: 'Meera Example', completion: 'Text recognition complete.', activeLanguages: 'eng' },
+  { name: 'Telugu fictional sample', sampleTitle: 'Telugu fictional information card', title: 'Meera Example', completion: 'Text recognition complete.', activeLanguages: 'eng + tel' },
+  { name: 'Hindi fictional sample', sampleTitle: 'Hindi fictional information card', title: 'Meera Example', completion: 'Text recognition complete.', activeLanguages: 'eng + hin' },
 ] as const
 
 async function loadFictionalSample(page: import('@playwright/test').Page, title: string): Promise<void> {
@@ -46,6 +46,7 @@ for (const fixture of fixtures) {
     await loadFictionalSample(page, fixture.sampleTitle)
     await expect(page.locator('.public-document-status').first()).toContainText('Sample ready.', { timeout: 30_000 })
     await expect(page.getByRole('img', { name: 'Selected fictional document image preview' })).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('.public-document-active-languages')).toContainText(fixture.activeLanguages)
     await page.getByRole('button', { name: 'Extract and review fields' }).click()
     await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 240_000 })
     await expect(page.locator('.public-document-status').getByRole('status')).toContainText(fixture.completion)
@@ -55,6 +56,16 @@ for (const fixture of fixtures) {
 
     await expect(page.getByLabel(/Date of birth Edit reviewed value/).first()).toHaveValue('14-02-1992')
     await expect(page.getByLabel(/Gender Edit reviewed value/).first()).toHaveValue('Woman')
+    const dateReview = page.getByLabel(/Date of birth Edit reviewed value/).first()
+    const dateSource = await dateReview.locator('xpath=../..').locator('small').textContent()
+    await dateReview.fill('15-02-1992')
+    await expect(dateReview.locator('xpath=../..').locator('small')).toHaveText(dateSource ?? '')
+    await dateReview.fill('14-02-1992')
+    const genderReview = page.getByLabel(/Gender Edit reviewed value/).first()
+    const genderSource = await genderReview.locator('xpath=../..').locator('small').textContent()
+    await genderReview.fill('Man')
+    await expect(genderReview.locator('xpath=../..').locator('small')).toHaveText(genderSource ?? '')
+    await genderReview.fill('Woman')
     if (fixture.name === 'Telugu fictional sample') {
       const nameGroup = page.getByRole('group', { name: 'Full name', exact: true })
       const sourceChoices = nameGroup.getByRole('radio', { name: 'Choose this value' })

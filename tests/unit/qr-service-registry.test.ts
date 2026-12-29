@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildServiceStartUrl,
   getTrustedPosterOrigin,
+  initialQrLanguage,
   qrServiceRegistry,
   resolveQrEntry,
 } from '../../src/qr/qr-service-registry'
@@ -9,7 +10,8 @@ import {
 describe('QR service registry', () => {
   it('keeps the fictional demo available and registered government forms information-only', () => {
     expect(qrServiceRegistry.find((service) => service.id === 'demo')?.availability).toBe('available')
-    const governmentServices = qrServiceRegistry.filter((service) => service.id !== 'demo')
+    const governmentServices = qrServiceRegistry.filter((service) =>
+      service.id !== 'demo' && service.id !== 'telangana-income-certificate-demo')
     expect(governmentServices).toHaveLength(3)
     expect(governmentServices.every((service) => service.availability === 'information-only')).toBe(true)
     expect(governmentServices.every((service) => service.destinationRoute.startsWith('/forms/'))).toBe(true)
@@ -32,6 +34,19 @@ describe('QR service registry', () => {
     expect([...destination.searchParams.entries()]).toEqual([['lang', 'te-IN']])
     expect(destination.href).not.toMatch(/aadhaar|applicant|phone|session|redirect/iu)
     expect(() => buildServiceStartUrl('missing', 'en-US', 'https://services.example')).toThrow('Unknown QR service')
+  })
+
+  it('creates a language-specific QR destination for the fictional Telangana preview', () => {
+    const destination = new URL(buildServiceStartUrl('telangana-income-certificate-demo', 'te-IN', 'https://services.example'))
+    expect(destination.pathname).toBe('/telangana-income-certificate-demo')
+    expect([...destination.searchParams.entries()]).toEqual([['lang', 'te-IN']])
+    expect(initialQrLanguage(destination.pathname, destination.search)).toBe('te-IN')
+    expect(resolveQrEntry('telangana-income-certificate-demo', '?lang=hi-IN').error).toBe('unsupported-language')
+    expect(qrServiceRegistry.find((service) => service.id === 'telangana-income-certificate-demo')).toMatchObject({
+      availability: 'available',
+      entryRoute: '/telangana-income-certificate-demo',
+      supportedLanguages: ['en-US', 'te-IN'],
+    })
   })
 
   it('accepts only HTTPS deployment origins or loopback origins', () => {

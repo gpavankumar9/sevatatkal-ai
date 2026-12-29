@@ -87,9 +87,14 @@ describe('bounded spoken amount normalization', () => {
     expect(normalizePinCode('zero zero five')).toBeNull()
   })
 
-  it('provides only explicit reviewed amount-in-words suggestions', () => {
+  it('generates reviewable Telugu annual-income words and preserves other-language suggestions', () => {
     expect(suggestIncomeWords(80000, 'te-IN')).toBe('ఎనభై వేల రూపాయలు')
     expect(suggestIncomeWords(10000, 'hi-IN')).toBe('दस हजार रुपये')
-    expect(suggestIncomeWords(85000, 'te-IN')).toBeNull()
+    const generated = suggestIncomeWords(123456, 'te-IN')
+    expect(generated).toBe('ఒక లక్ష ఇరవై మూడు వేల నాలుగు వందల యాభై ఆరు రూపాయలు')
+    expect(normalizeIncomeWords(generated ?? '')).toEqual({ status: 'numeric', value: 123456 })
+    expect(normalizeIncomeWords(suggestIncomeWords(50_000_000, 'te-IN') ?? '')).toEqual({ status: 'numeric', value: 50_000_000 })
+    expect(suggestIncomeWords(-1, 'te-IN')).toBeNull()
+    expect(suggestIncomeWords(1_000_000_000, 'te-IN')).toBeNull()
   })
 })

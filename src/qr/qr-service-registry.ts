@@ -8,9 +8,11 @@ export interface QrService {
   name: Readonly<Record<InterfaceLanguage, string>>
   jurisdiction: string
   description: Readonly<Record<InterfaceLanguage, string>>
+  posterInstructions?: Readonly<Record<InterfaceLanguage, readonly string[]>>
   supportedLanguages: readonly InterfaceLanguage[]
   availability: QrServiceAvailability
   destinationRoute: string
+  entryRoute?: string
 }
 
 const demoService: QrService = {
@@ -31,6 +33,42 @@ const demoService: QrService = {
   destinationRoute: '/apply/demo',
 }
 
+const telanganaIncomeCertificateDemoService: QrService = {
+  id: 'telangana-income-certificate-demo',
+  name: {
+    'en-US': 'Telangana Income Certificate — fictional preview',
+    'te-IN': 'తెలంగాణ ఆదాయ ధ్రువపత్రం — కల్పిత నమూనా',
+    'hi-IN': 'तेलंगाना आय प्रमाणपत्र — काल्पनिक पूर्वावलोकन',
+  },
+  jurisdiction: 'Telangana, India · independent prototype',
+  description: {
+    'en-US': 'A watermarked, fictional-only preview using the original form. Not a government application or submission service.',
+    'te-IN': 'అసలు ఫారమ్‌తో వాటర్‌మార్క్ కలిగిన కల్పిత నమూనా. ఇది ప్రభుత్వ దరఖాస్తు లేదా సమర్పణ సేవ కాదు.',
+    'hi-IN': 'मूल फॉर्म का काल्पनिक, वॉटरमार्क वाला पूर्वावलोकन। यह सरकारी आवेदन या जमा करने की सेवा नहीं है।',
+  },
+  posterInstructions: {
+    'en-US': [
+      'Scan with your phone camera and choose English or Telugu.',
+      'Download the original PDF from the official source link, then select that local file.',
+      'Use fictional data only; review omissions and the watermark before downloading.',
+    ],
+    'te-IN': [
+      'ఫోన్ కెమెరాతో స్కాన్ చేసి ఇంగ్లీష్ లేదా తెలుగు ఎంచుకోండి.',
+      'అధికారిక మూల లింక్‌ నుంచి అసలు PDF‌ను డౌన్‌లోడ్ చేసి, పరికరంలోని ఫైల్‌ను ఎంచుకోండి.',
+      'కల్పిత సమాచారమే వాడండి; డౌన్‌లోడ్‌కు ముందు వదిలిన ఫీల్డ్‌లు, వాటర్‌మార్క్ చూడండి.',
+    ],
+    'hi-IN': [
+      'फोन कैमरे से स्कैन करें और अंग्रेज़ी या तेलुगु चुनें।',
+      'आधिकारिक स्रोत लिंक से मूल PDF डाउनलोड करें, फिर डिवाइस की फ़ाइल चुनें।',
+      'केवल काल्पनिक जानकारी उपयोग करें; डाउनलोड से पहले छोड़े गए फ़ील्ड और वॉटरमार्क देखें।',
+    ],
+  },
+  supportedLanguages: ['en-US', 'te-IN'],
+  availability: 'available',
+  destinationRoute: '/telangana-income-certificate-demo',
+  entryRoute: '/telangana-income-certificate-demo',
+}
+
 const governmentServices: readonly QrService[] = formTemplateRegistry.map((template) => ({
   id: template.templateId,
   name: {
@@ -49,7 +87,7 @@ const governmentServices: readonly QrService[] = formTemplateRegistry.map((templ
   destinationRoute: `/forms/${template.templateId}`,
 }))
 
-export const qrServiceRegistry: readonly QrService[] = [demoService, ...governmentServices]
+export const qrServiceRegistry: readonly QrService[] = [demoService, telanganaIncomeCertificateDemoService, ...governmentServices]
 
 export type QrEntryError = 'unknown-service' | 'unsupported-language' | 'unsupported-parameters'
 
@@ -115,14 +153,18 @@ export function buildServiceStartUrl(
     throw new Error(`Service ${serviceId} does not support ${language}.`)
   }
   const origin = validateOrigin(trustedOrigin)
-  const url = new URL(`/start/${encodeURIComponent(service.id)}`, origin)
+  const url = new URL(service.entryRoute ?? `/start/${encodeURIComponent(service.id)}`, origin)
   url.searchParams.set('lang', language)
   return url.toString()
 }
 
 export function initialQrLanguage(pathname: string, query: string): InterfaceLanguage {
-  if (!pathname.startsWith('/start/')) return 'en-US'
-  const serviceId = pathname.slice('/start/'.length).split('/')[0]
+  const serviceId = pathname === '/telangana-income-certificate-demo'
+    ? 'telangana-income-certificate-demo'
+    : pathname.startsWith('/start/')
+      ? pathname.slice('/start/'.length).split('/')[0]
+      : null
+  if (!serviceId) return 'en-US'
   const result = resolveQrEntry(serviceId, query)
   return result.error ? 'en-US' : result.language ?? 'en-US'
 }

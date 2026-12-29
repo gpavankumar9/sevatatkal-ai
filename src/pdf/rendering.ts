@@ -1,4 +1,16 @@
 import fontkit from '@pdf-lib/fontkit'
+import { fitTextIntoRegions, type PdfTextRegion } from './text-fitting'
+
+export interface TextOverlayRegion extends PdfTextRegion {
+  alignment: 'left' | 'center' | 'right'
+}
+
+async function canvasPng(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((result) => result ? resolve(result) : reject(new Error('Could not render the text overlay.')), 'image/png')
+  })
+  return new Uint8Array(await blob.arrayBuffer())
+}
 
 export async function createTextOverlayRenderer() {
   if (typeof document === 'undefined' || !('fonts' in document) || typeof FontFace === 'undefined') throw new Error('This browser cannot load the required Noto fonts.')
@@ -16,66 +28,58 @@ export async function createTextOverlayRenderer() {
     document.fonts.add(await face.load())
   }
 
-  return async function renderTextOverlay(text: string, label: string, width: number, height: number, fontSize: number, alignment: 'left' | 'center' | 'right'): Promise<Uint8Array> {
+  const renderTextOverlayRegions = async (
+    text: string,
+    label: string,
+    regions: readonly TextOverlayRegion[],
+    fontSize: number,
+  ): Promise<Uint8Array[]> => {
     for (const character of text) {
       const codePoint = character.codePointAt(0)!
       if (codePoint === 0x200c || codePoint === 0x200d) continue
       if (!fonts.some((font) => font.hasGlyphForCodePoint(codePoint))) throw new Error(`${label} contains a character not supported by the bundled fonts.`)
     }
-    const scale = 3
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.ceil(width * scale)
-    canvas.height = Math.ceil(height * scale)
-    const context = canvas.getContext('2d')
-    if (!context) throw new Error('Canvas text rendering is unavailable in this browser.')
-    context.scale(scale, scale)
-    context.textBaseline = 'alphabetic'
-    const availableWidth = width - 8
-    const paragraphs = text.trim().split(/\s+/u)
-    if (!text.trim() || availableWidth <= 0 || height <= 0) throw new Error(`${label} has no usable text area.`)
 
-    let fitted: { lines: string[]; size: number; lineHeight: number } | null = null
-    const minimumSize = Math.max(4, Math.min(fontSize, 6))
-    for (let size = fontSize; size >= minimumSize; size -= 0.5) {
-      context.font = `${size}px SevaTatkalTelugu, SevaTatkalDevanagari, SevaTatkalNoto`
-      const lines: string[] = []
-      let line = ''
-      let canFit = true
-      for (const word of paragraphs) {
-        if (context.measureText(word).width > availableWidth) {
-          canFit = false
-          break
-        }
-        const proposed = line ? `${line} ${word}` : word
-        if (line && context.measureText(proposed).width > availableWidth) {
-          lines.push(line)
-          line = word
-        } else {
-          line = proposed
-        }
-      }
-      if (!canFit) continue
-      if (line) lines.push(line)
-      const lineHeight = size * 1.25
-      if (lines.length * lineHeight <= height - 4) {
-        fitted = { lines, size, lineHeight }
-        break
-      }
+    const measurementCanvas = document.createElement('canvas')
+    const measurementContext = measurementCanvas.getContext('2d')
+    if (!measurementContext) throw new Error('Canvas text rendering is unavailable in this browser.')
+    const measure = (value: string, size: number) => {
+      measurementContext.font = `${size}px SevaTatkalTelugu, SevaTatkalDevanagari, SevaTatkalNoto`
+      return measurementContext.measureText(value).width
     }
+    const fitted = fitTextIntoRegions(text, regions, fontSize, measure)
     if (!fitted) throw new Error(`${label} is too long to fit. Shorten it before generating the PDF.`)
 
-    context.font = `${fitted.size}px SevaTatkalTelugu, SevaTatkalDevanagari, SevaTatkalNoto`
-    const totalHeight = fitted.lines.length * fitted.lineHeight
-    const firstBaseline = (height - totalHeight) / 2 + fitted.size * 0.9
-    context.fillStyle = '#142d3d'
-    fitted.lines.forEach((line, index) => {
-      const lineWidth = context.measureText(line).width
-      const offset = alignment === 'center' ? (availableWidth - lineWidth) / 2 : alignment === 'right' ? availableWidth - lineWidth : 0
-      context.fillText(line, 4 + offset, firstBaseline + index * fitted.lineHeight)
-    })
-    const blob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob((result) => result ? resolve(result) : reject(new Error('Could not render the text overlay.')), 'image/png')
-    })
-    return new Uint8Array(await blob.arrayBuffer())
+    const scale = 4
+    return Promise.all(regions.map(async (region, index) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.ceil(region.width * scale)
+      canvas.height = Math.ceil(region.height * scale)
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('Canvas text rendering is unavailable in this browser.')
+      context.scale(scale, scale)
+      context.textBaseline = 'alphabetic'
+      context.font = `${fitted.fontSize}px SevaTatkalTelugu, SevaTatkalDevanagari, SevaTatkalNoto`
+      context.fillStyle = '#142d3d'
+      const lines = fitted.linesByRegion[index]!
+      const totalHeight = lines.length * fitted.lineHeight
+      const firstBaseline = (region.height - totalHeight) / 2 + fitted.fontSize * 0.9
+      const availableWidth = region.width - 8
+      lines.forEach((line, lineIndex) => {
+        const lineWidth = context.measureText(line).width
+        const offset = region.alignment === 'center' ? (availableWidth - lineWidth) / 2 : region.alignment === 'right' ? availableWidth - lineWidth : 0
+        context.fillText(line, 4 + offset, firstBaseline + lineIndex * fitted.lineHeight)
+      })
+      return canvasPng(canvas)
+    }))
   }
+
+  return Object.assign(
+    async (text: string, label: string, width: number, height: number, fontSize: number, alignment: 'left' | 'center' | 'right'): Promise<Uint8Array> => {
+      const [image] = await renderTextOverlayRegions(text, label, [{ width, height, alignment }], fontSize)
+      if (!image) throw new Error(`${label} has no usable text area.`)
+      return image
+    },
+    { renderRegions: renderTextOverlayRegions },
+  )
 }

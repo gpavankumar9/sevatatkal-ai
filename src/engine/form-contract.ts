@@ -4,6 +4,7 @@ const language = z.enum(['en-US', 'te-IN', 'hi-IN'])
 const translation = z.object({ 'en-US': z.string().min(1), 'te-IN': z.string().min(1) })
 const page = z.object({ width: z.number().positive(), height: z.number().positive(), rotation: z.number().int() })
 const box = z.object({ pageIndex: z.number().int().nonnegative(), x: z.number().nonnegative(), y: z.number().nonnegative(), width: z.number().positive(), height: z.number().positive(), fontSize: z.number().positive() })
+const textBox = box.extend({ alignment: z.enum(['left', 'center', 'right']) })
 const incomeCategoryFieldIds = z.object({
   landAndBuildings: z.string().min(1),
   business: z.string().min(1),
@@ -12,7 +13,8 @@ const incomeCategoryFieldIds = z.object({
   other: z.string().min(1),
 })
 const mapping = z.discriminatedUnion('kind', [
-  box.extend({ kind: z.literal('coordinate'), alignment: z.enum(['left', 'center', 'right']), format: z.enum(['text', 'checkbox']).optional(), status: z.enum(['pending', 'verified']) }),
+  textBox.extend({ kind: z.literal('coordinate'), format: z.enum(['text', 'checkbox']).optional(), status: z.enum(['pending', 'verified']) }),
+  z.object({ kind: z.literal('coordinate-multiline'), segments: z.array(textBox).min(2), status: z.enum(['pending', 'verified']) }),
   z.object({ kind: z.literal('coordinate-choice'), options: z.array(box.extend({ value: z.string().min(1) })).min(1), status: z.enum(['pending', 'verified']) }),
   z.object({ kind: z.literal('acroform'), name: z.string().min(1), fontSize: z.number().positive().optional(), status: z.enum(['pending', 'verified']) }),
 ])
@@ -37,6 +39,11 @@ export const completeTemplateSchema = z.object({
     categoryFieldIds: incomeCategoryFieldIds,
     declaredFieldId: z.string().min(1),
     calculatedTotalFieldId: z.string().min(1),
+  }).optional(),
+  incomeWordsConsistency: z.object({
+    amountFieldId: z.string().min(1),
+    wordsFieldId: z.string().min(1),
+    languages: z.array(language).min(1),
   }).optional(),
   dateAgeConsistency: z.object({
     dateOfBirthFieldId: z.string().min(1),
@@ -89,7 +96,10 @@ export const completeTemplateSchema = z.object({
     for (const condition of field.conditions ?? []) {
       if ((condition.operator === 'present' || condition.operator === 'positive') === (condition.value !== undefined)) issue('Invalid conditional value')
     }
-    if (field.mapping && !['applicant', 'conditional'].includes(field.classification)) issue('Protected field cannot be mapped')
+    if (field.mapping && !['applicant', 'conditional'].includes(field.classification)
+      && !(field.classification === 'calculated' && field.type === 'calculated')) {
+      issue('Protected field cannot be mapped')
+    }
     if (field.dateKind && field.type !== 'date') issue('Date-of-birth semantics require a date field')
     if (field.mapping?.kind === 'acroform') {
       if (acroNames.has(field.mapping.name)) issue('Duplicate AcroForm mapping')
@@ -97,13 +107,30 @@ export const completeTemplateSchema = z.object({
       if (field.mapping.status === 'verified' && !['boolean', 'single-choice'].includes(field.type) && !field.mapping.fontSize) issue('Verified text field requires a font size')
       if (field.type === 'single-choice' && !field.choices) issue('Choice mapping requires configured choices')
     }
-    const boxes = field.mapping?.kind === 'coordinate' ? [field.mapping] : field.mapping?.kind === 'coordinate-choice' ? field.mapping.options : []
+    const boxes = field.mapping?.kind === 'coordinate'
+      ? [field.mapping]
+      : field.mapping?.kind === 'coordinate-multiline'
+        ? field.mapping.segments
+        : field.mapping?.kind === 'coordinate-choice' ? field.mapping.options : []
     for (const m of boxes) {
       const target = template.pages[m.pageIndex]
       if (!target) issue('Invalid page index')
       else if (m.x + m.width > target.width || m.y + m.height > target.height) issue('Mapping outside page')
     }
     if (field.mapping?.kind === 'coordinate' && (field.mapping.format === 'checkbox') !== (field.type === 'boolean')) issue('Checkbox mappings require boolean fields')
+    if (field.mapping?.kind === 'coordinate-multiline') {
+      const { segments } = field.mapping
+      if (segments.some((segment) => segment.pageIndex !== segments[0]?.pageIndex)) issue('Multiline coordinate segments must be on the same page')
+      for (let first = 0; first < segments.length; first += 1) {
+        for (let second = first + 1; second < segments.length; second += 1) {
+          const a = segments[first]
+          const b = segments[second]
+          if (a && b && a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y) {
+            issue('Multiline coordinate segments must not overlap')
+          }
+        }
+      }
+    }
     if (field.mapping?.kind === 'coordinate-choice') {
       const values = field.mapping.options.map((option) => option.value)
       const choices = field.choices
@@ -138,6 +165,14 @@ export const completeTemplateSchema = z.object({
     const categories = Object.values(config.categoryFieldIds)
     if (new Set(categories).size !== categories.length || categories.includes(config.declaredFieldId) || categories.includes(config.calculatedTotalFieldId) || config.declaredFieldId === config.calculatedTotalFieldId) {
       ctx.addIssue({ code: 'custom', message: 'Income reconciliation fields must be distinct', path: ['incomeReconciliation'] })
+    }
+    if (template.incomeWordsConsistency) {
+      const config = template.incomeWordsConsistency
+      const amount = fields.get(config.amountFieldId)
+      const words = fields.get(config.wordsFieldId)
+      if (!amount || amount.type !== 'currency') ctx.addIssue({ code: 'custom', message: 'Income words consistency requires a currency amount field', path: ['incomeWordsConsistency'] })
+      if (!words || words.type !== 'text') ctx.addIssue({ code: 'custom', message: 'Income words consistency requires a text words field', path: ['incomeWordsConsistency'] })
+      if (config.amountFieldId === config.wordsFieldId) ctx.addIssue({ code: 'custom', message: 'Income amount and words fields must be distinct', path: ['incomeWordsConsistency'] })
     }
     for (const fieldId of [...categories, config.declaredFieldId]) {
       const field = fields.get(fieldId)

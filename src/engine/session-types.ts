@@ -65,6 +65,7 @@ export interface ConversationTemplate {
   documentLanguage: InterfaceLanguage
   dateFormat: RegionalDateFormat
   currencyCode?: string
+  autoCalculateDeclaredIncome?: boolean
   interactionLanguages: readonly InterfaceLanguage[]
   fields: readonly ConversationFieldDefinition[]
   incomeReconciliation?: IncomeReconciliationConfig

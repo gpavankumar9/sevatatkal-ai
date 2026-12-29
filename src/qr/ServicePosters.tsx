@@ -34,6 +34,7 @@ export function ServicePostersPage({ language }: { language: InterfaceLanguage }
   const [generatedQr, setGeneratedQr] = useState<GeneratedQr | null>(null)
   const [actionStatus, setActionStatus] = useState('')
   const copy = qrCopy[language].posters
+  const posterCopy = qrCopy[posterLanguage].posters
   const service = qrServiceRegistry.find((item) => item.id === serviceId) ?? qrServiceRegistry[0]
   const generationKey = `${service.id}:${posterLanguage}`
   const currentQr = generatedQr?.key === generationKey ? generatedQr : null
@@ -122,26 +123,26 @@ export function ServicePostersPage({ language }: { language: InterfaceLanguage }
           <p role="status" aria-live="polite">{actionStatus || (!qrImage && !generationError ? copy.generationStatus : '')}</p>
         </section>
 
-        <article className="poster-sheet" aria-label={`${copy.preview}: ${service.name[language]}`}>
+        <article className="poster-sheet" aria-label={`${posterCopy.preview}: ${service.name[posterLanguage]}`}>
           <div className="poster-brand"><span className="poster-mark" aria-hidden="true">S</span><strong>SevaTatkal AI</strong></div>
           <p className="poster-tagline">Scan. Speak. Apply.</p>
           <p className="poster-mission">Simplifying paperwork. Empowering every citizen.</p>
           <div className="poster-service">
             <p>{service.jurisdiction}</p>
-            <h2>{service.name[language]}</h2>
-            <p>{service.description[language]}</p>
+            <h2>{service.name[posterLanguage]}</h2>
+            <p>{service.description[posterLanguage]}</p>
           </div>
-          {service.availability === 'information-only' && <p className="poster-pending">{copy.pending}</p>}
+          {service.availability === 'information-only' && <p className="poster-pending">{posterCopy.pending}</p>}
           <div className="poster-qr-frame">
             {qrImage
-              ? <img src={qrImage} alt={`${copy.qrAlt}: ${service.name[language]}`} />
-              : <span role="status">{copy.generationStatus}</span>}
+              ?               <img src={qrImage} alt={`${posterCopy.qrAlt}: ${service.name[posterLanguage]}`} />
+              : <span role="status">{posterCopy.generationStatus}</span>}
           </div>
-          <h3>{copy.instructionsHeading}</h3>
-          <ol>{copy.instructions.map((instruction) => <li key={instruction}>{instruction}</li>)}</ol>
-          <p className="poster-languages"><strong>{copy.supportedLanguages}:</strong> {service.supportedLanguages.map((item) => languageNames[item]).join(', ')}</p>
-          {destination && <p className="poster-destination"><strong>{copy.destination}:</strong> <a href={destination}>{destination}</a></p>}
-          <p className="poster-disclaimer">{copy.independentDisclaimer}</p>
+          <h3>{posterCopy.instructionsHeading}</h3>
+          <ol>{(service.posterInstructions?.[posterLanguage] ?? posterCopy.instructions).map((instruction) => <li key={instruction}>{instruction}</li>)}</ol>
+          <p className="poster-languages"><strong>{posterCopy.supportedLanguages}:</strong> {service.supportedLanguages.map((item) => languageNames[item]).join(', ')}</p>
+          {destination && <p className="poster-destination"><strong>{posterCopy.destination}:</strong> <a href={destination}>{destination}</a></p>}
+          <p className="poster-disclaimer">{posterCopy.independentDisclaimer}</p>
         </article>
       </div>
     </div>

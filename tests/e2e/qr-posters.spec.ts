@@ -125,3 +125,25 @@ test('poster generates a decodable QR, copies and downloads it, and prints only 
   expect(accessibility.violations).toEqual([])
   await page.screenshot({ path: testInfo.outputPath('sevatatkal-service-poster-mobile.png'), fullPage: true })
 })
+
+test('Telangana Income Certificate poster targets the public fictional preview in the selected language', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await page.goto('/service-posters')
+  await page.locator('.poster-controls select').nth(0).selectOption('telangana-income-certificate-demo')
+  await page.locator('.poster-controls select').nth(1).selectOption('te-IN')
+
+  const destination = await page.locator('.poster-destination a').textContent()
+  expect(destination).toBe(new URL('/telangana-income-certificate-demo?lang=te-IN', page.url()).toString())
+  await expect(page.getByText('అధికారిక మూల లింక్‌ నుంచి అసలు PDF‌ను డౌన్‌లోడ్ చేసి, పరికరంలోని ఫైల్‌ను ఎంచుకోండి.')).toBeVisible()
+
+  await page.goto(destination!)
+  await expect(page.locator('html')).toHaveAttribute('lang', 'te-IN')
+  await expect(page.getByRole('heading', { name: 'తెలంగాణ ఆదాయ ధ్రువపత్రం' })).toBeVisible()
+  await expect(page.getByText('ఇది ప్రభుత్వ సేవ కాదు; ఏదీ సమర్పించలేరు.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'అధికారిక మూలం నుంచి అసలు PDF‌ను డౌన్‌లోడ్ చేయండి' })).toHaveAttribute(
+    'href',
+    'https://ccla.telangana.gov.in/pdf/downloadForms/7.Income%20General%20Application%20Form.pdf',
+  )
+  await expect(page.getByLabel('అసలు తెలంగాణ PDF‌ను ఎంచుకోండి')).toBeVisible()
+  await expect(page.locator('input[type="file"]')).toHaveAttribute('accept', '.pdf,application/pdf')
+})

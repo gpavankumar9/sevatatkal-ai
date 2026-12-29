@@ -27,11 +27,13 @@ const spokenNumbers: Readonly<Record<string, number>> = {
   'ఇరవై': 20, 'ముప్పై': 30, 'నలభై': 40, 'యాభై': 50, 'అరవై': 60, 'డెబ్బై': 70, 'ఎనభై': 80, 'తొంభై': 90,
 }
 
-const scales: Readonly<Record<string, 'hundred' | 'thousand' | 'lakh'>> = {
+const scales: Readonly<Record<string, 'hundred' | 'thousand' | 'lakh' | 'crore'>> = {
   hundred: 'hundred',
   thousand: 'thousand',
   lakh: 'lakh',
   lac: 'lakh',
+  crore: 'crore',
+  crores: 'crore',
   सौ: 'hundred',
   हजार: 'thousand',
   लाख: 'lakh',
@@ -43,6 +45,10 @@ const scales: Readonly<Record<string, 'hundred' | 'thousand' | 'lakh'>> = {
   లక్ష: 'lakh',
   లక్షలు: 'lakh',
   లక్షల: 'lakh',
+  వెయ్యి: 'thousand',
+  కోటి: 'crore',
+  కోట్లు: 'crore',
+  కోట్ల: 'crore',
 }
 
 const digitValues: Readonly<Record<string, number>> = {
@@ -114,6 +120,57 @@ const supportedIncomeWordSuggestions: Readonly<Record<InterfaceLanguage, Readonl
   },
 }
 
+const teluguSmallNumbers = [
+  'సున్నా', 'ఒకటి', 'రెండు', 'మూడు', 'నాలుగు', 'ఐదు', 'ఆరు', 'ఏడు', 'ఎనిమిది', 'తొమ్మిది',
+  'పది', 'పదకొండు', 'పన్నెండు', 'పదమూడు', 'పద్నాలుగు', 'పదిహేను', 'పదహారు', 'పదిహేడు', 'పద్దెనిమిది', 'పంతొమ్మిది',
+]
+const teluguTens = ['', '', 'ఇరవై', 'ముప్పై', 'నలభై', 'యాభై', 'అరవై', 'డెబ్బై', 'ఎనభై', 'తొంభై']
+
+function teluguUnderHundred(value: number): string {
+  if (value < 20) return teluguSmallNumbers[value]!
+  const tens = Math.floor(value / 10)
+  const remainder = value % 10
+  return remainder ? `${teluguTens[tens]} ${teluguSmallNumbers[remainder]}` : teluguTens[tens]!
+}
+
+function teluguUnderThousand(value: number): string {
+  const hundreds = Math.floor(value / 100)
+  const remainder = value % 100
+  const parts: string[] = []
+  if (hundreds) parts.push(hundreds === 1 ? 'వంద' : `${teluguUnderHundred(hundreds)} వందల`)
+  if (remainder) parts.push(teluguUnderHundred(remainder))
+  return parts.join(' ')
+}
+
+function teluguIndianGroup(value: number, singular: string, plural: string): string {
+  return value === 1 ? `ఒక ${singular}` : `${teluguUnderThousand(value)} ${plural}`
+}
+
+function suggestTeluguIncomeWords(amount: number): string | null {
+  if (!Number.isSafeInteger(amount) || amount < 0 || amount > 999_999_999) return null
+  if (amount === 0) return 'సున్నా రూపాయలు'
+
+  let remainder = amount
+  const parts: string[] = []
+  const crore = Math.floor(remainder / 10_000_000)
+  if (crore) {
+    parts.push(teluguIndianGroup(crore, 'కోటి', 'కోట్ల'))
+    remainder %= 10_000_000
+  }
+  const lakh = Math.floor(remainder / 100_000)
+  if (lakh) {
+    parts.push(teluguIndianGroup(lakh, 'లక్ష', 'లక్షల'))
+    remainder %= 100_000
+  }
+  const thousand = Math.floor(remainder / 1_000)
+  if (thousand) {
+    parts.push(teluguIndianGroup(thousand, 'వెయ్యి', 'వేల'))
+    remainder %= 1_000
+  }
+  if (remainder) parts.push(teluguUnderThousand(remainder))
+  return `${parts.join(' ')} రూపాయలు`
+}
+
 function stripCurrency(input: string): string {
   let cleaned = normalizeIndianDigits(input.normalize('NFKC').trim())
     .replace(/^(?:₹|INR\b|Rs\.?)\s*/iu, '')
@@ -147,8 +204,8 @@ function parseNumberPhrase(input: string): number | null {
   let total = 0n
   let group = 0n
   let previousNumber: number | null = null
-  let previousScale: 'hundred' | 'thousand' | 'lakh' | null = null
-  let largestScale = 3
+  let previousScale: 'hundred' | 'thousand' | 'lakh' | 'crore' | null = null
+  let largestScale = 4
 
   for (const token of tokens) {
     const wordValue = spokenNumbers[token]
@@ -178,10 +235,10 @@ function parseNumberPhrase(input: string): number | null {
       if (previousScale === 'hundred' || group > 99n) return null
       group *= 100n
     } else {
-      const rank = scale === 'lakh' ? 2 : 1
+      const rank = scale === 'crore' ? 3 : scale === 'lakh' ? 2 : 1
       if (rank >= largestScale) return null
       largestScale = rank
-      total += group * (scale === 'lakh' ? 100000n : 1000n)
+      total += group * (scale === 'crore' ? 10000000n : scale === 'lakh' ? 100000n : 1000n)
       group = 0n
     }
     previousNumber = null
@@ -228,6 +285,7 @@ export function normalizeIncomeWords(input: string, _languages?: readonly Interf
 }
 
 export function suggestIncomeWords(amount: number, language: InterfaceLanguage): string | null {
+  if (language === 'te-IN') return suggestTeluguIncomeWords(amount)
   return supportedIncomeWordSuggestions[language][amount] ?? null
 }
 

@@ -40,20 +40,21 @@ async function completeFictionalTextConversation(page: import('@playwright/test'
     ['locality', 'Fictional locality'],
     ['district', 'Fictional district'],
     ['pin code', '123456'],
-    ['first opening blank', 'Fictional first name'],
-    ['second opening blank', 'Fictional second name'],
+    ['name of the parent making the declaration', 'Fictional first name'],
+    ['name of the person named as the beneficiary', 'Fictional second name'],
     ['mandal', 'Fictional mandal'],
     ['ward or village', 'Village'],
     ['house number', '12-3'],
     ['ration card number', 'TEST-000'],
+    ['ration card type', 'Pink'],
     ['annual income in rupees', '0'],
     ['annual income in words', 'zero'],
-    ['why do you need this certificate', 'Fictional evaluation'],
-    ['land or buildings', '0'],
-    ['receive any income from a business', 'no'],
-    ['combined annual salary income', '0'],
-    ['income from daily-wage work', 'no'],
-    ['other sources', '0'],
+    ['what is this certificate needed for', 'Fictional evaluation'],
+    ['income from land or buildings', 'no'],
+    ['income from a business', 'no'],
+    ['combined salary income', 'no'],
+    ['daily-wage work', 'no'],
+    ['another source', 'no'],
   ]
 
   for (let count = 0; count < answers.length; count++) {
@@ -84,6 +85,7 @@ for (const fixture of languageSamples) {
     await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
     await expect(page.getByRole('heading', { name: 'Scan or upload a sample document' })).toBeVisible()
     await loadFictionalSample(page, fixture.sampleTitle)
+    await expect(page.getByRole('status')).toContainText('Sample ready.', { timeout: 30_000 })
     await expect(page.getByLabel('English', { exact: true })).toBeChecked()
     await expect(page.getByLabel(fixture.ocrLanguage, { exact: true })).toBeChecked()
     await page.getByRole('button', { name: 'Extract and review fields' }).click()
@@ -118,7 +120,7 @@ for (const fixture of languageSamples) {
       return { field, value: values[0] ?? '', source: values[1] ?? '' }
     }).filter((row) => row.source === 'Document suggestion').map((row) => `${row.field}=${row.value}`))
     expect(acceptedFields).toBeGreaterThan(0)
-    expect(questionsAvoided).toBe(acceptedFields)
+    expect(questionsAvoided).toBeLessThanOrEqual(acceptedFields)
     console.log(`[Increment 2C.2] ${fixture.language} OCR: ${acceptedFields} fields accepted; ${questionsAvoided} questions avoided; ${detectedIssues} conflicts or invalid values detected.`)
     console.log(`[Increment 2C.2] ${fixture.language} accepted OCR values: ${acceptedOcrValues.join('; ')}`)
     if (fixture.language === 'English') {

@@ -18,7 +18,7 @@ import {
 import { parseIncomeAmount, reconcileAnnualIncome } from '../../src/engine/income-reconciliation'
 import type { ConversationTemplate, ValueCandidate } from '../../src/engine/session-types'
 import { fictionalDemoTemplate } from '../../src/templates/demo'
-import { createTelanganaConversationDemoTemplate } from '../../src/templates/telangana/conversation-demo'
+import { createTelanganaConversationDemoTemplate, createTelanganaIncomeJourneyTemplate } from '../../src/templates/telangana/conversation-demo'
 import { telanganaIncomeTemplate } from '../../src/templates/telangana/income-certificate'
 
 const telanganaConversationDemoTemplate = createTelanganaConversationDemoTemplate(telanganaIncomeTemplate)
@@ -359,11 +359,46 @@ describe('application session engine', () => {
     expect(isFieldApplicable(telanganaConversationDemoTemplate.fields.find((field) => field.id === 'business-description')!, session.fieldStates)).toBe(true)
   })
 
+  it('uses explicit demo-only applicability controls for all five income categories', () => {
+    let session = createApplicationSession(telanganaConversationDemoTemplate, 'te-IN')
+    for (const [presenceId, amountId] of [
+      ['land-income-present', 'land-building-income'],
+      ['business-income-present', 'business-income'],
+      ['salary-income-present', 'salary-income'],
+      ['daily-wage-income-present', 'daily-wage-income'],
+      ['other-income-present', 'other-income'],
+    ]) {
+      session = updateSessionField(session, presenceId!, 'no')
+      const amount = telanganaConversationDemoTemplate.fields.find((field) => field.id === amountId)!
+      expect(isFieldApplicable(amount, session.fieldStates)).toBe(false)
+    }
+
+    session = updateSessionField(session, 'other-income-present', 'yes')
+    expect(isFieldApplicable(telanganaConversationDemoTemplate.fields.find((field) => field.id === 'other-income')!, session.fieldStates)).toBe(true)
+    expect(telanganaConversationDemoTemplate.fields.find((field) => field.id === 'other-income')?.required).toBe('required')
+    expect(telanganaConversationDemoTemplate.fields.find((field) => field.id === 'ration-card-type')?.required).toBe('optional')
+    expect(telanganaConversationDemoTemplate.fields.find((field) => field.id === 'gender')?.question['te-IN']).toContain('ఫారం స్పష్టం చేయదు')
+
+    session = updateSessionField(session, 'other-income', '100')
+    expect(isFieldApplicable(telanganaConversationDemoTemplate.fields.find((field) => field.id === 'other-income-description')!, session.fieldStates)).toBe(true)
+    expect(telanganaConversationDemoTemplate.fields.find((field) => field.id === 'other-income-description')?.required).toBe('optional')
+  })
+
+  it('suggests editable Telugu income words for amounts outside the fixed examples', () => {
+    const session = updateSessionField(createApplicationSession(telanganaConversationDemoTemplate, 'te-IN'), 'annual-income-figures', '123456')
+    expect(session.fieldStates['annual-income-words']).toMatchObject({
+      value: 'ఒక లక్ష ఇరవై మూడు వేల నాలుగు వందల యాభై ఆరు రూపాయలు',
+      provenance: 'calculated',
+      validation: { status: 'valid' },
+    })
+    expect(session.incomeWordsConsistency).toMatchObject({ status: 'ready', matchesAmount: true })
+  })
+
   it('rejects placeholder income descriptions but lets all positive categories be corrected in place', () => {
     const cases = [
       { amount: 'business-income', description: 'business-description', presence: 'business-income-present', replacement: 'దుకాణం అమ్మకాలు' },
       { amount: 'daily-wage-income', description: 'daily-wage-description', presence: 'daily-wage-income-present', replacement: 'వ్యవసాయ కూలి పని' },
-      { amount: 'other-income', description: 'other-income-description', presence: null, replacement: 'పొరుగు సేవలు' },
+      { amount: 'other-income', description: 'other-income-description', presence: 'other-income-present', replacement: 'పొరుగు సేవలు' },
     ] as const
     for (const item of cases) {
       const selectedIds = [item.presence, item.amount, item.description].filter((id): id is string => id !== null)
@@ -392,10 +427,11 @@ describe('application session engine', () => {
     const template: ConversationTemplate = {
       ...telanganaConversationDemoTemplate,
       templateId: 'income-description-placeholders',
-      fields: telanganaConversationDemoTemplate.fields.filter((field) => ['other-income', 'other-income-description'].includes(field.id)),
+      fields: telanganaConversationDemoTemplate.fields.filter((field) => ['other-income-present', 'other-income', 'other-income-description'].includes(field.id)),
       incomeReconciliation: undefined,
     }
     let session = createApplicationSession(template, 'en-US')
+    session = submitSessionAnswer(session, 'yes', 'manual-text')
     session = submitSessionAnswer(session, '20000', 'manual-text')
     for (const placeholder of ['no', 'none', 'N/A', '12345']) {
       session = submitSessionAnswer(session, placeholder, 'manual-text')
@@ -669,6 +705,53 @@ describe('application session engine', () => {
 })
 
 describe('income reconciliation', () => {
+  it('derives a Telugu annual total and words from the five confirmed income categories while preserving corrections', () => {
+    const template = createTelanganaIncomeJourneyTemplate(telanganaIncomeTemplate)
+    expect(template.fields.find((field) => field.id === 'ration-card-type')?.choiceLabels?.pink?.['te-IN']).toBe('గులాబీ')
+    const localizedChoice = updateSessionField(createApplicationSession(template, 'te-IN'), 'ration-card-type', 'గులాబీ')
+    expect(localizedChoice.fieldStates['ration-card-type']?.value).toBe('pink')
+    let session = createApplicationSession(template, 'en-US')
+    for (const [fieldId, value] of [
+      ['land-income-present', 'yes'],
+      ['business-income-present', 'yes'],
+      ['salary-income-present', 'yes'],
+      ['daily-wage-income-present', 'yes'],
+      ['other-income-present', 'yes'],
+      ['land-building-income', '20000'],
+      ['business-income', '15000'],
+      ['salary-income', '30000'],
+      ['daily-wage-income', '15000'],
+      ['other-income', '5000'],
+    ]) session = updateSessionField(session, fieldId, value)
+
+    expect(session.fieldStates['annual-income-figures']).toMatchObject({ value: '85000', provenance: 'calculated' })
+    expect(session.fieldStates['annual-income-words']).toMatchObject({ value: 'ఎనభై ఐదు వేల రూపాయలు', provenance: 'calculated' })
+    expect(session.fieldStates['income-total']?.value).toBe('85000')
+    expect(session.incomeReconciliation?.matchesDeclared).toBe(true)
+
+    session = updateSessionField(session, 'annual-income-figures', '90000')
+    expect(session.fieldStates['annual-income-figures']).toMatchObject({ value: '90000', provenance: 'manual-text' })
+    expect(session.incomeReconciliation?.matchesDeclared).toBe(false)
+    session = updateSessionField(session, 'annual-income-figures', '85000')
+    expect(session.incomeReconciliation?.matchesDeclared).toBe(true)
+  })
+
+  it('counts explicit no-income answers as zero and derives the zero amount words', () => {
+    const template = createTelanganaIncomeJourneyTemplate(telanganaIncomeTemplate)
+    let session = createApplicationSession(template, 'en-US')
+    for (const fieldId of [
+      'land-income-present',
+      'business-income-present',
+      'salary-income-present',
+      'daily-wage-income-present',
+      'other-income-present',
+    ]) session = updateSessionField(session, fieldId, 'no')
+
+    expect(session.fieldStates['annual-income-figures']).toMatchObject({ value: '0', provenance: 'calculated' })
+    expect(session.fieldStates['annual-income-words']?.value).toBe('సున్నా రూపాయలు')
+    expect(session.fieldStates['income-total']?.value).toBe('0')
+  })
+
   it('distinguishes missing from explicit zero and normalizes Indian digit groupings', () => {
     expect(parseIncomeAmount('')).toEqual({ status: 'missing', amount: null })
     expect(parseIncomeAmount('०')).toEqual({ status: 'valid', amount: 0 })

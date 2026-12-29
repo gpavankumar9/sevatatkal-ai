@@ -7,11 +7,11 @@
 - **Mission:** Simplifying paperwork. Empowering every citizen.
 - **Positioning:** Accessible public services through QR, voice and document intelligence.
 
-The tagline and positioning describe the direction of the product, not the current feature set. Allowlisted QR entry links and browser-generated posters are available for the fictional demo and three information-only service pages; the website does not scan QR codes itself. Browser-local OCR is available only in the fictional public demo and developer diagnostics; it is not connected to any real government application.
+The tagline and positioning describe the direction of the product, not the current feature set. Allowlisted QR entry links and browser-generated posters are available for the fictional demo, the Telangana fictional Income Certificate preview, and three information-only service pages; the website does not scan QR codes itself. Browser-local OCR is available only in fictional journeys and local developer diagnostics; it is not connected to any real government application.
 
 ## Current prototype
 
-The application includes a public shell, multilingual interface selection (English, Telugu and Hindi), a small form library, a fictional sample workflow, browser voice/text interaction, local diagnostic PDF tooling and safe QR service posters. The consent-gated `/dev/telangana-demo` exercises shared OCR, conversation, income reconciliation and review components with fictional values, and can generate a synthetic fictional summary PDF after confirmation. The separate `/dev/readiness` route provides calibration diagnostics. Neither route activates a public or government application workflow.
+The application includes a public shell, multilingual interface selection (English, Telugu and Hindi), a small form library, fictional sample workflows, browser voice/text interaction, local diagnostic PDF tooling and safe QR service posters. `/telangana-income-certificate-demo` is a public, fictional-only preview that reuses local OCR, conversation, review and watermarked original-form rendering. It requires the user to select the original PDF locally, keeps it in the browser, discloses unmapped fields and does not submit anything. All `/dev/*` routes are limited to local development and are disabled in hosted builds.
 
 ## Out of scope
 

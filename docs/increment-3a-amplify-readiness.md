@@ -17,7 +17,7 @@ The official AWS Amplify skill was installed through AWS Agent Toolkit, discover
 
 The top-level Gen 3 `spa_fallback` serves built files and client-side routes first, then serves `/index.html` for a path with no file extension. A missing file with an extension, for example `/assets/missing.js`, remains a genuine 404. Do not add a catch-all `routes` rewrite. A client route whose last segment contains a dot will not be handled by this fallback; no current SevaTatkal route requires one.
 
-The app's `/dev/*` routes are enabled in local Vite development and disabled in production by default. `VITE_ENABLE_DIAGNOSTICS=true` is an explicit build-time preview option; it is not authentication. Keep the public fictional journey at `/apply/demo` enabled. Do not set the flag in production. If it is enabled in a hosted preview, gate that Gen 3 environment with Amplify access control before sharing it.
+The app's `/dev/*` diagnostic routes are available only in local Vite development and are disabled in every hosted build; no environment variable enables them. Public fictional journeys, including `/apply/demo` and `/telangana-income-certificate-demo`, are separate from diagnostics and do not provide a government application or submission workflow.
 
 ## Important static-site response-header limitation
 
@@ -70,14 +70,7 @@ No deployment was made. When the owner approves creating an AWS app:
    aws amplifygen3 var set VITE_POSTER_PUBLIC_ORIGIN https://<stable-production-host> -e production
    ```
 
-6. To test diagnostic pages in preview, first ensure the preview environment is gated with Gen 3 access control and then set `VITE_ENABLE_DIAGNOSTICS=true` for that environment. Keep it unset or false for production:
-
-   ```sh
-   aws amplifygen3 var set VITE_ENABLE_DIAGNOSTICS true -e preview
-   aws amplifygen3 var unset VITE_ENABLE_DIAGNOSTICS -e production
-   ```
-
-   `var` changes take effect on the next deployment. An environment variable is not access control; do not make a diagnostics-enabled public preview.
+6. Developer diagnostics cannot be enabled in a hosted environment. Test those routes only with the local Vite development server; test the dedicated fictional preview separately at `/telangana-income-certificate-demo`.
 
 After a successful deployment, verify the **actual CLI-reported URL**:
 
@@ -103,15 +96,15 @@ Check the current pricing page and AWS account usage immediately before deployin
 - Same-origin Tesseract models, worker, and WASM remain in the Vite `dist` output.
 - Browser speech recognition/synthesis, English/Hindi/Telugu choices, and text input remain unchanged. Actual device/browser speech-provider behavior still needs manual verification.
 - QR entry and poster generation remain; deployed pages use their validated HTTPS current origin by default.
-- Synthetic fictional PDF generation remains in the explicitly enabled diagnostic journey and is covered in local production preview. No PDF coordinate proposals were edited.
-- The public `/apply/demo` remains; all government service entries remain information-only. No application submission, government integration, AWS backend, or external paid API was enabled.
-- All 21 Telangana PDF coordinate proposals are unchanged from baseline `6566a26`; local checksum/page geometry validation remains passing.
+- The dedicated `/telangana-income-certificate-demo` route is a fictional-only, watermarked preview. It requires the user to select the original PDF locally; that PDF is not bundled or uploaded. It cannot submit an application. No PDF coordinate proposal is considered verified.
+- The public `/apply/demo` remains; all real government application and submission workflows remain disabled. No government integration, AWS backend, or external paid API was enabled.
+- Historical baseline: 21 coordinate-bearing Telangana field proposals. Current candidate inventory: 22 mapped field IDs and 23 rectangles (04a/04b are segments of one field; `income-total` is a new candidate); all remain pending. Local checksum/page geometry validation remains passing.
 
 ## Test separation and validation
 
 - `npm run test:e2e:production` builds `dist` and tests only `tests/production-e2e` against Vite's production preview.
 - `npm run test:e2e:source` isolates `tests/e2e/telangana.spec.ts`, whose direct `/src/...` browser imports require the development server. The existing `npm run test:e2e` continues to run the full development suite.
-- To test the explicit diagnostic preview build locally, set `VITE_ENABLE_DIAGNOSTICS=true` during `npm run build`, set `EXPECT_DIAGNOSTICS=true`, and run `npx playwright test --config playwright.production.config.ts`. This uses fictional data only; rebuild without the flag before producing a normal production artifact.
+- Production-preview tests verify the public fictional preview route and ensure all `/dev/*` diagnostic routes remain unavailable. Local diagnostic routes can be checked with `npm run dev`.
 
 Recorded local validation:
 

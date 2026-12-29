@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { InterfaceLanguage } from '../i18n'
 import { localizedText } from '../engine/application-session'
-import { formatDateForDisplay } from '../engine/date-normalization'
+import { formatDateForDisplay, normalizeDateInput } from '../engine/date-normalization'
 import { genderChoiceLabels, normalizeGenderChoice } from '../engine/gender-normalization'
 import type { ConversationFieldState, ConversationTemplate, ValueCandidate } from '../engine/session-types'
 import { createDocumentFixture, documentFixtures, type DocumentFixtureId } from '../diagnostics/document-fixtures'
@@ -53,6 +53,7 @@ const copy = {
     advanced: 'Other samples and OCR settings',
     language: 'Document OCR language(s)',
     languageHelp: 'Choose the languages printed on the document.',
+    activeLanguages: 'Active OCR languages for this extraction',
     languageRequired: 'Keep at least one OCR language selected.',
     preview: 'Document preview',
     rotate: 'Rotate image',
@@ -147,6 +148,7 @@ const copy = {
     advanced: 'ఇతర నమూనాలు, OCR సెట్టింగులు',
     language: 'పత్ర OCR భాష(లు)',
     languageHelp: 'పత్రంపై ఉన్న భాషలను ఎంచుకోండి.',
+    activeLanguages: 'ఈ వెలికితీతకు ఉపయోగించే OCR భాషలు',
     languageRequired: 'కనీసం ఒక OCR భాషను ఎంచుకున్నట్టుగా ఉంచండి.',
     preview: 'పత్రం ప్రివ్యూ',
     rotate: 'చిత్రాన్ని తిప్పండి',
@@ -241,6 +243,7 @@ const copy = {
     advanced: 'अन्य नमूने और OCR सेटिंग',
     language: 'दस्तावेज़ OCR भाषा(एँ)',
     languageHelp: 'दस्तावेज़ पर मौजूद भाषाएँ चुनें।',
+    activeLanguages: 'इस निष्कर्षण के लिए सक्रिय OCR भाषाएँ',
     languageRequired: 'कम से कम एक OCR भाषा चुनी हुई रखें।',
     preview: 'दस्तावेज़ पूर्वावलोकन',
     rotate: 'छवि घुमाएँ',
@@ -341,9 +344,21 @@ interface DocumentCaptureProps {
   sessionId: string
   getCurrentSessionId: () => string
   fieldStates: Readonly<Record<string, ConversationFieldState>>
+  documentAssociation?: Partial<Record<InterfaceLanguage, DocumentAssociationPolicy>>
   onAccept: (candidates: readonly ValueCandidate[], replaceExistingFieldIds: readonly string[], details: { conflictCount: number; invalidCount: number }) => void
   onContinueWithoutDocument: () => void
 }
+
+export interface DocumentAssociationPolicy {
+  prompt: string
+  declaringParent: string
+  beneficiary: string
+  uncertain: string
+  privacyNote: string
+  required: string
+}
+
+type DocumentSubject = 'declaring-parent' | 'beneficiary' | 'uncertain'
 
 function messageFor(error: unknown, language: InterfaceLanguage): string {
   const text = copy[language]
@@ -379,8 +394,16 @@ function groupByField(candidates: readonly MappedDocumentCandidate[]): Map<strin
   return groups
 }
 
-function displayReviewValue(field: ConversationTemplate['fields'][number], value: string, language: InterfaceLanguage): string {
-  if (field.documentField === 'dateOfBirth') return formatDateForDisplay(value, 'DMY')
+function displayReviewValue(
+  field: ConversationTemplate['fields'][number],
+  value: string,
+  language: InterfaceLanguage,
+  dateFormat: ConversationTemplate['dateFormat'],
+): string {
+  if (field.documentField === 'dateOfBirth') {
+    const normalized = normalizeDateInput(value, dateFormat)
+    return normalized.status === 'valid' ? formatDateForDisplay(normalized.iso, 'DMY') : value
+  }
   if (field.documentField === 'gender') {
     const gender = normalizeGenderChoice(value)
     if (gender) return genderChoiceLabels[gender][language] ?? gender
@@ -394,6 +417,7 @@ export function DocumentCapture({
   sessionId,
   getCurrentSessionId,
   fieldStates,
+  documentAssociation,
   onAccept,
   onContinueWithoutDocument,
 }: DocumentCaptureProps) {
@@ -408,6 +432,7 @@ export function DocumentCapture({
   const cameraRef = useRef<HTMLInputElement>(null)
   const manualLanguagesRef = useRef(false)
   const [file, setFile] = useState<File | null>(null)
+  const [documentSubject, setDocumentSubject] = useState<DocumentSubject | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [imageInfo, setImageInfo] = useState<{ type: string; size: number; width: number; height: number } | null>(null)
   const [rotation, setRotation] = useState<ImageRotation>(0)
@@ -499,6 +524,7 @@ export function DocumentCapture({
     revokePreviewUrl(previewUrl)
     setPreviewUrl(null)
     setFile(null)
+    setDocumentSubject(null)
     setImageInfo(null)
     setResult(null)
     setMapping(null)
@@ -613,6 +639,10 @@ export function DocumentCapture({
       setStatus(text.errorUnsupported)
       return
     }
+    if (documentAssociation && !documentSubject) {
+      setStatus(documentAssociation[language]?.required ?? text.errorGeneric)
+      return
+    }
     if (!languages.length) {
       setStatus(text.languageRequired)
       return
@@ -661,7 +691,10 @@ export function DocumentCapture({
       if (!current()) return
       setResult(recognized)
       if (recognized.status === 'success') {
-        const mapped = mapDocumentText(recognized.extractedText, template, {
+        const mappingTemplate = documentAssociation && documentSubject !== 'declaring-parent'
+          ? { ...template, fields: template.fields.map((field) => ({ ...field, documentField: undefined })) }
+          : template
+        const mapped = mapDocumentText(recognized.extractedText, mappingTemplate, {
           documentId,
           runId,
           engineConfidence: recognized.engineConfidence,
@@ -681,7 +714,7 @@ export function DocumentCapture({
         setSelection(nextSelection)
         setEditedValues(Object.fromEntries(mapped.candidates.map((candidate) => [
           candidate.id,
-          candidate.normalizedValue ?? candidate.originalValue,
+          candidate.originalValue,
         ])))
         setEditedByUser({})
         const supportedFields = mapped.candidates.filter((candidate) => candidate.fieldId !== null).length
@@ -738,7 +771,7 @@ export function DocumentCapture({
   const selectedCandidateCount = Object.values(selection).filter((value) => value && value !== 'existing').length
 
   function effectiveValue(candidate: MappedDocumentCandidate): string {
-    return editedValues[candidate.id] ?? candidate.normalizedValue ?? candidate.originalValue
+    return editedValues[candidate.id] ?? candidate.originalValue
   }
 
   function candidateValidation(candidate: MappedDocumentCandidate) {
@@ -748,6 +781,15 @@ export function DocumentCapture({
 
   function choose(fieldId: string, option: string | null) {
     setSelection((current) => ({ ...current, [fieldId]: option }))
+  }
+
+  function chooseDocumentSubject(value: string) {
+    if (value !== 'declaring-parent' && value !== 'beneficiary' && value !== 'uncertain') return
+    setDocumentSubject(value)
+    setResult(null)
+    setMapping(null)
+    setSelection({})
+    setStatus(file ? text.readySelected : text.noDocument)
   }
 
   function acceptReview() {
@@ -873,6 +915,24 @@ export function DocumentCapture({
             void acceptSelectedFile(selected, 'gallery')
           }} />
         </div>
+        {documentAssociation?.[language] && (
+          <fieldset className="public-document-association" aria-describedby="public-document-association-note">
+            <legend>{documentAssociation[language].prompt}</legend>
+            <label>
+              <input type="radio" name="document-subject" value="declaring-parent" checked={documentSubject === 'declaring-parent'} onChange={(event) => chooseDocumentSubject(event.currentTarget.value)} />
+              {documentAssociation[language].declaringParent}
+            </label>
+            <label>
+              <input type="radio" name="document-subject" value="beneficiary" checked={documentSubject === 'beneficiary'} onChange={(event) => chooseDocumentSubject(event.currentTarget.value)} />
+              {documentAssociation[language].beneficiary}
+            </label>
+            <label>
+              <input type="radio" name="document-subject" value="uncertain" checked={documentSubject === 'uncertain'} onChange={(event) => chooseDocumentSubject(event.currentTarget.value)} />
+              {documentAssociation[language].uncertain}
+            </label>
+            <p id="public-document-association-note">{documentAssociation[language].privacyNote}</p>
+          </fieldset>
+        )}
         {primarySample && (
           <div className="public-document-primary-sample">
             <h3>{text.sampleLabel}</h3>
@@ -950,10 +1010,11 @@ export function DocumentCapture({
 
       <section className="diagnostic-card" aria-labelledby="public-document-extract-title">
         <h2 id="public-document-extract-title">{text.extract}</h2>
+        <p className="public-document-active-languages">{text.activeLanguages}: <bdi>{languages.join(' + ') || text.noValue}</bdi></p>
         <div className="public-document-actions">
-          <button type="button" className="button button-primary" disabled={busy || !file || !languages.length} onClick={() => void extract()}>{text.extract}</button>
+          <button type="button" className="button button-primary" disabled={busy || !file || !languages.length || Boolean(documentAssociation && !documentSubject)} onClick={() => void extract()}>{text.extract}</button>
           <button type="button" className="button button-secondary" disabled={!busy} onClick={() => void cancelExtraction()}>{text.cancel}</button>
-          <button type="button" className="button button-secondary" disabled={busy || !file} onClick={() => void extract()}>{text.retry}</button>
+          <button type="button" className="button button-secondary" disabled={busy || !file || Boolean(documentAssociation && !documentSubject)} onClick={() => void extract()}>{text.retry}</button>
         </div>
         <div className="public-document-status" aria-busy={busy}>
           <p role="status" aria-live="polite">{status}</p>
@@ -1001,12 +1062,12 @@ export function DocumentCapture({
                 {state?.value !== null && state?.value !== undefined && (
                   <label className="public-document-choice">
                     <input type="radio" name={radioName} checked={selection[fieldId] === 'existing'} onChange={() => choose(fieldId, 'existing')} />
-                    <span>{text.keepExisting}: <strong lang={language}>{displayReviewValue(field, state.value, language)}</strong></span>
+                    <span>{text.keepExisting}: <strong lang={language}>{displayReviewValue(field, state.value, language, template.dateFormat)}</strong></span>
                   </label>
                 )}
                 {candidates.map((candidate) => {
                   const edited = effectiveValue(candidate)
-                  const displayedValue = displayReviewValue(field, edited, language)
+                  const displayedValue = displayReviewValue(field, edited, language, template.dateFormat)
                   const validation = candidateValidation(candidate)
                   const allowed = validation.valid
                   const sourceValues = [candidate.originalValue, ...candidate.duplicateOriginalValues].join(' · ')

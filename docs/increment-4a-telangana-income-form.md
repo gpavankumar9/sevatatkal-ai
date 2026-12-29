@@ -1,122 +1,131 @@
-# Increment 4A — Telangana Income Certificate Form Review
+# Increment 4A.1 — Telangana Income Certificate Final Alignment Corrections
 
 ## Readiness decision
 
-This increment verifies the local source identity and prepares a **developer-only numbered coordinate preview** and a fictional demonstration copy of the original PDF. It does **not** verify the Telugu field meanings, required/optional status, official income rules, or the 21 proposed coordinate boxes. All 21 mappings remain `pending`; the government form remains unavailable to the public. Do not treat either generated PDF as an application or submit it.
+This is a local, developer-only review of the checksum-identified original form. The public government workflow remains disabled. No mapping, field meaning, requiredness, income rule, or coordinate is approved for real applications; all mapped fields remain `pending`. The generated PDFs contain fictional values and are not for submission.
 
-The original PDF is in the ignored `local-forms/` directory. The source and derived artifacts are not included in Git. Confirm permission to redistribute the official PDF or its rendered page before sharing these local files.
-
-## Source verification
+## Source identity and evidence
 
 | Check | Result |
 |---|---|
-| Local source | `local-forms/IncomeGeneralApplicationForm.pdf` |
-| Configured source URL | [Telangana CCLA Income General Application Form](https://ccla.telangana.gov.in/pdf/downloadForms/7.Income%20General%20Application%20Form.pdf) |
-| Local SHA-256 | `8cf8af22caa17bebebd1b1b634b8dd79d1e1726bcac0b4a86ede0ffbbfc8b522` |
-| Current URL SHA-256 | Matches the local file |
-| Size | 54,251 bytes |
-| Page structure | 1 page; 612 × 792 PDF points; rotation 0° |
+| Local source | `local-forms\IncomeGeneralApplicationForm.pdf` |
+| Source URL configured in the template | [Telangana CCLA Income General Application Form](https://ccla.telangana.gov.in/pdf/downloadForms/7.Income%20General%20Application%20Form.pdf) |
+| SHA-256 | `8cf8af22caa17bebebd1b1b634b8dd79d1e1726bcac0b4a86ede0ffbbfc8b522` |
+| Page geometry | 1 page, 612 × 792 PDF points, rotation 0° |
 | Interactive form | No AcroForm fields |
-| Text extraction | 158 text items found, but legacy Telugu characters are not reliable for transcription |
+| Text extraction | 158 source text items; legacy Telugu text extraction is not reliable for authoritative transcription |
 
-`npm run test:telangana-local` passed checksum, page count, geometry, rotation and AcroForm checks. `npm run inspect-pdfs -- local-forms\IncomeGeneralApplicationForm.pdf` confirmed the values above. These checks do not certify label meaning or field placement.
-
-## Local visual evidence and generated files
-
-The source page was rendered locally for visual inspection. The numbered preview uses the existing 21 candidate boxes in top-to-bottom, left-to-right order, red coordinate grid lines, and fictional values. The marked PDF is a diagnostic copy of the original, not an accepted or completed government application.
-
-The source-page render, numbered preview image, original source PDF, and fictional demonstration PDF remain under the ignored local `local-forms/` directory. They were reviewed locally and are intentionally excluded from Git; the screenshots and generated PDFs are not distributed with this report.
-
-- The sample values are synthetic. The two opening blanks contain unassigned fictional placeholders; no name or relationship is inferred.
-- The source page is retained as-is beneath the diagnostic overlays. The preview does not fill the unmapped total, declaration, or signature areas.
+The local source checksum and PDF structure were checked with `npm run test:telangana-local` and `npm run inspect-pdfs`. The opening-blank role correction comes from the owner's independent PDF review: blank one is the declaring parent's name; blank two is the named beneficiary. The following first-person address and income statements appear to refer to the declaring parent. This is a working interpretation, not a complete authoritative Telugu transcription. Gender and date-of-birth remain unresolved as to whose details they request. No OCR name is assigned to either opening blank.
 
 ## Field mapping matrix
 
-Coordinates are existing **proposals**, in PDF points from the lower-left of page 1 (`x, y, width, height`). The order below matches the numbers in the preview. English meanings and Telugu questions are the current developer-template wording, not an authoritative translation. Requiredness and official semantics remain unverified.
+Candidate coordinates are PDF points from the lower-left of page 1, written `(x, y, width, height)`. The printed meaning and question text are provisional until a fluent Telugu reviewer confirms them. OCR values are only suggestions and require explicit user review. Every listed coordinate remains `pending`.
 
-| # | Original PDF label / candidate English meaning | Internal field ID | Current Telugu question / prompt | Current validation and requiredness | OCR eligibility | Candidate PDF box | Verification |
+| # | Printed field / candidate meaning | Internal ID | Telugu conversational question | Validation and requiredness | OCR eligibility | Candidate coordinate(s) | Status |
 |---:|---|---|---|---|---|---|---|
-| 01 | Opening sentence, first blank; exact phrase and role unresolved | `opening-blank-1` | పేరు/సంబంధ పాత్ర నిర్ధారించబడలేదు; కల్పిత స్థానపదం లేదా దాటవేత | Single-line text; demo permits skip; official requiredness unknown | No; do not map a document name to this blank | p1 `(115, 635, 170, 12)` | Pending |
-| 02 | Opening sentence, second blank; exact phrase and role unresolved | `opening-blank-2` | పేరు/సంబంధ పాత్ర నిర్ధారించబడలేదు; కల్పిత స్థానపదం లేదా దాటవేత | Single-line text; demo permits skip; official requiredness unknown | No; do not map a document name to this blank | p1 `(310, 635, 125, 12)` | Pending |
-| 03 | `మండలములోని` — candidate mandal | `mandal` | మీరు ఏ మండలంలో నివసిస్తున్నారు? | Single-line text; requiredness unknown | No current OCR field mapping | p1 `(225, 616, 145, 12)` | Pending |
-| 04 | `వార్డు / గ్రామములో` — candidate ward or village | `ward-village` | మీ వార్డు లేదా గ్రామం పేరు ఏమిటి? | Single-line text today; visible region may be longer/multiline; requiredness unknown | No current OCR field mapping | p1 `(445, 616, 50, 12)` | Pending |
-| 05 | `నెంబరు గల ఇంటిలో` — candidate house number | `house-number` | మీ ఇంటి నంబర్ ఏమిటి? | Text; no form-specific pattern configured; requiredness unknown | Yes, candidate only; explicit review/accept required | p1 `(265, 596, 135, 12)` | Pending |
-| 06 | `గులాబీ / తెలుపు రేషన్ కార్డు` — ration-card wording; number/type meaning needs confirmation | `ration-card-number` | మీ రేషన్ కార్డు నంబర్ ఏమిటి? | Text; this question may not match the printed wording; requiredness unknown | No current OCR field mapping | p1 `(215, 576, 115, 12)` | Pending |
-| 07 | `ఆదాయము సంవత్సరమునకు` — candidate annual income in figures | `annual-income-figures` | మీ మొత్తం వార్షిక ఆదాయం ఎన్ని రూపాయలు? | Demo currency parser: non-negative whole rupees, valid grouping and safe integer; requiredness and income scope unknown | No current OCR field mapping | p1 `(395, 555, 95, 12)` | Pending |
-| 08 | `అక్షరాలా` — candidate annual income in words | `annual-income-words` | ఫారంలో కనిపించాల్సిన విధంగా మీ వార్షిక ఆదాయాన్ని అక్షరాలలో రాయండి. | Single-line text; demo checks consistency against the figures; official wording and requiredness unknown | No current OCR field mapping | p1 `(170, 536, 195, 12)` | Pending |
-| 09 | `నిమిత్తము` — candidate certificate purpose | `certificate-purpose` | మీకు ఈ ధ్రువపత్రం ఎందుకు అవసరం? | Single-line text; requiredness unknown | No current OCR field mapping | p1 `(165, 516, 100, 12)` | Pending |
-| 10 | `లింగము` — candidate gender | `gender` | మీ లింగం ఏమిటి? | Shared gender normalization; official choices and requiredness unknown | Yes, candidate only; explicit review/accept required | p1 `(150, 476, 65, 12)` | Pending |
-| 11 | `పుట్టిన తేది` — candidate date of birth | `date-of-birth` | మీ పుట్టిన తేదీ ఏమిటి? DD-MM-YYYY; ఉదా. 14-02-1992 | Demo DMY input, ISO internal value, rejects future or >120-year ages; official requiredness unknown | Yes, candidate only; explicit review/accept required | p1 `(275, 476, 45, 12)` | Pending |
-| 12 | `లోకాలిటి / ల్యాండ్ మార్క్` — candidate locality or landmark | `locality-landmark` | మీ ప్రాంతం లేదా దగ్గరలో ఉన్న గుర్తింపు స్థలం ఏమిటి? | Single-line text; requiredness unknown | No current OCR field mapping | p1 `(425, 476, 75, 12)` | Pending |
-| 13 | `జిల్లా` — candidate district | `district` | మీ జిల్లా ఏమిటి? | Text; PDF text-fit preflight rejects overflow; requiredness unknown | Yes, candidate only; explicit review/accept required | p1 `(140, 452, 75, 12)` | Pending |
-| 14 | `పిన్ కోడ్` — candidate PIN code | `pin-code` | మీ పిన్ కోడ్ ఏమిటి? | Demo requires a complete six-digit value; never pads missing digits; official requiredness unknown | Yes, candidate only; explicit review/accept required | p1 `(270, 452, 65, 12)` | Pending |
-| 15 | `భూముల నుండి మరియు భవనముల నుండి` — candidate land/building income | `land-building-income` | భూమి లేదా భవనాల నుండి మీ వార్షిక ఆదాయం ఎన్ని రూపాయలు? | Demo non-negative whole-rupee amount; category scope/period unknown | No current OCR field mapping | p1 `(375, 415, 100, 12)` | Pending |
-| 16 | `వ్యాపారము రీత్యా` — candidate business description | `business-description` | మీరు ఏ వ్యాపారం చేస్తారు? | Demo-only conditional single-line text; official condition/requiredness unknown | No current OCR field mapping | p1 `(120, 398, 120, 12)` | Pending |
-| 17 | `వ్యాపారము రీత్యా` — candidate business income | `business-income` | వ్యాపారం ద్వారా మీ వార్షిక ఆదాయం ఎన్ని రూపాయలు? | Demo-only conditional non-negative whole-rupee amount; official scope/period unknown | No current OCR field mapping | p1 `(375, 395, 100, 12)` | Pending |
-| 18 | `భార్యాభర్తలకు కలిపి జీతము రీత్యా` — candidate combined spouse salary income | `salary-income` | కలిపిన వార్షిక జీతం ఆదాయం ఎన్ని రూపాయలు? | Demo non-negative whole-rupee amount; included persons and period unknown | No current OCR field mapping | p1 `(375, 375, 100, 12)` | Pending |
-| 19 | `రోజు కూలి రీత్యా` — candidate daily-wage description | `daily-wage-description` | మీరు ఏ రోజు కూలి పని చేస్తారు? | Demo-only conditional single-line text; official condition/requiredness unknown | No current OCR field mapping | p1 `(120, 358, 115, 12)` | Pending |
-| 20 | `రోజు కూలి రీత్యా` — candidate daily-wage income | `daily-wage-income` | రోజువారీ కూలి పని ద్వారా మీ వార్షిక ఆదాయం ఎన్ని రూపాయలు? | Demo-only conditional non-negative whole-rupee amount; official scope/period unknown | No current OCR field mapping | p1 `(375, 355, 100, 12)` | Pending |
-| 21 | `మరియు ఇతర మార్గముల ద్వారా` — candidate other-source income | `other-income` | ఇతర వనరుల నుండి మీ వార్షిక ఆదాయం ఎన్ని రూపాయలు? | Demo non-negative whole-rupee amount; source details and period unknown | No current OCR field mapping | p1 `(375, 335, 100, 12)` | Pending |
+| 01 | Opening sentence, declaring parent's name | `opening-blank-1` | ప్రకటన చేసే తండ్రి లేదా తల్లి పేరు ఏమిటి? | Fictional text only; demo permits skip; official requirement unknown | No; never map a document name automatically | `(115, 635, 170, 12)` | Pending |
+| 02 | Opening sentence, named beneficiary | `opening-blank-2` | లబ్ధిదారుగా పేర్కొన్న వ్యక్తి పేరు ఏమిటి? | Fictional text only; demo permits skip; official requirement unknown | No; never map a document name automatically | `(310, 635, 125, 12)` | Pending |
+| 03 | Candidate mandal | `mandal` | ప్రకటన చేసే తండ్రి లేదా తల్లి ఏ మండలంలో నివసిస్తున్నారు? | Text; official format/requiredness unknown | No current OCR mapping | `(225, 616, 145, 12)` | Pending |
+| 04 | Candidate ward or village; dotted blank continues on next line | `ward-village` | ప్రకటన చేసే తండ్రి లేదా తల్లి నివసించే వార్డు లేదా గ్రామం ఏది? | Text may wrap across two segments; official requiredness unknown | No current OCR mapping | 04a `(445, 616, 55, 12)` and 04b `(111, 596, 60, 12)` | Pending |
+| 05 | Candidate house number | `house-number` | ప్రకటన చేసే తండ్రి లేదా తల్లి ఇంటి నంబర్ ఏమిటి? | Text; official format/requiredness unknown | Candidate only; explicit review required | `(265, 596, 135, 12)` | Pending |
+| 06 | Candidate ration-card number, distinct from color/type | `ration-card-number` | రేషన్ కార్డు నంబర్ ఏమిటి? ముద్రించిన గులాబీ/తెలుపు రకాన్ని నంబరులో చేర్చవద్దు. | Text; government requirement unknown | No current OCR mapping | `(215, 576, 115, 12)` | Pending |
+| 07 | Candidate annual income in figures | `annual-income-figures` | ప్రకటన చేసే తండ్రి లేదా తల్లి మొత్తం వార్షిక ఆదాయం ఎన్ని రూపాయలు? | Demo accepts non-negative whole rupees with supported Indian grouping; official scope and rules unknown | No current OCR mapping | `(395, 555, 95, 12)` | Pending |
+| 08 | Candidate annual income in words | `annual-income-words` | ఫారంలో ప్రకటన చేసే తండ్రి లేదా తల్లి మొత్తం వార్షిక ఆదాయాన్ని అక్షరాలలో ఎలా రాయాలి? | Telugu words are suggested from the amount, editable, and checked for numeric consistency; official wording unknown | No current OCR mapping | `(170, 536, 195, 12)` | Pending |
+| 09 | Candidate certificate purpose | `certificate-purpose` | ఈ ధ్రువపత్రం ఏ ప్రయోజనం కోసం అవసరం? | Text; official format/requiredness unknown | No current OCR mapping | `(165, 516, 100, 12)` | Pending |
+| 10 | Gender; subject is not established by the form review | `gender` | ఈ లింగ వివరము ఎవరిదో ఫారం స్పష్టం చేయదు. కల్పిత విలువ మాత్రమే నమోదు చేయండి లేదా దాటవేయండి. | Demo choices are localized; subject, official choices and requiredness unknown | Candidate only; explicit review required | `(150, 476, 65, 12)` | Pending |
+| 11 | Date of birth; subject is not established by the form review | `date-of-birth` | ఈ పుట్టిన తేదీ ఎవరిదో ఫారం స్పష్టం చేయదు. కల్పిత DD-MM-YYYY విలువను నమోదు చేయండి లేదా దాటవేయండి. | DMY display/input, ISO internal value; demo rejects invalid/future/over-120-year dates; subject and official requirement unknown | Candidate only; explicit review required | `(275, 476, 45, 12)` | Pending |
+| 12 | Candidate locality or landmark | `locality-landmark` | ప్రకటన చేసే తండ్రి లేదా తల్లి ప్రాంతం లేదా దగ్గరలోని గుర్తింపు స్థలం ఏమిటి? | Text; official meaning/requiredness unknown | No current OCR mapping | `(425, 476, 75, 12)` | Pending |
+| 13 | Candidate district | `district` | ప్రకటన చేసే తండ్రి లేదా తల్లి జిల్లా ఏమిటి? | Text fit is checked; overflow is rejected; official maximum/requiredness unknown | Candidate only; explicit review required | `(140, 452, 75, 12)` | Pending |
+| 14 | Candidate PIN code | `pin-code` | ప్రకటన చేసే తండ్రి లేదా తల్లి పిన్ కోడ్ ఏమిటి? | Requires a complete six-digit value; no padding; official requirement unknown | Candidate only; explicit review required | `(270, 452, 65, 12)` | Pending |
+| 15 | Candidate income from land/buildings | `land-building-income` | ప్రకటన చేసే తండ్రి లేదా తల్లి భూమి లేదా భవనాల నుండి వార్షిక ఆదాయం ఎంత? | Demo non-negative whole rupees; category scope/period/official rule unknown | No current OCR mapping | `(375, 415, 100, 12)` | Pending |
+| 16 | Candidate business description | `business-description` | ఆదాయం ఉంటే, ప్రకటన చేసే తండ్రి లేదా తల్లి ఏ వ్యాపారం చేస్తున్నారు? | Demo-only conditional prompt when business income is positive; official condition unknown | No current OCR mapping | `(120, 398, 120, 12)` | Pending |
+| 17 | Candidate business income | `business-income` | ప్రకటన చేసే తండ్రి లేదా తల్లి వ్యాపారం ద్వారా వార్షిక ఆదాయం ఎంత? | Demo non-negative whole rupees when applicable; official scope/period unknown | No current OCR mapping | `(375, 395, 100, 12)` | Pending |
+| 18 | Candidate combined salary income of spouses | `salary-income` | ముద్రించిన వర్గంలో కలిపిన వార్షిక జీతం ఆదాయం ఎంత? | Demo non-negative whole rupees when applicable; included persons and official scope unknown | No current OCR mapping | `(375, 375, 100, 12)` | Pending |
+| 19 | Candidate daily-wage description | `daily-wage-description` | ఆదాయం ఉంటే, ప్రకటన చేసే తండ్రి లేదా తల్లి ఏ రోజు కూలి పని చేస్తున్నారు? | Demo-only conditional prompt when daily-wage income is positive; official condition unknown | No current OCR mapping | `(120, 358, 115, 12)` | Pending |
+| 20 | Candidate daily-wage income | `daily-wage-income` | ప్రకటన చేసే తండ్రి లేదా తల్లి రోజువారీ కూలి పని ద్వారా వార్షిక ఆదాయం ఎంత? | Demo non-negative whole rupees when applicable; official scope/period unknown | No current OCR mapping | `(375, 355, 100, 12)` | Pending |
+| 21 | Candidate other-source income | `other-income` | ప్రకటన చేసే తండ్రి లేదా తల్లి ఇతర వనరుల నుండి వార్షిక ఆదాయం ఎంత? | Demo non-negative whole rupees when applicable; official scope/period unknown | No current OCR mapping | `(375, 335, 100, 12)` | Pending |
+| 22 | Printed `మొత్తము`; candidate calculated total | `income-total` | Conversationally derived; no question | Calculated from the five configured categories and reconciled with figures and words; printed meaning/formula are not officially verified | Not an OCR field | `(375, 298, 115, 12)` | Pending |
 
-The following inventory items have no candidate PDF box and are not auto-filled:
+Count reconciliation: the historical baseline contained 21 coordinate-bearing field proposals. The current candidate inventory has 22 mapped field IDs and 23 numbered rectangles: the ward/village is one field with two segments (04a and 04b), and `income-total` is a newly added candidate field. The owner supplied the current 04a and 04b rectangles above; they replace the prior ward/village candidate rectangles. All current candidates remain pending owner verification. The pink/white ration-card choice is separate from the card number and intentionally has **no PDF mark** until a safe marking area is established. The other-income source description has no confirmed printed field or coordinate.
 
-| Original PDF field / developer-only item | Internal ID | Telugu question / treatment | Validation, OCR and mapping status |
-|---|---|---|---|
-| Printed `మొత్తము` — candidate total | `income-total` | No conversational question; derived value | Current demo sums the five configured categories and compares the result with `annual-income-figures`. No PDF destination or official calculation rule is verified. |
-| Full declaration paragraph | `declaration` | Not collected as a field; leave source text untouched | Protected; no OCR, voice, or PDF overlay mapping. |
-| Applicant signature | `applicant-signature` | No question | Protected and blank; no automated signature. |
-| Parent/guardian signature | `guardian-signature` | No question | Protected and blank; no automated signature. |
-| No confirmed printed field/box | `other-income-description` | `ఈ ఇతర ఆదాయానికి మూలం ఏమిటి?` | Developer diagnostic only; conditional on a positive other-income amount; no OCR or PDF mapping. |
-| No confirmed printed fields/boxes | `business-income-present`, `daily-wage-income-present` | Demo yes/no branching controls | Fictional test controls only; not source-form fields and not included in the original-PDF preview. |
-
-## OCR-to-question handoff
-
-The shared browser-local OCR mapper currently exposes suggestions only for the five `documentField` IDs in rows 05, 10, 11, 13 and 14. A valid candidate can skip its conversation question only after the user explicitly accepts it in review. This is existing fictional/demo behavior, not authorization to populate the government form. No OCR `name` mapping is assigned to either unresolved opening blank. Other fields, including mandal, ward/village, ration-card, locality, income and purpose, have no current OCR mapping.
+Protected/unmapped items: declaration text, applicant signature, and parent/guardian signature remain source-only and are never automated. No OCR, speech, or PDF overlay is assigned to these areas.
 
 ## Income and conditional behavior
 
-The current diagnostic model sums `land-building-income`, `business-income`, `salary-income`, `daily-wage-income` and `other-income`; an explicitly inapplicable category is treated as zero. It reports whether the sum equals the declared annual figure. Its parser accepts non-negative whole-rupee amounts with supported Indian digit grouping and rejects unsafe integers. These are implementation facts, **not verified government rules**. The demonstration uses ₹20,000 + ₹15,000 + ₹30,000 + ₹15,000 + ₹0 = ₹80,000; this is only an internally consistent fictional test case.
+The developer-only diagnostic sums land/building, business, combined salary, daily-wage, and other-source amounts. Yes/no applicability controls distinguish a confirmed zero category from an unreported one; descriptions for business and daily-wage work are asked only when their category amount is positive. Other-source description is asked only for positive other income and remains unmapped. These controls are test scaffolding, **not asserted government requirements**.
 
-Business and daily-wage yes/no controls, and the rule to ask for a description only when the corresponding amount is positive, exist only in the developer diagnostic journey. The other-income description is also diagnostic-only. A Telugu reviewer/owner must confirm the printed wording, period, applicant/household scope, category inclusions, zero/no-income semantics, formula, and any official conditional questions before any of these behaviors can represent the form.
+Annual income words are generated in Telugu from the numeric amount when possible. The user can correct the generated words during final review. PDF generation is blocked unless all five category values reconcile to the declared amount and the Telugu words parse to that same total. This checks internal consistency only. The printed total coordinate is a candidate, and the official income period, household/person scope, category inclusions, zero semantics, total formula, requiredness, and any official conditional questions all require owner and Telugu-reviewer verification.
 
-## PDF fit and Telugu rendering findings
+The fictional calibration sample uses ₹20,000 + ₹15,000 + ₹30,000 + ₹15,000 + ₹5,000 = ₹85,000. Currency figures use Indian digit grouping in the PDF (for example `85,000`); the source-printed rupee notation is retained. The other-income description remains unmapped and is not rendered. This sample is not representative official data.
 
-- The fictional district value `రంగారెడ్డి` fits the current 75 × 12 point candidate box in the generated preview. A long value (`Rangareddy District of Telangana`) is rejected by the renderer instead of being clipped. The box is still a proposal; this test does not establish the maximum official district label or approve its coordinates.
-- Standard-font PDF text now uses a 2-point horizontal inset consistent with its preflight width reserve. The browser-rendered Indic overlay retains its internal padding and bounded fit check. A regression test verifies the standard-font text begins inside the mapping box.
-- The preview visually renders the sample Telugu overlays with the bundled Noto fonts. These values are raster image overlays, not searchable/selectable Telugu PDF text. The local visual check used one PDF rasterizer; a Telugu-reading reviewer and additional PDF viewers/printers have not been tested.
-- Keep close/tight candidate boxes under review, especially the 50 × 12 point ward/village proposal, the 45 × 12 point date proposal, and the business/daily-wage description boxes. No coordinate was enlarged or moved.
-- The form's printed total line, declaration and signature regions remain unfilled. The 21 coordinate proposals in `src/templates/telangana/income-certificate.ts` were not changed and remain `pending`.
+## PDF rendering and local outputs
 
-## Validation
+Calibration and final PDF rendering share the same grapheme-safe line fitting. Telugu overlays use the bundled Noto fonts at higher raster resolution; DOB is rendered as DD-MM-YYYY and canonical `Woman` is rendered as `మహిళ`, while internal values remain canonical/ISO. Currency values are formatted with Indian digit grouping after numeric validation. The renderer rejects text that cannot fit the available region(s); it does not silently clip. Regression coverage exercises longer Telugu parent/beneficiary names, mandal, district, ward/village, business and daily-wage descriptions, plus overflow rejection for overly long village and district values.
 
-Results for the completed run are recorded here before owner review:
+Two separate outputs were regenerated from the local source after the proposed 04a/04b coordinate update and inspected at 2× raster resolution:
 
-| Command | Result |
+- Numbered engineering coordinate preview PDF: `local-forms\IncomeGeneralApplicationForm-numbered-coordinate-preview.pdf`
+- Numbered preview image: `local-forms\IncomeGeneralApplicationForm-numbered-coordinate-preview-rendered.png`
+- Mapping-lab screenshot: `local-forms\IncomeGeneralApplicationForm-numbered-coordinate-preview.png`
+- Clean fictional demonstration PDF: `local-forms\IncomeGeneralApplicationForm-DEMONSTRATION-DRAFT-NOT-FOR-SUBMISSION.pdf`
+- Clean PDF raster inspection: `local-forms\IncomeGeneralApplicationForm-DEMONSTRATION-DRAFT-NOT-FOR-SUBMISSION-rendered.png`
+
+The clean PDF has no coordinate grid or numbered blue boxes and has a prominent `DEMONSTRATION DRAFT — NOT FOR SUBMISSION` watermark at the top and bottom. It retains the original declaration and signature areas without generated signatures. The engineering preview includes its numbered candidate boxes and grid.
+
+Visual inspection confirms the Telugu overlays are visible, the clean PDF has no coordinate grid or numbered boxes, the watermark is prominent, and the original declaration/signature areas remain present and blank. The updated 04a segment is placed at the supplied right-side rectangle; 04b appears close to and may intersect the printed village label/dotted line. Other candidate overlays also remain close to printed text, especially in income rows. These are engineering proposals, not verified placements: no coordinate was promoted to verified, and the 04b/other overlaps require owner review before treating this as an aligned form. Both PDFs remain local diagnostic drafts, not submission-ready documents. The original source PDF is unchanged.
+
+## OCR review-state correction
+
+The document review now shows the active OCR languages beside extraction. Editing a displayed date or localized gender value keeps the original OCR source value intact; normalization occurs when the reviewed value is accepted into the conversation session. Regression tests cover the source text remaining unchanged during edits and the selected-language OCR language display. See the [Increment 3C.4 mobile OCR UX notes](./increment-3c4-mobile-ocr-ux.md).
+
+## Increment 4A.1 validation before final alignment corrections
+
+The following results document the earlier mapping-correction pass; they predate the final 04a/04b coordinate update and the `₹85,000` sample. They are not evidence for the current final alignment changes.
+
+| Command/check | Result |
 |---|---|
 | `npm run lint` | Passed |
-| `npm run build` | Passed; Vite reports the existing large-chunk advisory |
-| `npm test` | Passed: 17 files, 150 tests |
-| `npm run test:e2e` | Passed: 73 tests, including multilingual OCR, conversation, QR, PDF and mobile regressions |
-| `npm run test:e2e:production` | Passed: 5 tests; the diagnostics-preview test was skipped because its explicit preview flag is not enabled |
-| `npm run evaluate:ocr` | Passed: all 3 evaluation tests; multilingual local fixture and holdout checks completed |
-| `npm run inspect-pdfs -- local-forms\IncomeGeneralApplicationForm.pdf` | Passed: source metadata and pending mapping status confirmed |
-| `npm run inspect-pdfs -- local-forms\IncomeGeneralApplicationForm-DEMONSTRATION-DRAFT-NOT-FOR-SUBMISSION.pdf` | Passed: 1 page, 612 × 792 points, rotation 0°, no AcroForm fields |
-| `npm run test:telangana-local` | Passed |
-| Targeted PDF contract/mapping tests | Passed: 10 tests |
-| Targeted local PDF and Telugu-fit E2E tests | Passed: 2 tests after the final status-copy change |
+| `npm run build` | Passed; existing large-chunk advisory remains |
+| `npm test` | Passed: 19 files, 159 tests |
+| `npm run test:e2e -- --workers=1` | Passed: 73 tests, including multilingual OCR, conversation, income flow, PDF preview/overflow, QR and public-workflow gating |
+| Final targeted Telangana conversation E2E | Passed: 8 tests after the declaring-parent question updates |
+| `npm run test:e2e:production` | Passed production build and 5 smoke tests; 1 diagnostics-preview test skipped because its explicit preview flag is not enabled |
+| `npm run evaluate:ocr` | Passed: 3 evaluation tests |
+| `npm run test:telangana-local` | Passed source checksum, page count, geometry, rotation and no-AcroForm checks; mapping verification remains pending |
+| `npm run inspect-pdfs -- local-forms\IncomeGeneralApplicationForm-numbered-coordinate-preview.pdf` | Passed parse/geometry inspection; 1 page, 612 × 792, rotation 0°, no AcroForm fields |
+| `npm run inspect-pdfs -- local-forms\IncomeGeneralApplicationForm-DEMONSTRATION-DRAFT-NOT-FOR-SUBMISSION.pdf` | Passed parse/geometry inspection; 1 page, 612 × 792, rotation 0°, no AcroForm fields |
+| Targeted unit suite | Passed: 6 files, 84 tests |
+| Targeted local Telangana PDF E2E | Passed: 4 tests |
 | `git diff --check` | Passed |
 
-## Owner verification required before any government workflow
+## Final alignment correction validation
 
-1. Have a fluent Telugu reader transcribe and approve the full printed application, including the opening clause, annual-income paragraph, declaration, and every label. Confirm the English gloss against that reading.
-2. Resolve the roles of opening blanks 01–02. Until then, do not infer a person or relationship and do not route OCR names to them.
-3. Confirm whether row 04 is one multiline ward/village field and mark its full printable region.
-4. Clarify whether row 06 requests a ration-card number, color/type, or both; update the question only after approval.
-5. Confirm exact required/optional status, acceptable choices and input formats for every field.
-6. Confirm all 21 numbered boxes against the exact checksum-verified source; review the near-label/short boxes, district maximum, date format, and Telugu fit at actual print size. Record approvals and evidence per field.
-7. Confirm annual income period/scope, categories, total formula, amount-words consistency, the placement of the printed total, and business/daily-wage/other-income conditions.
-8. Identify whether a separate other-income description exists and where it belongs. Verify declaration/signature bounds and keep them protected.
-9. Review the rendered PDF in at least two viewers and on a physical print or print preview. Approve date/amount formats, Telugu shaping, legibility, clipping, search/copy behavior, and whether raster overlays are acceptable.
-10. Give explicit owner approval for any semantic/coordinate status promotion and a separate approval before enabling a public government workflow.
+| Command/check | Result |
+|---|---|
+| `npm run lint` | Passed |
+| `npm run build` | Passed; existing large-chunk advisory remains |
+| `npm test` | Passed after final changes: 19 files, 160 tests |
+| `npm run test:e2e -- --workers=1` | Passed: 73 tests |
+| `npm run test:e2e:source -- --workers=1` | Passed after final changes: 4 local Telangana tests |
+| `npm run evaluate:ocr` | Passed: 3 evaluation tests |
+| `npm run test:e2e:production` | Passed: 5 smoke tests; 1 diagnostics-preview test skipped because its explicit preview flag is not enabled |
+| `npm run test:telangana-local` | Passed source checksum, page count, geometry, rotation and no-AcroForm checks; mapping verification remains pending |
+| `npm run inspect-pdfs -- local-forms\IncomeGeneralApplicationForm-numbered-coordinate-preview.pdf` | Passed parse/geometry inspection; 1 page, 612 × 792, rotation 0°, no AcroForm fields |
+| `npm run inspect-pdfs -- local-forms\IncomeGeneralApplicationForm-DEMONSTRATION-DRAFT-NOT-FOR-SUBMISSION.pdf` | Passed parse/geometry inspection; 1 page, 612 × 792, rotation 0°, no AcroForm fields |
+| 2× raster inspection of both generated PDFs | Confirmed numbered boxes/grid only in engineering preview; clean watermark, localized text, grouped currency, and source declaration/signature areas preserved. Potential 04b proximity to printed text remains pending owner review. |
+| Source SHA-256 after generation | Still `8cf8af22caa17bebebd1b1b634b8dd79d1e1726bcac0b4a86ede0ffbbfc8b522` |
+| `git diff --check` | Passed |
 
-Until these decisions are recorded, the only generated output remains the local, watermarked fictional demonstration preview. There is no government portal submission, real applicant data, backend, paid service, or new AWS resource.
+## Owner verification required
+
+1. Have a fluent Telugu reviewer verify the full form text, including the opening clause, all income labels, and declaration wording; confirm the English gloss.
+2. Confirm that the following first-person address and income details refer to the declaring parent, and resolve the subject of gender and DOB. Do not assign OCR names to either opening blank.
+3. Confirm the full ward/village dotted region across both lines and review 04a `(445, 616, 55, 12)` and 04b `(111, 596, 60, 12)`; specifically resolve whether 04b touches or crosses the printed village label/dotted line.
+4. Confirm whether the ration-card number and pink/white type are both requested; identify a safe card-type mark area before mapping it.
+5. Verify the total candidate field and income rule: period, scope, categories, total, amount-in-words wording, zero/no-income interpretation, and conditions.
+6. Review every numbered candidate against the exact-checksum source. Resolve the visible overlap/alignment concerns before coordinate promotion. Keep all unverified coordinates pending.
+7. Confirm requiredness, choices, validation formats, OCR eligibility, and the maximum text lengths for every field.
+8. Review both outputs in at least two PDF viewers and in print preview at actual size. Verify Telugu shaping, field fit, declaration preservation, and blank signature areas.
+9. Give separate explicit approval before any mapping is marked verified or any public government workflow is enabled.
+
+No government workflow was enabled, no signatures were automated, and no government submission, AWS resource, backend, paid API, commit, push, or deployment was performed.

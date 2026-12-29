@@ -1,8 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
-const expectDiagnostics = process.env.EXPECT_DIAGNOSTICS === 'true'
-
 async function installSpeechMocks(page: Page) {
   await page.addInitScript(() => {
     class MockRecognition {
@@ -60,52 +58,7 @@ async function installSpeechMocks(page: Page) {
   })
 }
 
-async function enterTelanganaFictionalJourney(page: Page) {
-  await page.goto('/dev/telangana-demo')
-  await expect(page.getByRole('heading', { name: 'Telangana fictional development walk-through' })).toBeVisible()
-  await page.getByRole('checkbox', { name: /I understand this is a fictional prototype test/ }).check()
-  await page.getByRole('button', { name: 'Continue to fictional test' }).click()
-  await page.getByRole('button', { name: 'Type answers' }).click()
-
-  const answers: Array<[string, string]> = [
-    ['gender', 'Woman'],
-    ['date of birth', '1992-02-14'],
-    ['locality', 'Fictional locality'],
-    ['district', 'Fictional district'],
-    ['pin code', '123456'],
-    ['first opening blank', 'Fictional first name'],
-    ['second opening blank', 'Fictional second name'],
-    ['mandal', 'Fictional mandal'],
-    ['ward or village', 'Village'],
-    ['house number', '12-3'],
-    ['ration card number', 'TEST-000'],
-    ['annual income in rupees', '0'],
-    ['annual income in words', 'zero'],
-    ['why do you need this certificate', 'Fictional evaluation'],
-    ['land or buildings', '0'],
-    ['receive any income from a business', 'no'],
-    ['combined annual salary income', '0'],
-    ['income from daily-wage work', 'no'],
-    ['other sources', '0'],
-  ]
-
-  for (let count = 0; count < answers.length; count++) {
-    const question = page.locator('.current-question h2')
-    if (await question.count() === 0) break
-    const prompt = (await question.innerText()).toLowerCase()
-    const answer = answers.find(([needle]) => prompt.includes(needle))
-    if (!answer) throw new Error(`No fictional test answer is defined for: ${prompt}`)
-    const field = page.getByLabel('Your answer')
-    if (answer[1] === 'no' || answer[1] === 'yes') await field.selectOption(answer[1])
-    else await field.fill(answer[1])
-    await page.getByRole('button', { name: 'Continue' }).click()
-  }
-
-  await expect(page.getByRole('heading', { name: 'Review your answers' })).toBeVisible()
-  await page.getByRole('button', { name: 'Confirm fictional test record' }).click()
-}
-
-test('production routes load directly and diagnostics default closed', async ({ page }) => {
+test('production routes load directly and every developer diagnostic stays closed', async ({ page }) => {
   const demo = await page.goto('/apply/demo')
   expect(demo?.status()).toBe(200)
   await expect(page.getByRole('heading', { name: 'Choose how to begin' })).toBeVisible()
@@ -114,46 +67,77 @@ test('production routes load directly and diagnostics default closed', async ({ 
   expect(serviceEntry?.status()).toBe(200)
   await expect(page.locator('html')).toHaveAttribute('lang', 'te-IN')
 
+  await page.goto('/start/in-telangana-income-certificate?lang=te-IN')
+  await expect(page.getByText('ఈ సేవ సమాచారం కోసం మాత్రమే. ఈ నమూనాలో మార్గదర్శక దరఖాస్తు తయారీ అందుబాటులో లేదు.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'సేవ సమాచారాన్ని చూడండి' })).toHaveAttribute('href', '/forms/in-telangana-income-certificate')
+  await expect(page.getByRole('link', { name: 'పత్రం, వాయిస్ లేదా టెక్స్ట్ ఎంపికలకు కొనసాగండి' })).toHaveCount(0)
+
   const privacy = await page.goto('/privacy')
   expect(privacy?.status()).toBe(200)
+  await expect(page.getByText(/The Telangana preview checks a PDF you select locally; that PDF is not uploaded or bundled/)).toBeVisible()
+  await expect(page.getByText(/No government application is submitted/)).toBeVisible()
 
-  await page.goto('/dev/readiness')
-  if (expectDiagnostics) {
-    await expect(page.getByRole('heading', { name: 'Increment 0 readiness' })).toBeVisible()
-  } else {
+  const localPdf = await page.request.get('/local-forms/IncomeGeneralApplicationForm.pdf')
+  expect(localPdf.headers()['content-type']).toContain('text/html')
+  expect((await localPdf.text()).startsWith('%PDF-')).toBe(false)
+
+  for (const route of [
+    '/dev/readiness',
+    '/dev/telangana-demo',
+    '/dev/document-intelligence',
+    '/dev/telangana-income-certificate-demo',
+  ]) {
+    await page.goto(route)
     await expect(page.getByRole('heading', { name: 'Page unavailable' })).toBeVisible()
   }
+
+  const preview = await page.goto('/telangana-income-certificate-demo?lang=te-IN')
+  expect(preview?.status()).toBe(200)
+  await expect(page.locator('html')).toHaveAttribute('lang', 'te-IN')
+  await expect(page.getByRole('heading', { name: 'తెలంగాణ ఆదాయ ధ్రువపత్రం' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'అధికారిక మూలం నుంచి అసలు PDF‌ను డౌన్‌లోడ్ చేయండి' })).toHaveAttribute('target', '_blank')
+  await expect(page.getByText('ఇది ప్రభుత్వ సేవ కాదు; ఏదీ సమర్పించలేరు.')).toBeVisible()
 
   const missingRoute = await page.goto('/fictional-unknown-route')
   expect(missingRoute?.status()).toBe(200)
   await expect(page.getByRole('heading', { name: 'Page unavailable' })).toBeVisible()
 })
 
-test('QR poster uses the deployed HTTPS origin and routes to the fictional demo', async ({ page }) => {
+test('QR poster uses the deployed HTTPS origin and routes to the public fictional preview', async ({ page }) => {
   await page.goto('/service-posters')
+  await page.locator('.poster-controls select').nth(0).selectOption('telangana-income-certificate-demo')
+  await page.locator('.poster-controls select').nth(1).selectOption('en-US')
   const destinationLink = page.locator('.poster-destination a')
   await expect(destinationLink).toBeVisible()
 
   const destination = new URL((await destinationLink.getAttribute('href')) ?? '')
   expect(destination.origin).toBe(new URL(page.url()).origin)
-  expect(destination.pathname).toBe('/start/demo')
+  expect(destination.pathname).toBe('/telangana-income-certificate-demo')
   expect(destination.searchParams.get('lang')).toBe('en-US')
   if (process.env.PLAYWRIGHT_BASE_URL) expect(destination.protocol).toBe('https:')
   await expect(page.locator('.poster-qr-frame img')).toHaveAttribute('src', /^data:image\/png;base64,/)
 
   const response = await page.goto(destination.href)
   expect(response?.status()).toBe(200)
-  await expect(page.getByRole('heading', { name: 'Fictional SevaTatkal AI demo' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Telangana Income Certificate' })).toBeVisible()
+  await expect(page.getByText('This is not a government service and nothing can be submitted.')).toBeVisible()
 })
 
 test('same-origin OCR assets, worker, and WebAssembly run in the production preview', async ({ page }) => {
   test.setTimeout(240_000)
   await page.goto('/apply/demo')
+  const appOrigin = new URL(page.url()).origin
+  const externalRequests = new Set<string>()
+  page.on('request', (request) => {
+    const requestOrigin = new URL(request.url()).origin
+    if (requestOrigin !== appOrigin) externalRequests.add(requestOrigin)
+  })
   await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
   await page.getByRole('button', { name: 'Use this sample', exact: true }).click()
   await page.getByRole('button', { name: 'Extract and review fields' }).click()
   await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 220_000 })
   await expect(page.locator('.public-document-status').getByRole('status')).toContainText('Text recognition complete.')
+  expect([...externalRequests]).toEqual([])
 })
 
 test('fictional identity and address samples download as PNGs in the production preview', async ({ page }) => {
@@ -188,16 +172,4 @@ test('browser speech synthesis and recognition handoff run in the production pre
   await page.getByRole('button', { name: 'Start voice conversation' }).click()
   await expect.poll(() => page.locator('html').getAttribute('data-spoken-language')).toBe('en-US')
   await expect.poll(() => page.locator('html').getAttribute('data-recognition-language')).toBe('en-US')
-})
-
-test('fictional PDF preview works when diagnostics are explicitly enabled', async ({ page }) => {
-  test.skip(!expectDiagnostics, 'The production diagnostics preview flag is not enabled.')
-  test.setTimeout(120_000)
-  await enterTelanganaFictionalJourney(page)
-
-  const diagnostic = page.getByRole('region', { name: 'Fictional draft PDF preview' })
-  await expect(diagnostic).toBeVisible()
-  await expect(diagnostic.getByText('Fictional PDF preview is ready.', { exact: false })).toBeVisible({ timeout: 30_000 })
-  await expect(diagnostic.getByRole('link', { name: 'Download fictional PDF' })).toHaveAttribute('href', /^blob:/)
-  await expect(diagnostic.locator('iframe')).toHaveAttribute('src', /^blob:/)
 })

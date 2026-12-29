@@ -41,6 +41,18 @@ export function localizedText(value: ConversationFieldDefinition['label'] | Conv
   return value[language] ?? value['en-US'] ?? Object.values(value).find((text): text is string => Boolean(text)) ?? ''
 }
 
+function localizeChoiceLabels(
+  labels: CompleteTemplate['fields'][number]['choiceLabels'],
+): ConversationFieldDefinition['choiceLabels'] {
+  const localized: Record<string, Record<string, string>> = {}
+  for (const [language, choices] of Object.entries(labels ?? {})) {
+    for (const [choice, label] of Object.entries(choices)) {
+      localized[choice] = { ...localized[choice], [language]: label }
+    }
+  }
+  return localized
+}
+
 export function conversationTemplateFromComplete(template: CompleteTemplate): ConversationTemplate {
   return {
     templateId: template.templateId,
@@ -65,7 +77,7 @@ export function conversationTemplateFromComplete(template: CompleteTemplate): Co
         dependencies: field.dependencies,
         conditions: field.conditions,
         choices: isGender ? supportedGenderChoices : field.choices,
-        choiceLabels: isGender ? genderChoiceLabels : field.choiceLabels,
+        choiceLabels: isGender ? genderChoiceLabels : localizeChoiceLabels(field.choiceLabels),
         dateKind: field.dateKind,
         questionId: field.conversation?.questionId,
         audio: field.conversation?.audio,
@@ -75,6 +87,7 @@ export function conversationTemplateFromComplete(template: CompleteTemplate): Co
       }
     }),
     incomeReconciliation: template.incomeReconciliation,
+    incomeWordsConsistency: template.incomeWordsConsistency,
     dateAgeConsistency: template.dateAgeConsistency,
   }
 }
@@ -326,10 +339,21 @@ function reconcileTemplateIncome(
     }]
   })) as Record<IncomeCategory, { value: string | null; applicable: boolean }>
   const declared = states[config.declaredFieldId]
-  const result = reconcileAnnualIncome({
+  let declaredAmount = declared?.answered && declared.validation.status === 'valid' ? declared.value : null
+  const categoriesResult = reconcileAnnualIncome({
     categories: categoryInputs,
-    declaredAnnualIncome: declared?.answered && declared.validation.status === 'valid' ? declared.value : null,
+    declaredAnnualIncome: declaredAmount,
   })
+  if (template.autoCalculateDeclaredIncome && (!declared?.answered || declared.provenance === 'calculated')) {
+    if (categoriesResult.calculatedTotal === null) {
+      if (declared?.provenance === 'calculated') states[config.declaredFieldId] = initialFieldState()
+      declaredAmount = null
+    } else {
+      declaredAmount = String(categoriesResult.calculatedTotal)
+      states[config.declaredFieldId] = fieldState(declaredAmount, true, 'calculated', { status: 'valid', message: null })
+    }
+  }
+  const result = reconcileAnnualIncome({ categories: categoryInputs, declaredAnnualIncome: declaredAmount })
 
   const totalField = states[config.calculatedTotalFieldId]
   if (totalField) {
@@ -415,8 +439,8 @@ function refreshSession(
     }
   }
 
-  deriveIncomeWordsSuggestion(session.template, states)
   const incomeReconciliation = reconcileTemplateIncome(session.template, states)
+  deriveIncomeWordsSuggestion(session.template, states)
   const incomeWordsConsistency = reconcileIncomeWords(session.template, states)
   const draftAnswers: Record<string, string> = {}
   const validation: Record<string, ValueValidation> = {}

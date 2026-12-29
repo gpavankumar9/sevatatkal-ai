@@ -21,10 +21,13 @@ describe('government form contract', () => {
     const loaded = await loadDetailedTemplate('in-telangana-income-certificate')
     expect(loaded?.templateId).toBe(formTemplateRegistry[0].templateId)
     expect(loaded?.availability).toBe('pending')
-    expect(loaded?.fields).toHaveLength(25)
+    expect(loaded?.fields).toHaveLength(27)
     expect(loaded?.fields.filter((field) => field.mapping?.status === 'verified')).toHaveLength(0)
     expect(loaded?.fields.filter((field) => field.mapping?.kind === 'coordinate')).toHaveLength(21)
-    expect(loaded?.fields.filter((field) => field.mapping?.kind === 'coordinate').every((field) => field.mapping?.status === 'pending')).toBe(true)
+    expect(loaded?.fields.filter((field) => field.mapping?.kind === 'coordinate-multiline')).toHaveLength(1)
+    expect(loaded?.fields.filter((field) => field.mapping?.status === 'pending')).toHaveLength(22)
+    expect(loaded?.fields.find((field) => field.id === 'income-total')?.mapping?.status).toBe('pending')
+    expect(loaded?.fields.find((field) => field.id === 'ration-card-type')?.mapping).toBeNull()
     expect(await loadDetailedTemplate('in-bihar-pension')).toBeNull()
   })
 
@@ -41,10 +44,34 @@ describe('government form contract', () => {
     expect(telanganaIncomeTemplate.fields.filter((field) => field.id.startsWith('opening-blank-')).every((field) => !field.documentField)).toBe(true)
   })
 
+  it('keeps multiline and calculated-total mappings pending and rejects unsafe segments', () => {
+    const ward = telanganaIncomeTemplate.fields.find((field) => field.id === 'ward-village')!
+    expect(ward.mapping?.kind).toBe('coordinate-multiline')
+    if (ward.mapping?.kind !== 'coordinate-multiline') throw new Error('Expected the multiline locality proposal.')
+    expect(ward.mapping.status).toBe('pending')
+    const withSegments = (segments: typeof ward.mapping.segments) => completeTemplateSchema.safeParse({
+      ...telanganaIncomeTemplate,
+      fields: telanganaIncomeTemplate.fields.map((field) => field.id === ward.id
+        ? { ...field, mapping: { ...ward.mapping!, segments } }
+        : field),
+    }).success
+    expect(withSegments([
+      ward.mapping.segments[0]!,
+      { ...ward.mapping.segments[1]!, x: 600, y: 616 },
+    ])).toBe(false)
+    expect(withSegments([
+      ward.mapping.segments[0]!,
+      { ...ward.mapping.segments[1]!, x: 446, y: 616 },
+    ])).toBe(false)
+    const total = telanganaIncomeTemplate.fields.find((field) => field.id === 'income-total')!
+    expect(total.mapping?.status).toBe('pending')
+    expect(total.classification).toBe('calculated')
+  })
+
   it('rejects invalid mappings, protected fields, missing and cyclic dependencies', () => {
     const field = telanganaIncomeTemplate.fields[0]
     const map = { kind: 'coordinate', pageIndex: 0, x: 10, y: 10, width: 20, height: 10, fontSize: 8, alignment: 'left', status: 'verified' }
-    const test = (change: object) => completeTemplateSchema.safeParse({ ...telanganaIncomeTemplate, incomeReconciliation: undefined, fields: [{ ...field, ...change }] }).success
+    const test = (change: object) => completeTemplateSchema.safeParse({ ...telanganaIncomeTemplate, incomeReconciliation: undefined, incomeWordsConsistency: undefined, fields: [{ ...field, ...change }] }).success
     expect(test({ mapping: { ...map, pageIndex: 1 } })).toBe(false)
     expect(test({ mapping: { ...map, x: 610 } })).toBe(false)
     expect(test({ mapping: { ...map, width: 0 } })).toBe(false)
@@ -55,7 +82,7 @@ describe('government form contract', () => {
     expect(test({ conditions: [{ fieldId: field.id, operator: 'equals', value: 'yes' }] })).toBe(false)
     expect(test({ conditions: [{ fieldId: field.id, operator: 'present', value: 'yes' }] })).toBe(false)
     expect(completeTemplateSchema.safeParse({ ...telanganaIncomeTemplate, availability: 'available' }).success).toBe(false)
-    const available = { ...telanganaIncomeTemplate, availability: 'available', incomeReconciliation: undefined, fields: [{ ...field, required: 'required', mapping: map }] }
+    const available = { ...telanganaIncomeTemplate, availability: 'available', incomeReconciliation: undefined, incomeWordsConsistency: undefined, fields: [{ ...field, required: 'required', mapping: map }] }
     expect(completeTemplateSchema.safeParse(available).success).toBe(true)
     expect(completeTemplateSchema.safeParse({ ...available, fields: [{ ...available.fields[0], required: 'unknown' }] }).success).toBe(false)
     expect(completeTemplateSchema.safeParse({ ...available, fields: [{ ...available.fields[0], mapping: { ...map, status: 'pending' } }] }).success).toBe(false)
@@ -93,8 +120,8 @@ describe('PDF source and filling', () => {
     const formBytes = await formDocument.save()
     const formTemplate = { ...telanganaIncomeTemplate, sha256: createHash('sha256').update(formBytes).digest('hex') }
     await expect(verifyPdfSource(formBytes, formTemplate)).rejects.toThrow('AcroForm field count')
-    const pending = { ...template, incomeReconciliation: undefined, fields: [{ ...template.fields[0], mapping: null }] }
-    await expect(fillVerifiedPdf(bytes, pending, confirmPdfAnswers({ gender: 'test' }))).rejects.toThrow('not verified')
+    const pending = { ...template, incomeReconciliation: undefined, incomeWordsConsistency: undefined, fields: [{ ...template.fields[0], mapping: null }] }
+    await expect(fillVerifiedPdf(bytes, pending, confirmPdfAnswers({ gender: 'Woman' }))).rejects.toThrow('not verified')
     const output = await fillVerifiedPdf(bytes, template, confirmPdfAnswers({}))
     expect((await PDFDocument.load(output)).getPageCount()).toBe(1)
     await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({ gender: '   ' }))).resolves.toBeInstanceOf(Uint8Array)
@@ -108,11 +135,11 @@ describe('PDF source and filling', () => {
       .map((item) => 'str' in item ? item.str : '')
     expect(previewItems).toContain('DEMONSTRATION DRAFT — NOT FOR SUBMISSION')
     expect(previewItems).toContain('01')
-    expect(previewItems).toContain('21')
+    expect(previewItems).toContain('22')
     await expect(createCalibrationPdf(bytes, { ...template, sha256: '0'.repeat(64) })).rejects.toThrow('checksum')
     await expect(createCalibrationPdf(bytes, { ...template, fields: [{ ...template.fields[0], mapping: { kind: 'coordinate', pageIndex: 0, x: 610, y: 1, width: 10, height: 10, fontSize: 8, alignment: 'left', status: 'pending' } }] })).rejects.toThrow('Mapping outside page')
     await expect(createCalibrationPdf(bytes, template, confirmPdfAnswers({ 'applicant-signature': 'X' }))).rejects.toThrow('not eligible')
-    await expect(createCalibrationPdf(bytes, template, confirmPdfAnswers({ gender: 'A'.repeat(100) }))).rejects.toThrow('exceeds')
+    await expect(createCalibrationPdf(bytes, template, confirmPdfAnswers({ 'opening-blank-1': 'A'.repeat(100) }))).rejects.toThrow('exceeds')
   })
 
   it('fills only verified synthetic mappings and rejects overflow and protected answers', async () => {
@@ -121,10 +148,10 @@ describe('PDF source and filling', () => {
     const bytes = await doc.save()
     const sha256 = createHash('sha256').update(bytes).digest('hex')
     const field = {
-      ...telanganaIncomeTemplate.fields[0],
+      ...telanganaIncomeTemplate.fields.find((item) => item.id === 'opening-blank-1')!,
       mapping: { kind: 'coordinate' as const, pageIndex: 0, x: 30, y: 30, width: 80, height: 15, fontSize: 10, alignment: 'left' as const, status: 'verified' as const },
     }
-    const template = { ...telanganaIncomeTemplate, sha256, incomeReconciliation: undefined, fields: [field] }
+    const template = { ...telanganaIncomeTemplate, sha256, incomeReconciliation: undefined, incomeWordsConsistency: undefined, fields: [field] }
     const draft = { [field.id]: 'Example' }
     const snapshot = confirmPdfAnswers(draft)
     draft[field.id] = 'Changed'
@@ -136,7 +163,7 @@ describe('PDF source and filling', () => {
     const parsed = await getDocument({ data: new Uint8Array(filled), useSystemFonts: true }).promise
     const renderedText = (await (await parsed.getPage(1)).getTextContent()).items
       .find((item) => 'str' in item && item.str === 'Example')
-    expect(renderedText && 'transform' in renderedText ? renderedText.transform[4] : null).toBe(32)
+    expect(renderedText && 'transform' in renderedText ? renderedText.transform[4] : null).toBe(34)
     await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({ [field.id]: 'A'.repeat(100) }))).rejects.toThrow('exceeds')
     await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({ signature: 'Example' }))).rejects.toThrow('not eligible')
     await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({ [field.id]: 'తెలుగు' }))).rejects.toThrow('required Noto fonts')
@@ -151,14 +178,14 @@ describe('PDF source and filling', () => {
     const sha256 = createHash('sha256').update(bytes).digest('hex')
     const tinyMapping = { kind: 'coordinate' as const, pageIndex: 0, x: 30, y: 30, width: 20, height: 15, fontSize: 8, alignment: 'left' as const, status: 'verified' as const }
     const fields = [
-      { ...telanganaIncomeTemplate.fields[0]!, mapping: tinyMapping },
+      { ...telanganaIncomeTemplate.fields.find((field) => field.id === 'opening-blank-1')!, mapping: tinyMapping },
       { ...telanganaIncomeTemplate.fields[1]!, type: 'number' as const, validation: { min: 0, max: 10 }, mapping: { ...tinyMapping, x: 60 } },
     ]
-    const template = { ...telanganaIncomeTemplate, sha256, incomeReconciliation: undefined, fields }
+    const template = { ...telanganaIncomeTemplate, sha256, incomeReconciliation: undefined, incomeWordsConsistency: undefined, fields }
     await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({
       [fields[0]!.id]: 'A'.repeat(100),
       [fields[1]!.id]: '100',
-    }))).rejects.toThrow(/PDF preflight failed:[\s\S]*Value for gender exceeds the mapped area[\s\S]*Invalid value for date-of-birth/)
+    }))).rejects.toThrow(/PDF preflight failed:[\s\S]*Value for opening-blank-1 exceeds the mapped area[\s\S]*Invalid value for date-of-birth/)
   })
 
   it('marks only the explicitly selected verified checkbox or choice', async () => {
@@ -168,10 +195,10 @@ describe('PDF source and filling', () => {
     const sha256 = createHash('sha256').update(bytes).digest('hex')
     const box = { pageIndex: 0, x: 30, y: 30, width: 15, height: 15, fontSize: 8 }
     const field = {
-      ...telanganaIncomeTemplate.fields[0], type: 'boolean' as const,
+      ...telanganaIncomeTemplate.fields[0], documentField: undefined, choices: undefined, choiceLabels: undefined, type: 'boolean' as const,
       mapping: { ...box, kind: 'coordinate' as const, alignment: 'center' as const, format: 'checkbox' as const, status: 'verified' as const },
     }
-    const template = { ...telanganaIncomeTemplate, sha256, incomeReconciliation: undefined, fields: [field] }
+    const template = { ...telanganaIncomeTemplate, sha256, incomeReconciliation: undefined, incomeWordsConsistency: undefined, fields: [field] }
     const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
     const positions = async (pdf: Uint8Array) => {
       const loaded = await getDocument({ data: new Uint8Array(pdf), useSystemFonts: true }).promise
@@ -202,13 +229,13 @@ describe('PDF source and filling', () => {
     radio.addOptionToPage('second', page, { x: 60, y: 20, width: 15, height: 15 })
     const bytes = await doc.save()
     const sha256 = createHash('sha256').update(bytes).digest('hex')
-    const base = { ...telanganaIncomeTemplate.fields[0], conversation: undefined }
+    const base = { ...telanganaIncomeTemplate.fields[0], documentField: undefined, choices: undefined, choiceLabels: undefined, conversation: undefined }
     const fields = [
       { ...base, id: 'person', type: 'text' as const, mapping: { kind: 'acroform' as const, name: 'person', fontSize: 10, status: 'verified' as const } },
       { ...base, id: 'check', type: 'boolean' as const, mapping: { kind: 'acroform' as const, name: 'check', status: 'verified' as const } },
       { ...base, id: 'option', type: 'single-choice' as const, choices: ['first', 'second'], mapping: { kind: 'acroform' as const, name: 'option', status: 'verified' as const } },
     ]
-    const template = { ...telanganaIncomeTemplate, sha256, acroFormFieldCount: 3, incomeReconciliation: undefined, fields }
+    const template = { ...telanganaIncomeTemplate, sha256, acroFormFieldCount: 3, incomeReconciliation: undefined, incomeWordsConsistency: undefined, fields }
     const filled = await PDFDocument.load(await fillVerifiedPdf(bytes, template, confirmPdfAnswers({ person: 'Example', check: 'true', option: 'second' })))
     expect(filled.getForm().getTextField('person').getText()).toBe('Example')
     expect(filled.getForm().getCheckBox('check').isChecked()).toBe(true)

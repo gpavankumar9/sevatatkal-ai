@@ -16,7 +16,14 @@ async function get(path) {
   return response
 }
 
-for (const path of ['/', '/apply/demo', '/start/demo?lang=te-IN', '/privacy']) {
+for (const path of [
+  '/',
+  '/apply/demo',
+  '/start/demo?lang=te-IN',
+  '/telangana-income-certificate-demo?lang=te-IN',
+  '/start/in-telangana-income-certificate?lang=te-IN',
+  '/privacy',
+]) {
   const response = await get(path)
   const contentType = response.headers.get('content-type') ?? ''
   if (response.status !== 200 || !contentType.includes('text/html')) {
