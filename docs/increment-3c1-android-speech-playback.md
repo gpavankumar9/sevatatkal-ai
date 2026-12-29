@@ -28,6 +28,25 @@ Retest on the Motorola Edge 70 in Chrome and on desktop Microsoft Edge using the
 
 The mock-based tests can verify state transitions and error recovery, but cannot prove Android Chrome's actual voice inventory, user-gesture behavior, or Telugu voice quality. Do not treat this implementation as device-validated until the owner completes the retest.
 
+## Approved preview redeployment
+
+| Item | Result |
+|---|---|
+| App / region | Existing `sevatatkal-ai` Gen 3 app / `ap-southeast-2` |
+| Environment | `preview` only |
+| Deployment ID | `qd9a5k0en1` |
+| Status | `SUCCEEDED` |
+| Stable preview URL | [Open SevaTatkal AI preview](https://preview-3yyb--sevatatkal-ai.amplify.app) |
+| Deployment URL | https://qd9a5k0en1--sevatatkal-ai.amplify.app |
+
+No new app or backend was created, the Basic plan was not changed, and production was not deployed.
+
+Post-deployment checks:
+
+- The HTTPS checker passed `/`, `/apply/demo`, `/start/demo?lang=te-IN`, and `/privacy` with HTTPS 200 responses; HSTS and `X-Content-Type-Options: nosniff` were present.
+- Missing JS, image, WASM, synthetic PDF, local-form PDF, and Telugu audio paths returned non-HTML 404 responses. No CSP was present, as expected for this static Vite/Gen 3 setup.
+- Remote production smoke tests passed direct SPA routes and diagnostic-route restrictions, QR origin/routing, same-origin OCR worker/WASM, and mocked speech-recognition handoff. The diagnostics-enabled PDF test remained skipped by its existing production guard.
+
 ## Validation results
 
 | Command | Result |
@@ -36,7 +55,9 @@ The mock-based tests can verify state transitions and error recovery, but cannot
 | `npm run build` | PASS; existing large-chunk advisory remains |
 | `npm test` | PASS; 128 tests across 17 files |
 | `npm run test:e2e` | PASS; 58 browser tests, including OCR, QR, PDF, accessibility, and multilingual conversation coverage |
-| `npm run test:e2e:production` | PASS; 4 tests; diagnostics-only PDF test skipped by its existing production guard |
+| `npm run test:e2e:production` | PASS locally; 4 tests; diagnostics-only PDF test skipped by its existing production guard |
+| `PLAYWRIGHT_BASE_URL=https://preview-3yyb--sevatatkal-ai.amplify.app npx playwright test --config playwright.production.config.ts` | PASS remotely; 4 tests; diagnostics-only PDF test skipped |
+| `npm run verify:amplify-https -- https://preview-3yyb--sevatatkal-ai.amplify.app` | PASS; required HTTPS routes, headers, and missing-asset 404s |
 | `git diff --check` | PASS |
 
-Automated browser speech tests use mocked speech APIs. Motorola Edge 70 Chrome and desktop Edge playback remain owner retests. At the time of this implementation validation, no commit, push, or deployment had yet been performed; the approved preview redeployment result will be recorded separately.
+Automated browser speech tests use mocked speech APIs. Motorola Edge 70 Chrome and desktop Edge playback remain owner acceptance retests.
