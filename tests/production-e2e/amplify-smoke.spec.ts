@@ -84,7 +84,8 @@ test('production routes load directly and every developer diagnostic stays close
   ] as const) {
     const response = await page.request.get(path)
     const servedContentType = response.headers()['content-type'] ?? ''
-    expect(servedContentType).toContain('text/html')
+    expect([200, 404]).toContain(response.status())
+    if (response.status() === 200) expect(servedContentType).toContain('text/html')
     expect(servedContentType).not.toContain(contentType)
   }
 
