@@ -28,6 +28,19 @@ describe('government form contract', () => {
     expect(await loadDetailedTemplate('in-bihar-pension')).toBeNull()
   })
 
+  it('limits Telangana document suggestions to explicitly supported fields', () => {
+    const ocrFields = telanganaIncomeTemplate.fields.filter((field) => field.documentField)
+    expect(ocrFields.map((field) => field.id).sort()).toEqual([
+      'gender',
+      'date-of-birth',
+      'house-number',
+      'district',
+      'pin-code',
+    ].sort())
+    expect(ocrFields.every((field) => field.mapping?.status === 'pending')).toBe(true)
+    expect(telanganaIncomeTemplate.fields.filter((field) => field.id.startsWith('opening-blank-')).every((field) => !field.documentField)).toBe(true)
+  })
+
   it('rejects invalid mappings, protected fields, missing and cyclic dependencies', () => {
     const field = telanganaIncomeTemplate.fields[0]
     const map = { kind: 'coordinate', pageIndex: 0, x: 10, y: 10, width: 20, height: 10, fontSize: 8, alignment: 'left', status: 'verified' }
@@ -87,6 +100,15 @@ describe('PDF source and filling', () => {
     await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({ gender: '   ' }))).resolves.toBeInstanceOf(Uint8Array)
     const calibration = await PDFDocument.load(await createCalibrationPdf(bytes, template))
     expect(calibration.getPage(0).getSize()).toEqual({ width: 612, height: 792 })
+    const numberedPreview = await createCalibrationPdf(bytes, template)
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const previewDocument = await getDocument({ data: new Uint8Array(numberedPreview), useSystemFonts: true }).promise
+    const previewItems = (await (await previewDocument.getPage(1)).getTextContent()).items
+      .filter((item) => 'str' in item)
+      .map((item) => 'str' in item ? item.str : '')
+    expect(previewItems).toContain('DEMONSTRATION DRAFT — NOT FOR SUBMISSION')
+    expect(previewItems).toContain('01')
+    expect(previewItems).toContain('21')
     await expect(createCalibrationPdf(bytes, { ...template, sha256: '0'.repeat(64) })).rejects.toThrow('checksum')
     await expect(createCalibrationPdf(bytes, { ...template, fields: [{ ...template.fields[0], mapping: { kind: 'coordinate', pageIndex: 0, x: 610, y: 1, width: 10, height: 10, fontSize: 8, alignment: 'left', status: 'pending' } }] })).rejects.toThrow('Mapping outside page')
     await expect(createCalibrationPdf(bytes, template, confirmPdfAnswers({ 'applicant-signature': 'X' }))).rejects.toThrow('not eligible')
@@ -110,6 +132,11 @@ describe('PDF source and filling', () => {
     const filled = await fillVerifiedPdf(bytes, template, snapshot)
     const page = (await PDFDocument.load(filled)).getPage(0)
     expect(page.getSize()).toEqual({ width: 612, height: 792 })
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const parsed = await getDocument({ data: new Uint8Array(filled), useSystemFonts: true }).promise
+    const renderedText = (await (await parsed.getPage(1)).getTextContent()).items
+      .find((item) => 'str' in item && item.str === 'Example')
+    expect(renderedText && 'transform' in renderedText ? renderedText.transform[4] : null).toBe(32)
     await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({ [field.id]: 'A'.repeat(100) }))).rejects.toThrow('exceeds')
     await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({ signature: 'Example' }))).rejects.toThrow('not eligible')
     await expect(fillVerifiedPdf(bytes, template, confirmPdfAnswers({ [field.id]: 'తెలుగు' }))).rejects.toThrow('required Noto fonts')

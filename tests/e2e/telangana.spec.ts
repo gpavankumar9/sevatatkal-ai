@@ -32,7 +32,7 @@ test('mapping lab rejects an unrelated file and exposes calibration only', async
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })
 
-test('local source renders Telugu sample values into calibration-only output and never a completed draft', async ({ page }, testInfo) => {
+test('local source renders a fictional demonstration draft and never a completed government form', async ({ page }, testInfo) => {
   test.skip(!existsSync(localPdf), 'Local government PDF is not available; it is not included in CI.')
   await page.goto('/dev/readiness')
   const lab = page.getByRole('region', { name: 'Telangana mapping readiness' })
@@ -47,12 +47,12 @@ test('local source renders Telugu sample values into calibration-only output and
   await expect(lab.getByLabel(/House number/)).toHaveValue('16-101')
   await lab.getByRole('button', { name: 'Confirm test values' }).click()
   await lab.getByRole('button', { name: 'Create calibration PDF' }).click()
-  await expect(lab.getByRole('status')).toContainText('Calibration PDF ready')
-  await page.screenshot({ path: testInfo.outputPath('telangana-2c2-3-calibration-pdf-ready.png'), fullPage: true })
+  await expect(lab.getByRole('status')).toContainText('Demonstration draft preview ready')
+  await page.screenshot({ path: testInfo.outputPath('increment-4a-calibration-pdf-ready.png'), fullPage: true })
   const download = page.waitForEvent('download')
   await lab.getByRole('link', { name: 'Download calibration PDF' }).click()
   const downloadedFile = await download
-  await downloadedFile.saveAs(testInfo.outputPath('telangana-2c2-3-original-calibration.pdf'))
+  await downloadedFile.saveAs(testInfo.outputPath('increment-4a-demonstration-draft.pdf'))
   const stream = await downloadedFile.createReadStream()
   const chunks: Buffer[] = []
   for await (const chunk of stream) chunks.push(Buffer.from(chunk))
@@ -64,7 +64,9 @@ test('local source renders Telugu sample values into calibration-only output and
   const parsed = await getDocument({ data: new Uint8Array(Buffer.concat(chunks)), useSystemFonts: true }).promise
   const content = await (await parsed.getPage(1)).getTextContent()
   const text = content.items.filter((item) => 'str' in item).map((item) => 'str' in item ? item.str : '').join(' ')
-  expect(text).toContain('CALIBRATION ONLY')
+  expect(text).toContain('DEMONSTRATION DRAFT — NOT FOR SUBMISSION')
+  expect(text).toContain('01')
+  expect(text).toContain('21')
   await expect(lab.getByRole('button', { name: 'Generate actual government draft' })).toHaveCount(0)
   await expect(lab.getByRole('link', { name: 'Download actual draft' })).toHaveCount(0)
 
@@ -100,6 +102,12 @@ test('shared Telugu text renderer fits mapped rectangles and rejects genuine ove
     } catch (error) {
       overflowError = error instanceof Error ? error.message : String(error)
     }
+    let districtOverflowError = ''
+    try {
+      await render('Rangareddy District of Telangana', 'district', 75, 12, 8, 'left')
+    } catch (error) {
+      districtOverflowError = error instanceof Error ? error.message : String(error)
+    }
     const image = new Image()
     image.src = `data:image/png;base64,${btoa(String.fromCharCode(...images[0]!))}`
     await image.decode()
@@ -117,11 +125,12 @@ test('shared Telugu text renderer fits mapped rectangles and rejects genuine ove
     preview.src = image.src
     preview.style.cssText = 'background:#fff;border:1px solid #999;image-rendering:auto;max-width:100%'
     document.body.append(preview)
-    return { imageSizes: images.map((bytes) => bytes.length), visiblePixels, overflowError }
+    return { imageSizes: images.map((bytes) => bytes.length), visiblePixels, overflowError, districtOverflowError }
   })
   expect(result.imageSizes.every((size) => size > 100)).toBe(true)
   expect(result.visiblePixels).toBeGreaterThan(0)
   expect(result.overflowError).toContain('long-word is too long to fit')
+  expect(result.districtOverflowError).toContain('district is too long to fit')
   await page.screenshot({ path: testInfo.outputPath('telangana-2c2-3-telugu-overlay.png'), fullPage: true })
 })
 

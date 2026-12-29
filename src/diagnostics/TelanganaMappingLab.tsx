@@ -85,7 +85,7 @@ export default function TelanganaMappingLab() {
       const next = URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer], { type: 'application/pdf' }))
       urlRef.current = next
       setUrl(next)
-      setStatus('Calibration PDF ready. Red grid lines and any test values are diagnostic only; do not submit this document.')
+      setStatus('Demonstration draft preview ready. Numbered boxes and fictional values are diagnostic only; do not submit this document.')
     } catch (error) {
       if (request === calibrationRun.current) setStatus(`Calibration failed: ${error instanceof Error ? error.message : 'Unknown error.'}`)
     } finally {
@@ -114,9 +114,9 @@ export default function TelanganaMappingLab() {
       {source && <p>Original document: Telugu · 1 page · 612 × 792 points · rotation 0°</p>}
       <div className="lab-actions">
         <button type="button" className="button button-secondary" disabled={!source || busy} onClick={() => void calibrate()}>Create calibration PDF</button>
-        {url && <><a className="button button-secondary" href={url} target="_blank" rel="noreferrer">Open calibration PDF</a><a className="button button-secondary" href={url} download="telangana-calibration.pdf">Download calibration PDF</a></>}
+        {url && <><a className="button button-secondary" href={url} target="_blank" rel="noreferrer">Open calibration PDF</a><a className="button button-secondary" href={url} download="telangana-demonstration-draft-not-for-submission.pdf">Download calibration PDF</a></>}
       </div>
-      <p>The calibration grid is measured in PDF points from the lower-left corner. Every blue box is a proposed position pending independent review. Confirmed fictional values appear only in this calibration copy; unconfirmed values do not. This is not an application draft.</p>
+      <p>The calibration grid is measured in PDF points from the lower-left corner. Numbered blue boxes follow top-to-bottom, left-to-right reading order; every position remains a proposal pending independent review. Confirmed fictional values appear only in this marked demonstration copy. This is not an application draft.</p>
       <h3>Preliminary explicitly labelled applicant fields</h3>
       {telanganaIncomeTemplate.fields.filter((field) => field.mapping?.kind === 'coordinate').map((field) => (
         <div key={field.id}>

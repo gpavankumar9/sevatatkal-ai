@@ -48,11 +48,13 @@ function drawFittedText(
   const totalHeight = layout.lines.length * layout.lineHeight
   const descent = layout.lineHeight - font.heightAtSize(layout.size, { descender: false })
   const baseY = box.y + (box.height - totalHeight) / 2 + descent
+  const horizontalInset = 2
+  const availableWidth = box.width - horizontalInset * 2
   layout.lines.forEach((line, index) => {
     const width = font.widthOfTextAtSize(line, layout.size)
-    const offset = box.alignment === 'center' ? (box.width - width) / 2 : box.alignment === 'right' ? box.width - width : 0
+    const offset = box.alignment === 'center' ? (availableWidth - width) / 2 : box.alignment === 'right' ? availableWidth - width : 0
     pdf.getPage(box.pageIndex).drawText(line, {
-      x: box.x + offset,
+      x: box.x + horizontalInset + offset,
       y: baseY + (layout.lines.length - index - 1) * layout.lineHeight,
       size: layout.size,
       font,

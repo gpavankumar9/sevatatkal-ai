@@ -19,19 +19,30 @@ export async function createCalibrationPdf(bytes: Uint8Array, input: CompleteTem
   const pdf = await PDFDocument.load(bytes)
   const font = await pdf.embedFont(StandardFonts.Helvetica)
   let overlay: Awaited<ReturnType<typeof createTextOverlayRenderer>> | undefined
-  for (const page of pdf.getPages()) {
+  const coordinateFields = template.fields
+    .flatMap((field) => field.mapping?.kind === 'coordinate' ? [{ field, mapping: field.mapping }] : [])
+    .sort((left, right) => {
+      if (left.mapping.pageIndex !== right.mapping.pageIndex) return left.mapping.pageIndex - right.mapping.pageIndex
+      if (left.mapping.y !== right.mapping.y) return right.mapping.y - left.mapping.y
+      return left.mapping.x - right.mapping.x
+    })
+  const coordinateNumbers = new Map(coordinateFields.map(({ field }, index) => [field.id, String(index + 1).padStart(2, '0')]))
+  for (const [pageIndex, page] of pdf.getPages().entries()) {
     const { width, height } = page.getSize()
-    page.drawText('CALIBRATION ONLY - DO NOT SUBMIT', { x: 4, y: height - 12, size: 7, font, color: rgb(0.8, 0, 0) })
+    const watermark = 'DEMONSTRATION DRAFT — NOT FOR SUBMISSION'
+    page.drawText(watermark, { x: 8, y: height - 12, size: 8, font, color: rgb(0.8, 0, 0) })
+    page.drawText(watermark, { x: 8, y: 14, size: 8, font, color: rgb(0.8, 0, 0) })
     for (let x = 0; x < width; x += 50) {
       page.drawLine({ start: { x, y: 0 }, end: { x, y: height }, thickness: 0.3, color: rgb(0.8, 0, 0), opacity: 0.6 })
       page.drawText(String(x), { x: x + 1, y: 2, size: 6, font, color: rgb(0.8, 0, 0) })
     }
-    for (const field of template.fields) {
-      const mapping = field.mapping
-      if (!mapping || mapping.kind !== 'coordinate') continue
-      const page = pdf.getPage(mapping.pageIndex)
-      page.drawRectangle({ x: mapping.x, y: mapping.y, width: mapping.width, height: mapping.height, borderWidth: 0.8, borderColor: rgb(0, 0, 0.8) })
-      page.drawText(field.id, { x: mapping.x, y: mapping.y + mapping.height + 1, size: 5, font, color: rgb(0, 0, 0.8) })
+    for (const { field, mapping } of coordinateFields) {
+      if (mapping.pageIndex !== pageIndex) continue
+      const markerColor = rgb(0, 0, 0.8)
+      page.drawRectangle({ x: mapping.x, y: mapping.y, width: mapping.width, height: mapping.height, borderWidth: 0.8, borderColor: markerColor })
+      const markerY = Math.min(height - 7, mapping.y + mapping.height + 1)
+      page.drawRectangle({ x: mapping.x, y: markerY, width: 10, height: 7, color: rgb(1, 1, 1), borderWidth: 0.5, borderColor: markerColor })
+      page.drawText(coordinateNumbers.get(field.id) ?? '??', { x: mapping.x + 1, y: markerY + 1.5, size: 4, font, color: markerColor })
       const value = snapshot?.answers[field.id]
       if (!value) continue
       if (!['applicant', 'conditional'].includes(field.classification)) throw new Error(`Field ${field.id} is not eligible for test filling.`)
@@ -49,13 +60,14 @@ export async function createCalibrationPdf(bytes: Uint8Array, input: CompleteTem
           fontSize = Math.max(4, fontSize - 0.5)
           width = font.widthOfTextAtSize(validation.value, fontSize)
         }
-        const height = font.heightAtSize(fontSize)
-        if (width > mapping.width || height > mapping.height) {
+        const textHeight = font.heightAtSize(fontSize)
+        if (width > mapping.width - 4 || textHeight > mapping.height - 2) {
           throw new Error(`Test value for ${field.id} exceeds the mapped area even at the minimum font size.`)
         }
-        const offset = mapping.alignment === 'center' ? (mapping.width - width) / 2 : mapping.alignment === 'right' ? mapping.width - width : 0
-        const descent = height - font.heightAtSize(fontSize, { descender: false })
-        page.drawText(validation.value, { x: mapping.x + offset, y: mapping.y + (mapping.height - height) / 2 + descent, size: fontSize, font })
+        const availableWidth = mapping.width - 4
+        const offset = mapping.alignment === 'center' ? (availableWidth - width) / 2 : mapping.alignment === 'right' ? availableWidth - width : 0
+        const descent = textHeight - font.heightAtSize(fontSize, { descender: false })
+        page.drawText(validation.value, { x: mapping.x + 2 + offset, y: mapping.y + (mapping.height - textHeight) / 2 + descent, size: fontSize, font })
       }
     }
     for (let y = 0; y < height; y += 50) {
