@@ -269,7 +269,12 @@ function citizenField(field: ConversationFieldDefinition): ConversationFieldDefi
       : field.id === 'pin-code'
         ? { 'en-US': 'Say or type your six-digit PIN code.', 'te-IN': 'ఆరు అంకెల పిన్ కోడ్ చెప్పండి లేదా నమోదు చేయండి.' }
         : { 'en-US': '', 'te-IN': '' }
-  return { ...field, question, help }
+  const label = { ...field.label }
+  if (field.id === 'opening-blank-1') label['te-IN'] = 'తండ్రి లేదా తల్లి పేరు'
+  if (field.id === 'opening-blank-2') label['te-IN'] = 'ధ్రువపత్రం అవసరమైన వ్యక్తి పేరు'
+  if (field.id === 'gender') label['te-IN'] = 'లింగం'
+  if (field.id === 'date-of-birth') label['te-IN'] = 'పుట్టిన తేదీ'
+  return { ...field, label, question, help }
 }
 
 export function createTelanganaIncomeJourneyTemplate(completeTemplate: CompleteTemplate): ConversationTemplate {
