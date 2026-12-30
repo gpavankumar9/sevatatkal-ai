@@ -153,6 +153,7 @@ export function ConversationalApplication({
     noSpeechAttempt?: number,
     fromTransition?: boolean,
   ) => void>(() => undefined)
+  const voiceIntroductionRef = useRef(false)
   const turnRef = useRef(0)
   const recognitionTimeoutRef = useRef<number | null>(null)
   const transitionTimeoutRef = useRef<number | null>(null)
@@ -434,10 +435,20 @@ export function ConversationalApplication({
       return
     }
     playbackInProgressRef.current = true
+    const introduce = citizenJourney && !voiceIntroductionRef.current
+    const introduction = language === 'te-IN'
+      ? 'నమస్కారం! ఆదాయ ధ్రువపత్రం కోసం నేను అడిగే ప్రశ్నలకు తెలుగులో సమాధానం చెప్పండి.'
+      : 'Hello! Please answer my questions in English to fill in the income certificate form.'
+    const question = localizedText(field.question, language)
+    const choices = citizenJourney && field.id !== 'ration-card-type' && field.choices?.length
+      ? field.choices.map((choice) => field.choiceLabels?.[choice]?.[language] ?? choice).join(', ')
+      : ''
+    const example = citizenJourney && field.type === 'date' ? localizedText(field.help, language) : ''
+    const spokenQuestion = [introduce ? introduction : '', question, choices, example].filter(Boolean).join(' ')
     const cancelPlayback = questionPlayback.start({
       questionId: field.questionId,
-      audioSource: field.audio?.[language],
-      text: localizedText(field.question, language),
+      audioSource: citizenJourney ? undefined : field.audio?.[language],
+      text: spokenQuestion,
       language,
       isCurrent: () => turnRef.current === turn && activeRef.current && modeRef.current === 'voice'
         && sessionRef.current.currentQuestionId === questionId,
@@ -459,6 +470,7 @@ export function ConversationalApplication({
         onEnd: () => {
           if (turnRef.current !== turn || !activeRef.current || modeRef.current !== 'voice') return
           if (sessionRef.current.currentQuestionId !== questionId) return
+          if (introduce) voiceIntroductionRef.current = true
           playbackInProgressRef.current = false
           setQuestionPlaybackPhase('idle')
           setRecognitionPreparing(true)
@@ -495,7 +507,7 @@ export function ConversationalApplication({
       playbackInProgressRef.current = false
       cancelPlayback()
     }
-  }, [active, mode, session.phase, session.currentQuestionId, session.conversationLanguage, voiceRequest, recognition, questionPlayback, startRecognition, session.template, recordSpeechDiagnostic])
+  }, [active, mode, session.phase, session.currentQuestionId, session.conversationLanguage, voiceRequest, recognition, questionPlayback, startRecognition, session.template, recordSpeechDiagnostic, citizenJourney])
 
   function startConversation() {
     setFlow('conversation')
@@ -662,6 +674,14 @@ export function ConversationalApplication({
   function submitTextAnswer() {
     const questionId = sessionRef.current.currentQuestionId
     if (!questionId || !textDraft.trim()) return
+    if (citizenJourney && mode === 'voice') {
+      turnRef.current++
+      clearRecognitionTimeout()
+      recognition.cancel()
+      stopQuestionPlayback()
+      setListening(false)
+      setRecognitionPreparing(false)
+    }
     const next = submitSessionAnswer(sessionRef.current, textDraft, 'manual-text')
     const validation = next.fieldStates[questionId]?.validation
     sessionRef.current = next
@@ -672,6 +692,7 @@ export function ConversationalApplication({
     }
     if (next.phase !== 'collecting') setActive(false)
     if (next.fieldStates[questionId]?.validation.status === 'valid') setPlaybackFailed(false)
+    if (citizenJourney && active && mode === 'voice' && next.phase === 'collecting') queueQuestionPlayback()
     if (validation?.status === 'invalid') setStatus(validation.message ?? copy.validationInvalid)
     else if (validation?.status === 'ambiguous') setStatus(validation.message ?? copy.validationAmbiguous)
     else if (next.pendingClarification === 'income-discrepancy') setStatus(copy.incomeMismatch)
@@ -723,6 +744,7 @@ export function ConversationalApplication({
     setActive(false)
     setHasStarted(false)
     setPlaybackFailed(false)
+    voiceIntroductionRef.current = false
     applySession(resetApplicationSession)
     setAnswerFeedback('')
     setSpeechDiagnosticEvents([])
@@ -805,9 +827,9 @@ export function ConversationalApplication({
 
   if (flow === 'entry') {
     return (
-      <div ref={stageRef} className="page-container simple-page public-application-entry">
+      <div ref={stageRef} className={`page-container simple-page public-application-entry${citizenJourney ? ' citizen-entry' : ''}`}>
         {citizenJourney && <p>{session.conversationLanguage === 'te-IN' ? 'దశ 2: ప్రారంభ విధానం' : 'Step 2: Choose how to begin'}</p>}
-        <p className="section-kicker">{visibleWorkflowLabel}</p>
+        {!citizenJourney && <p className="section-kicker">{visibleWorkflowLabel}</p>}
         <h1>{copy.startOptionsTitle}</h1>
         <p>{visibleWorkflowIntro}</p>
         <StatusMessage>{visibleWorkflowNotice}</StatusMessage>
@@ -843,22 +865,22 @@ export function ConversationalApplication({
   }
 
   return (
-    <div ref={stageRef} className="page-container experience-layout conversation-layout">
-      <aside className="experience-aside">
+    <div ref={stageRef} className={`page-container experience-layout conversation-layout${citizenJourney ? ' citizen-conversation' : ''}`}>
+      {!citizenJourney && <aside className="experience-aside">
         <p>{visibleWorkflowLabel}</p>
         <h2>{session.template.title[session.conversationLanguage]}</h2>
         <p>{visibleWorkflowNotice}</p>
         <p><strong>{copy.documentLanguage}:</strong> {languageNames[session.documentLanguage]}</p>
         <small>{visibleDocumentLanguageNote}</small>
-      </aside>
+      </aside>}
       <section className="question-panel conversation-panel" aria-labelledby="conversation-title">
         <header ref={conversationHeaderRef} className="conversation-heading">
           {citizenJourney && <p>{session.conversationLanguage === 'te-IN'
             ? session.phase === 'review' || session.phase === 'confirmed' ? 'దశ 4: సమాధానాలను సమీక్షించండి' : 'దశ 3: ప్రశ్నలకు సమాధానాలు'
             : session.phase === 'review' || session.phase === 'confirmed' ? 'Step 4: Review answers' : 'Step 3: Answer questions'}</p>}
-          <p className="section-kicker">{visibleWorkflowLabel}</p>
+          {!citizenJourney && <p className="section-kicker">{visibleWorkflowLabel}</p>}
           <h1 id="conversation-title">{session.phase === 'review' ? copy.reviewTitle : session.phase === 'confirmed' ? copy.confirmedTitle : localizedText(session.template.title, session.conversationLanguage)}</h1>
-          <p><strong>{copy.documentLanguage}:</strong> {languageNames[session.documentLanguage]}. {visibleDocumentLanguageNote}</p>
+          {(!citizenJourney || session.phase !== 'collecting') && <p><strong>{copy.documentLanguage}:</strong> {languageNames[session.documentLanguage]}. {visibleDocumentLanguageNote}</p>}
           {session.phase === 'review' && <p>{copy.reviewIntro}</p>}
           {session.phase === 'review' && reviewNotice && <StatusMessage>{localizedText(reviewNotice, session.conversationLanguage)}</StatusMessage>}
           {answerFeedback && <StatusMessage>{answerFeedback}</StatusMessage>}
@@ -868,9 +890,11 @@ export function ConversationalApplication({
           <div className="progress-copy"><span>{copy.progress}</span><strong>{session.progress.completed} / {session.progress.total}</strong></div>
           <progress aria-label={copy.progress} max={Math.max(session.progress.total, 1)} value={session.progress.completed} />
         </div>
+        <div className="conversation-journey-actions">
         <button type="button" className="button button-quiet" onClick={resetSession}>{copy.resetSession}</button>
         {citizenJourney && session.phase !== 'confirmed' && <button type="button" className="button button-quiet" onClick={returnToOptions}>{session.conversationLanguage === 'te-IN' ? 'ప్రారంభ ఎంపికలకు తిరిగి వెళ్లండి' : 'Back to start options'}</button>}
         <button type="button" className="button button-secondary" onClick={openDocumentFlow}>{copy.scanAnotherDocument}</button>
+        </div>
 
         {session.phase === 'confirmed' ? (
           <>
@@ -972,25 +996,26 @@ export function ConversationalApplication({
           <>
             {currentField ? (
               <div ref={questionRef} className="current-question" aria-current="step">
-                <p className="section-kicker">{visibleWorkflowLabel}</p>
+                {!citizenJourney && <p className="section-kicker">{visibleWorkflowLabel}</p>}
+                {citizenJourney && mode === 'voice' && <p className="citizen-voice-guide">{session.conversationLanguage === 'te-IN' ? 'తెలుగులో సమాధానం చెప్పండి. చివరలో వివరాలను సరిచూసుకోవచ్చు.' : 'Answer in English. You can review your answers at the end.'}</p>}
                 <h2 lang={session.conversationLanguage}>{localizedText(currentField.question, session.conversationLanguage)}</h2>
-                <p lang={session.conversationLanguage}>{localizedText(currentField.help, session.conversationLanguage)}</p>
+                {(!citizenJourney || (mode === 'voice' && !playbackFailed && !currentField.choices && localizedText(currentField.help, session.conversationLanguage))) && <p lang={session.conversationLanguage}>{localizedText(currentField.help, session.conversationLanguage)}</p>}
                 <div className="conversation-controls">
                   {!active && <button type="button" className="button button-primary" onClick={startConversation}>{copy.startConversation}</button>}
                   {active && <button type="button" className="button button-secondary" onClick={pauseConversation}>{copy.pause}</button>}
                   {!active && hasStarted && <button type="button" className="button button-secondary" onClick={resumeConversation}>{copy.resume}</button>}
                   <button type="button" className="button button-secondary" disabled={!active || mode !== 'voice' || questionPlaybackPhase !== 'idle'} onClick={repeatQuestion}>{copy.repeatQuestion}</button>
                   {previousAnswerExists && <button type="button" className="button button-secondary" onClick={correctPreviousAnswer}>{copy.correctPrevious}</button>}
-                  <button type="button" className="button button-secondary" onClick={switchToText}>{copy.switchToText}</button>
+                  {(!citizenJourney || mode !== 'text') && <button type="button" className="button button-secondary" onClick={switchToText}>{copy.switchToText}</button>}
                   {active && mode === 'voice' && <button type="button" className="button button-secondary" disabled={listening || recognitionPreparing || questionPlaybackPhase !== 'idle'} onClick={tapToSpeak}>{copy.tapToSpeak}</button>}
                   {mode === 'text' && active && <button type="button" className="button button-secondary" onClick={switchToVoice}>{copy.switchToVoice}</button>}
                   {(currentField.required === 'optional' || currentField.skippable === 'yes') && <button type="button" className="button button-secondary" onClick={skipQuestion}>{copy.skipOptional}</button>}
                   <button type="button" className="button button-quiet" onClick={endSession}>{copy.endSession}</button>
                 </div>
-                <p>{copy.startHint}</p>
+                {!citizenJourney && <p>{copy.startHint}</p>}
                 <p className="conversation-status" role="status" aria-live="polite">{status}</p>
-                <p>{recognition.isAvailable() ? copy.recognitionAvailable : copy.statusUnsupportedRecognition}</p>
-                {currentField.documentField === 'pinCode' && (
+                {(!citizenJourney || !recognition.isAvailable()) && <p>{recognition.isAvailable() ? copy.recognitionAvailable : copy.statusUnsupportedRecognition}</p>}
+                {currentField.documentField === 'pinCode' && (!citizenJourney || mode === 'voice') && (
                   <label className="pin-recognition-option" lang={session.conversationLanguage}>
                     <input
                       type="checkbox"
@@ -1001,7 +1026,7 @@ export function ConversationalApplication({
                   </label>
                 )}
                 {!capabilities.supported && <p>{copy.statusUnsupportedSynthesis}</p>}
-                {capabilities.matchingVoice && <p>{languageNames[session.conversationLanguage]} · {capabilities.voiceName}</p>}
+                {!citizenJourney && capabilities.matchingVoice && <p>{languageNames[session.conversationLanguage]} · {capabilities.voiceName}</p>}
                 <details className="speech-diagnostics">
                   <summary>{copy.speechDiagnostics}</summary>
                   <div className="speech-diagnostics-content">
@@ -1019,7 +1044,7 @@ export function ConversationalApplication({
                 </details>
                 {session.pendingClarification === 'income-discrepancy' && <StatusMessage kind="error">{copy.incomeMismatch}</StatusMessage>}
                 {session.pendingClarification && session.pendingClarification !== 'income-discrepancy' && <StatusMessage kind="error">{session.fieldStates[session.pendingClarification]?.validation.status === 'ambiguous' ? copy.validationAmbiguous : copy.validationInvalid}</StatusMessage>}
-                {(mode === 'text' || playbackFailed) && (
+                {(mode === 'text' || playbackFailed || (citizenJourney && Boolean(currentField.choices?.length))) && (
                   <form className="conversation-text-form" onSubmit={(event) => { event.preventDefault(); submitTextAnswer() }}>
                     {currentField.choices ? (
                       <fieldset className="conversation-choice-fieldset" lang={session.conversationLanguage} aria-describedby="conversation-answer-help">
@@ -1032,7 +1057,18 @@ export function ConversationalApplication({
                                 name="conversation-answer"
                                 value={choice}
                                 checked={textDraft === choice}
-                                onChange={() => setTextDraft(choice)}
+                                onChange={() => {
+                                  if (citizenJourney && mode === 'voice') {
+                                    // A tap takes precedence over a late recognition result.
+                                    turnRef.current++
+                                    clearRecognitionTimeout()
+                                    recognition.cancel()
+                                    stopQuestionPlayback()
+                                    setListening(false)
+                                    setStatus(copy.statusReady)
+                                  }
+                                  setTextDraft(choice)
+                                }}
                               />
                               <span>{currentField.choiceLabels?.[choice]?.[session.conversationLanguage] ?? choice}</span>
                             </label>
@@ -1069,6 +1105,7 @@ export function ConversationalApplication({
                     <small id="conversation-answer-help" lang={session.conversationLanguage}>
                       {localizedText(currentField.help, session.conversationLanguage)}
                       {currentField.documentField === 'pinCode' && <> {copy.pinNumericHelp}</>}
+                      {citizenJourney && (mode === 'text' || playbackFailed) && currentField.type === 'date' && <> {session.conversationLanguage === 'te-IN' ? 'రోజు-నెల-సంవత్సరం (DD-MM-YYYY)' : 'Day-month-year (DD-MM-YYYY)'}</>}
                     </small>
                     <button className="button button-primary" type="submit" disabled={!textDraft.trim()}>{copy.submitResponse}</button>
                   </form>

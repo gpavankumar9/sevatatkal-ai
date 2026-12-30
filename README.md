@@ -8,6 +8,12 @@ SevaTatkal AI is an independent Social Good prototype, positioned around accessi
 
 The project is not affiliated with any government authority. It does not determine eligibility, submit government applications, or promise expedited approval. The enterprise-style design system is retained.
 
+## Try the Telangana income certificate demo
+
+Open [the Telugu preview](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN) or scan the Telangana demo QR from [Service posters](https://preview-3yyb--sevatatkal-ai.amplify.app/service-posters). Use invented details only. Choose voice, camera or typing. Review the entries together, then generate an unsigned, watermarked draft. The official blank form may need to be selected from Downloads at the last step.
+
+[Architecture and data flow](docs/architecture.md) · [Hackathon walkthrough and evidence checklist](docs/submission-5b.md) · [Roadmap](docs/product-roadmap.md)
+
 ## Forms and languages
 
 The registry covers Telangana Income Certificate, Bihar Social Security Pension and Massachusetts SNAP for Seniors. **All real-form guided workflows remain unavailable** pending source, requirement, mapping and visual verification. `/apply/demo` is the public fictional sample. `/telangana-income-certificate-demo` is a fictional-only, watermarked preview using pending candidate placements, not a government application. `/dev/telangana-demo` produces a separate synthetic fictional summary PDF. Source-PDF calibration remains in `/dev/readiness`.
@@ -34,7 +40,7 @@ Posters use the current trusted app origin by default. Localhost posters display
 
 ## Conversation and privacy
 
-- Start voice explicitly; questions play before recognition starts. The browser voice is used first; when that language's voice is unavailable or playback fails, an owner-provided local recording may be used. No recordings have been supplied yet, so the fallback remains unavailable until assets are reviewed and added.
+- Start voice explicitly; questions play before recognition starts. The browser voice is used first; when that language's voice is unavailable or playback fails, an owner-provided local recording may be used. No approved recordings are shipped, so the fallback remains unavailable until assets are reviewed and added.
 - Text entry is always available. Browser recognition and speech playback are detected independently; recognition may use an external provider and is not claimed to be local.
 - Answers, provenance, validation and review state stay in transient in-memory session state. Refresh or ending the session does not restore applicant data.
 - The fictional demo accepts fictional JPEG/PNG samples for browser-local OCR. Review and explicitly accept all selected values before they can answer demo questions; conflicting, invalid and unmapped values are not accepted automatically.
@@ -59,8 +65,8 @@ The developer diagnostics remain separate from public session data. The public d
 
 ## Telangana readiness
 
-The public preview asks for fictional data only and never submits an application. Scanning is optional; OCR and explicit document-owner selection precede review, and names are not inferred. At generation the browser attempts to retrieve and verify the configured official PDF by checksum and structure. If retrieval fails (including CORS) or verification fails, the user selects the original locally. The source is not bundled because redistribution permission is unconfirmed. Candidate placements, omissions and the watermark remain visible, and real sensitive-document processing is not enabled. The opening-name roles, multiline ward/village region, ration-card semantics, other-income description, total-income placement, required/conditional fields, declaration/signature boundaries and Telugu output still require human review. See [the reviewer checklist](docs/forms/telangana-income-certificate.md).
+The public preview asks for fictional data only and never submits an application. Scanning is optional; OCR and explicit document-owner selection precede review, and names are not inferred. At generation the browser attempts to retrieve and verify the configured official PDF by checksum and structure. If retrieval fails (including CORS) or verification fails, the user selects the original locally. The source is not bundled because redistribution permission is unconfirmed. Candidate placements, omissions and the watermark remain visible, and the demo relies on consent because it cannot detect real documents. The opening-name roles, multiline ward/village region, ration-card semantics, other-income description, total-income placement, required/conditional fields, declaration/signature boundaries and Telugu output still require human review. See [the reviewer checklist](docs/forms/telangana-income-certificate.md).
 
 ## Roadmap
 
-See [the product roadmap](docs/product-roadmap.md) for completed 2A browser OCR, 2B reviewed document-to-session integration, 2C.1 QR service access and the gated 2C.2 development journey. The Telangana verification gate remains pending, as do future Bihar/Massachusetts expansion, impact/accessibility work and AWS Amplify evaluation. These plans are not authorization to create AWS resources or enable public government workflows.
+The static preview runs on AWS Amplify Gen 3. See [the product roadmap](docs/product-roadmap.md) for the release gates and remaining accessibility, mapping and device tests.

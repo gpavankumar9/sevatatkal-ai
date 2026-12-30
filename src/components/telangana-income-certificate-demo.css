@@ -123,3 +123,89 @@
     min-height: 56vh;
   }
 }
+
+/* Citizen journey: use one readable column and keep the active question prominent. */
+.telangana-income-demo .citizen-entry {
+  min-height: auto;
+  max-width: 780px;
+  margin-inline: auto;
+  padding-block: 1.5rem 3rem;
+  align-content: start;
+}
+.telangana-income-demo .citizen-entry h1,
+.telangana-income-demo .citizen-conversation h1 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.45;
+  letter-spacing: normal;
+}
+.telangana-income-demo .citizen-entry > p,
+.telangana-income-demo .citizen-conversation p {
+  font-size: 1rem;
+  line-height: 1.65;
+}
+.telangana-income-demo .citizen-conversation {
+  display: block;
+  max-width: 900px;
+  margin-inline: auto;
+  padding-block: 1rem 2rem;
+}
+.telangana-income-demo .citizen-conversation .conversation-panel {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.telangana-income-demo .citizen-conversation .current-question h2 {
+  font-size: clamp(1.4rem, 3.2vw, 2rem);
+  line-height: 1.55;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+.telangana-income-demo .citizen-conversation .current-question {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.telangana-income-demo .citizen-conversation .current-question > * {
+  margin-block: 0;
+}
+.telangana-income-demo .citizen-conversation .conversation-status {
+  order: 1;
+  font-weight: 600;
+}
+.telangana-income-demo .citizen-conversation .conversation-text-form {
+  order: 2;
+}
+.telangana-income-demo .citizen-conversation .conversation-controls {
+  order: 3;
+}
+.telangana-income-demo .citizen-conversation .speech-diagnostics {
+  order: 4;
+}
+.telangana-income-demo .citizen-voice-guide {
+  color: #145a43;
+}
+.telangana-income-demo .conversation-journey-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.65rem 1rem;
+}
+.telangana-income-demo .citizen-conversation button,
+.telangana-income-demo .citizen-entry button {
+  min-height: 48px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+@media (max-width: 600px) {
+  .telangana-income-demo .citizen-entry,
+  .telangana-income-demo .citizen-conversation {
+    padding-inline: 0.75rem;
+  }
+  .telangana-income-demo .citizen-entry .public-entry-options {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .telangana-income-demo .citizen-conversation .conversation-panel {
+    padding: 1rem;
+  }
+}

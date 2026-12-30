@@ -23,7 +23,11 @@ Increment 2A.1 corrected a fixture-order mismatch in the earlier smoke test and 
 - Hardens read-only calculated income handling, overflow rejection, reconciliation-gated confirmation and bounded spoken-number handling.
 - Real government application flows remain gated; this increment does not implement QR, portal submission, AWS resources or a production OCR service.
 
-## Planned increments
+## Current preview and next checks
+
+The Telangana demo now supports QR entry, reviewed document suggestions, spoken or typed questions, income reconciliation and a watermarked original-form draft. [Increment 5B](submission-5b.md) simplifies the conversation and mobile layout. Verify real-device playback, OCR, printed alignment and unresolved field ownership before any broader rollout.
+
+## Milestones and planned work
 
 ### Delivered increment: 2C.1 QR service access
 
@@ -67,7 +71,7 @@ Increment 2A.1 corrected a fixture-order mismatch in the earlier smoke test and 
 
 ### 5 — AWS Amplify deployment and project submission
 
-- Evaluate AWS Amplify hosting only after a separate architecture, privacy, security and cost review.
+- The existing Amplify Gen 3 preview hosts the demo. Capture the tested commit, deployment ID, HTTPS results and actual Amplify skill use for the submission.
 - Prepare an application/project submission package if requested by the program; this does not mean submission to a government portal.
 - No AWS resources are created by this roadmap.
 

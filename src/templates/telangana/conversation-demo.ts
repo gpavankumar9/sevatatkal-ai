@@ -224,6 +224,59 @@ export function createTelanganaConversationDemoTemplate(completeTemplate: Comple
   }
 }
 
+// Citizen wording is separate from the pending engineering/mapping inventory.
+// No roles, coordinates, eligibility or requiredness are changed here.
+const citizenQuestions: Readonly<Record<string, ConversationFieldDefinition['question']>> = {
+  'opening-blank-1': { 'en-US': "What is the parent's name?", 'te-IN': "తండ్రి లేదా తల్లి పేరు ఏమిటి?" },
+  'opening-blank-2': { 'en-US': "What is the name of the person the certificate is for?", 'te-IN': "ఈ ధ్రువపత్రం అవసరమైన వ్యక్తి పేరు ఏమిటి?" },
+  'gender': { 'en-US': "What gender should be entered?", 'te-IN': "లింగం ఏమిటి?" },
+  'date-of-birth': { 'en-US': "What is the date of birth?", 'te-IN': "పుట్టిన తేదీ ఏమిటి?" },
+  'locality-landmark': { 'en-US': "What is the parent's locality or nearby landmark?", 'te-IN': "తండ్రి లేదా తల్లి నివసించే ప్రాంతం లేదా దగ్గరలోని గుర్తింపు స్థలం ఏమిటి?" },
+  'district': { 'en-US': "Which district does the parent live in?", 'te-IN': "తండ్రి లేదా తల్లి ఏ జిల్లాలో నివసిస్తున్నారు?" },
+  'pin-code': { 'en-US': "What is the PIN code?", 'te-IN': "పిన్ కోడ్ ఏమిటి?" },
+  'mandal': { 'en-US': "Which mandal does the parent live in?", 'te-IN': "తండ్రి లేదా తల్లి ఏ మండలంలో నివసిస్తున్నారు?" },
+  'ward-village': { 'en-US': "Which ward or village does the parent live in?", 'te-IN': "తండ్రి లేదా తల్లి నివసించే వార్డు లేదా గ్రామం ఏది?" },
+  'house-number': { 'en-US': "What is the house number?", 'te-IN': "ఇంటి నంబర్ ఏమిటి?" },
+  'ration-card-number': { 'en-US': "What is the ration card number?", 'te-IN': "రేషన్ కార్డు నంబర్ ఏమిటి?" },
+  'ration-card-type': { 'en-US': "Is the ration card pink or white?", 'te-IN': "రేషన్ కార్డు గులాబీనా లేదా తెలుపా?" },
+  'certificate-purpose': { 'en-US': "Why do you need this certificate?", 'te-IN': "ఈ ధ్రువపత్రం ఎందుకు కావాలి?" },
+  'land-income-present': { 'en-US': "Is there income from land or buildings?", 'te-IN': "భూమి లేదా భవనాల ద్వారా ఆదాయం ఉందా?" },
+  'land-building-income': { 'en-US': "What is the annual income from land or buildings?", 'te-IN': "భూమి లేదా భవనాల నుండి సంవత్సరానికి ఎంత ఆదాయం వస్తుంది?" },
+  'business-income-present': { 'en-US': "Is there business income?", 'te-IN': "వ్యాపారం ద్వారా ఆదాయం ఉందా?" },
+  'business-description': { 'en-US': "What kind of business?", 'te-IN': "ఏ వ్యాపారం చేస్తున్నారు?" },
+  'business-income': { 'en-US': "What is the annual business income?", 'te-IN': "వ్యాపారం ద్వారా సంవత్సరానికి ఎంత ఆదాయం వస్తుంది?" },
+  'salary-income-present': { 'en-US': "Do the spouses receive salary income?", 'te-IN': "భార్యాభర్తల్లో ఎవరికైనా జీతం వస్తుందా?" },
+  'salary-income': { 'en-US': "What is the combined annual salary income of both spouses?", 'te-IN': "భార్యాభర్తల ఇద్దరి జీతం కలిపి సంవత్సరానికి ఎంత?" },
+  'daily-wage-income-present': { 'en-US': "Is there income from daily-wage work?", 'te-IN': "రోజు కూలి పని ద్వారా ఆదాయం ఉందా?" },
+  'daily-wage-description': { 'en-US': "What daily-wage work is done?", 'te-IN': "ఏ రోజు కూలి పని చేస్తున్నారు?" },
+  'daily-wage-income': { 'en-US': "What is the annual income from daily-wage work?", 'te-IN': "రోజు కూలి పని ద్వారా సంవత్సరానికి ఎంత ఆదాయం వస్తుంది?" },
+  'other-income-present': { 'en-US': "Is there any other income?", 'te-IN': "ఇంకేదైనా ఆదాయం ఉందా?" },
+  'other-income': { 'en-US': "What is the annual income from other sources?", 'te-IN': "ఇతర మార్గాల ద్వారా సంవత్సరానికి ఎంత ఆదాయం వస్తుంది?" },
+  'other-income-description': { 'en-US': "What is the source of this other income?", 'te-IN': "ఈ ఇతర ఆదాయానికి మూలం ఏమిటి?" },
+  'annual-income-figures': { 'en-US': "What is the total annual income?", 'te-IN': "మొత్తం వార్షిక ఆదాయం ఎంత?" },
+  'annual-income-words': { 'en-US': "How should the annual income be written in words?", 'te-IN': "వార్షిక ఆదాయాన్ని అక్షరాలలో ఎలా రాయాలి?" },
+}
+
+function citizenField(field: ConversationFieldDefinition): ConversationFieldDefinition {
+  const question = citizenQuestions[field.id]
+  if (!question) return field
+  const help = field.type === 'date'
+    ? { 'en-US': 'For example, 5 August 1990.', 'te-IN': 'ఉదాహరణకు ఆగస్టు ఐదు, పంతొమ్మిది వందల తొంభై.' }
+    : field.id === 'gender'
+      ? { 'en-US': 'Choose an option or skip if neither applies.', 'te-IN': 'సరైన ఎంపికను చెప్పండి లేదా ఎంచుకోండి; ఏదీ సరిపోకపోతే దాటవేయండి.' }
+    : field.type === 'currency'
+      ? { 'en-US': 'Amount for one year, in rupees.', 'te-IN': 'ఒక సంవత్సరానికి వచ్చే మొత్తం రూపాయల్లో చెప్పండి.' }
+      : field.id === 'pin-code'
+        ? { 'en-US': 'Say or type your six-digit PIN code.', 'te-IN': 'ఆరు అంకెల పిన్ కోడ్ చెప్పండి లేదా నమోదు చేయండి.' }
+        : { 'en-US': '', 'te-IN': '' }
+  const label = { ...field.label }
+  if (field.id === 'opening-blank-1') label['te-IN'] = 'తండ్రి లేదా తల్లి పేరు'
+  if (field.id === 'opening-blank-2') label['te-IN'] = 'ధ్రువపత్రం అవసరమైన వ్యక్తి పేరు'
+  if (field.id === 'gender') label['te-IN'] = 'లింగం'
+  if (field.id === 'date-of-birth') label['te-IN'] = 'పుట్టిన తేదీ'
+  return { ...field, label, question, help }
+}
+
 export function createTelanganaIncomeJourneyTemplate(completeTemplate: CompleteTemplate): ConversationTemplate {
   const diagnostic = createTelanganaConversationDemoTemplate(completeTemplate)
   const derivedIncomeFieldIds = new Set(['annual-income-figures', 'annual-income-words'])
@@ -236,14 +289,14 @@ export function createTelanganaIncomeJourneyTemplate(completeTemplate: CompleteT
     ...diagnostic,
     templateId: 'telangana-income-certificate-demo',
     title: {
-      'en-US': 'Telangana Income Certificate demonstration',
-      'te-IN': 'తెలంగాణ ఆదాయ ధ్రువపత్రం నమూనా ప్రయాణం',
+      'en-US': 'Telangana Income Certificate',
+      'te-IN': 'తెలంగాణ ఆదాయ ధ్రువపత్రం',
     },
     autoCalculateDeclaredIncome: true,
     fields: [
       ...fieldsWithoutDerivedIncome.slice(0, insertionIndex),
       ...derivedIncomeFields,
       ...fieldsWithoutDerivedIncome.slice(insertionIndex),
-    ],
+    ].map(citizenField),
   }
 }
