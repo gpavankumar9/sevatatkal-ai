@@ -147,26 +147,43 @@ async function completeTextQuestions(page: Page, scenario: 'all-positive' | 'zer
   await expect(page.getByRole('heading', { name: 'Review your answers' })).toBeVisible()
 }
 
+async function downloadAnswerCopy(page: Page, telugu: boolean) {
+  await page.getByRole('button', { name: telugu ? 'సమీక్షించిన కల్పిత సమాధానాలను నిర్ధారించండి' : 'Confirm reviewed fictional answers' }).click()
+  const output = page.locator('.income-demo-output')
+  await expect(output.getByRole('checkbox')).toHaveCount(0)
+  await output.getByRole('button', { name: telugu ? 'PDF సృష్టించండి' : 'Generate PDF' }).click()
+  await expect(output.locator(':scope > p[role=status]')).toContainText(telugu ? 'సమాధానాల కాపీ' : 'printable copy', { timeout: 30000 })
+  await expect(output.locator('input[type=file]')).toBeHidden()
+  const pending = page.waitForEvent('download')
+  await output.getByRole('link', { name: telugu ? 'PDF డౌన్‌లోడ్ చేయండి' : 'Download PDF' }).click()
+  const download = await pending
+  expect(download.suggestedFilename()).toContain('Answer-Copy-DEMONSTRATION-DRAFT-NOT-FOR-SUBMISSION')
+  const pdf = await PDFDocument.load(await (await import('node:fs/promises')).readFile((await download.path())!))
+  expect(pdf.getPageCount()).toBeGreaterThan(0)
+  for (const sheet of pdf.getPages()) expect(sheet.node.Resources()?.has((await import('pdf-lib')).PDFName.of('XObject'))).toBe(true)
+}
+
 async function confirmAndDownload(page: Page, language: 'en-US' | 'te-IN' = 'en-US'): Promise<string[]> {
   const telugu = language === 'te-IN'
   await page.getByRole('button', { name: telugu ? 'సమీక్షించిన కల్పిత సమాధానాలను నిర్ధారించండి' : 'Confirm reviewed fictional answers' }).click()
-  const output = page.getByRole('region', { name: telugu ? 'వాటర్‌మార్క్ అసలు ఫారమ్ నమూనా' : 'Watermarked original-form demonstration' })
+  const output = page.getByRole('region', { name: telugu ? 'మీ ఆదాయ ధ్రువపత్రం నమూనా' : 'Your income certificate draft' })
   await expect(output).toBeVisible()
   await expect(page.locator('.session-metrics')).toHaveCount(0)
   await expect(page.getByLabel(telugu ? 'అసలు తెలంగాణ PDF‌ను ఎంచుకోండి' : 'Select the original Telangana PDF')).toHaveCount(0)
   await expect(output).toContainText(telugu ? 'రేషన్ కార్డు రకం' : 'Ration card type')
   await expect(output).toContainText(telugu ? 'ఇతర ఆదాయ వనరు వివరాలు' : 'Other income source description')
-  await output.getByRole('checkbox').check()
-  await output.getByRole('button', { name: telugu ? 'వాటర్‌మార్క్ నమూనా PDF సృష్టించండి' : 'Generate watermarked demonstration PDF' }).click()
+  await expect(output.getByRole('checkbox')).toHaveCount(0)
+  await output.getByRole('button', { name: telugu ? 'PDF సృష్టించండి' : 'Generate PDF' }).click()
   const sourceInput = page.getByLabel(telugu ? 'అసలు తెలంగాణ PDF‌ను ఎంచుకోండి' : 'Select the original Telangana PDF')
   await expect.poll(async () => await sourceInput.count() || await output.getByRole('link', { name: telugu ? 'PDF డౌన్‌లోడ్ చేయండి' : 'Download PDF' }).count(), { timeout: 30_000 }).toBeGreaterThan(0)
   if (await sourceInput.count()) {
+    await output.locator('details').filter({ has: sourceInput }).locator('summary').click()
     await sourceInput.setInputFiles(join(process.cwd(), 'tests', 'fixtures', 'synthetic-application.pdf'))
     await expect(output).toContainText(telugu ? 'ఎంచుకున్న PDF ఆశించిన అసలు ఫారమ్ కాదు' : 'The selected PDF is not the expected original form.')
-    await expect(output.getByRole('button', { name: telugu ? 'వాటర్‌మార్క్ నమూనా PDF సృష్టించండి' : 'Generate watermarked demonstration PDF' })).toBeDisabled()
+    await expect(output.getByRole('link', { name: telugu ? 'PDF డౌన్‌లోడ్ చేయండి' : 'Download PDF' })).toBeVisible()
     await sourceInput.setInputFiles(sourcePdf)
     await expect(output).toContainText(telugu ? 'అసలు మూలాన్ని ఈ బ్రౌజర్‌లో ధృవీకరించాం' : 'Original source verified in this browser.')
-    await output.getByRole('button', { name: telugu ? 'వాటర్‌మార్క్ నమూనా PDF సృష్టించండి' : 'Generate watermarked demonstration PDF' }).click()
+    await output.getByRole('button', { name: telugu ? 'PDF సృష్టించండి' : 'Generate PDF' }).click()
   }
   await expect(output.getByText(telugu ? /వాటర్‌మార్క్ నమూనా PDF సిద్ధంగా ఉంది/ : /Watermarked demonstration PDF is ready/)).toBeVisible({ timeout: 30_000 })
   await expect(output.getByRole('link', { name: telugu ? 'PDF డౌన్‌లోడ్ చేయండి' : 'Download PDF' })).toBeVisible()
@@ -282,9 +299,9 @@ test('public fictional preview supports mobile PDF preview, overflow correction,
 
   await page.getByLabel('Declaring parent name').fill('Fictional applicant '.repeat(30))
   await page.getByRole('button', { name: 'Confirm reviewed fictional answers' }).click()
-  const output = page.getByRole('region', { name: 'Watermarked original-form demonstration' })
-  await output.getByRole('checkbox').check()
-  await output.getByRole('button', { name: 'Generate watermarked demonstration PDF' }).click()
+  const output = page.getByRole('region', { name: 'Your income certificate draft' })
+  await expect(output.getByRole('checkbox')).toHaveCount(0)
+  await output.getByRole('button', { name: 'Generate PDF' }).click()
   await expect(output.getByRole('alert')).toContainText('exceeds the mapped area')
   await expect(output.getByRole('button', { name: 'Retry PDF generation' })).toBeVisible()
   await expect(output.getByRole('link', { name: 'Download PDF' })).toHaveCount(0)
@@ -292,8 +309,8 @@ test('public fictional preview supports mobile PDF preview, overflow correction,
   await page.getByRole('button', { name: 'Edit answer' }).click()
   await page.getByLabel('Declaring parent name').fill('Fictional applicant')
   await page.getByRole('button', { name: 'Confirm reviewed fictional answers' }).click()
-  await output.getByRole('checkbox').check()
-  await output.getByRole('button', { name: 'Generate watermarked demonstration PDF' }).click()
+  await expect(output.getByRole('checkbox')).toHaveCount(0)
+  await output.getByRole('button', { name: 'Generate PDF' }).click()
   await expect(output.locator('iframe')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 })
   const frame = await output.locator('iframe').boundingBox()
   expect(frame).not.toBeNull()
@@ -393,7 +410,7 @@ test('voice-only journey completes with browser recognition and no document scan
   }
   await expect(page.getByRole('heading', { name: 'Review your answers' })).toBeVisible()
   await expect(page.getByLabel('Annual income in figures')).toHaveValue('0')
-  if (existsSync(sourcePdf)) await confirmAndDownload(page)
+  await downloadAnswerCopy(page, false)
 })
 
 test('Telugu QR voice journey reaches review and checks PDF when available', async ({ page }) => {
@@ -492,6 +509,7 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
   await expect(page.getByLabel('వార్షిక ఆదాయం అంకెలలో')).toHaveValue('85000')
   await expect(page.getByLabel('వార్షిక ఆదాయం అక్షరాలలో')).toHaveValue('ఎనభై ఐదు వేల రూపాయలు')
   if (existsSync(sourcePdf)) await confirmAndDownload(page, 'te-IN')
+  else await downloadAnswerCopy(page, true)
 })
 
 test('income validation rejects invalid currency and checks overflow when PDF is available', async ({ page }) => {
@@ -530,9 +548,9 @@ test('income validation rejects invalid currency and checks overflow when PDF is
   if (!existsSync(sourcePdf)) return
   await page.getByLabel('Declaring parent name').fill('Fictional applicant '.repeat(30))
   await page.getByRole('button', { name: 'Confirm reviewed fictional answers' }).click()
-  const output = page.getByRole('region', { name: 'Watermarked original-form demonstration' })
-  await output.getByRole('checkbox').check()
-  await output.getByRole('button', { name: 'Generate watermarked demonstration PDF' }).click()
+  const output = page.getByRole('region', { name: 'Your income certificate draft' })
+  await expect(output.getByRole('checkbox')).toHaveCount(0)
+  await output.getByRole('button', { name: 'Generate PDF' }).click()
   await expect(output.getByRole('alert')).toContainText('exceeds the mapped area')
   await expect(output.getByRole('link', { name: 'Download PDF' })).toHaveCount(0)
 })
