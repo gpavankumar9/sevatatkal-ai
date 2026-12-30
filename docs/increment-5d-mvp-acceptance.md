@@ -66,3 +66,28 @@ preview deployment. No AWS deployment performed here.
 Preserve the Increment 5C approved hosted-template flags and exact blank PDF
 SHA-256 `8cf8af22caa17bebebd1b1b634b8dd79d1e1726bcac0b4a86ede0ffbbfc8b522`.
 Do not add a new service or move the blank template to a different host.
+
+
+## Follow-up: release regression corrections
+
+The owner reported two automated release failures: a Telugu question-advance
+timeout and an intermittent UUID-named PDF download. The previous preview
+(atexxt2q8a) stays in place pending a green release gate.
+
+- The Telugu journey test now consumes the microphone restart after a partial PIN,
+  waits for the remaining-digits readiness status, and names the stalled question
+  in its failure output. The split-PIN, manual correction, automatic voice resume,
+  and final 500058 assertions remain. The reported timeout alone does not establish
+  that this synchronization race was the only cause.
+- Generated PDF preview is opened explicitly with Open PDF; Download PDF retains
+  its original meaningful filename. No PDF is automatically loaded in an iframe:
+  a browser without an inline viewer may otherwise download a Blob under its UUID
+  and race the deliberate download. No PDF generation or source verification rule
+  was changed. The hosted test keeps its exact filename, geometry, populated text
+  and watermark checks.
+- On the phone, after generating the PDF, tap Open PDF to preview (browser support
+  varies), or tap Download PDF to save it. Expect no automatic download immediately
+  after generation. Check the downloaded original-layout watermarked draft.
+- Run both focused tests repeatedly in approved hosted-template mode before the
+  full regression and deployment. If the Telugu test fails again, retain the
+  named question and Playwright error-context/trace. Do not deploy on failed tests.

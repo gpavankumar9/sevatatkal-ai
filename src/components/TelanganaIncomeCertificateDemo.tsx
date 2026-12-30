@@ -440,7 +440,7 @@ export function TelanganaIncomeCertificateDemo({
             <div className="income-demo-downloads">
               <a className="button button-secondary" href={pdfUrl} target="_blank" rel="noreferrer">{text.open}</a>
               <a className="button button-primary" href={pdfUrl} download={sourceFallback ? 'Telangana-Answer-Copy-DEMONSTRATION-DRAFT-NOT-FOR-SUBMISSION.pdf' : 'Telangana-Income-Certificate-DEMONSTRATION-DRAFT-NOT-FOR-SUBMISSION.pdf'}>{text.download}</a>
-              <iframe className="income-demo-preview" title={text.draftTitle} src={pdfUrl} />
+              {/* Loading a PDF iframe can trigger an unsolicited download on browsers without an inline viewer. Preview is intentionally an explicit action. */}
             </div>
           )}
           {sourceFallback && (

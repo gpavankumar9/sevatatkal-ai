@@ -101,27 +101,12 @@
   margin-block: 1rem;
 }
 
-.income-demo-preview {
-  flex: 1 0 100%;
-  width: 100%;
-  min-height: 65vh;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: #fff;
-}
-
 .telangana-income-demo input:focus-visible,
 .telangana-income-demo select:focus-visible,
 .telangana-income-demo button:focus-visible,
 .telangana-income-demo a:focus-visible {
   outline: 3px solid #1b6c51;
   outline-offset: 2px;
-}
-
-@media (max-width: 600px) {
-  .income-demo-preview {
-    min-height: 56vh;
-  }
 }
 
 /* Citizen journey: use one readable column and keep the active question prominent. */

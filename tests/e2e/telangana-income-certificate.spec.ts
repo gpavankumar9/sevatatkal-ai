@@ -305,12 +305,16 @@ test('public fictional preview supports mobile PDF preview, overflow correction,
   await page.getByRole('button', { name: 'Confirm reviewed fictional answers' }).click()
   await expect(output.getByRole('checkbox')).toHaveCount(0)
   await output.getByRole('button', { name: 'Generate PDF' }).click()
-  await expect(output.locator('iframe')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 })
-  const frame = await output.locator('iframe').boundingBox()
-  expect(frame).not.toBeNull()
-  expect(frame!.x).toBeGreaterThanOrEqual(0)
-  expect(frame!.x + frame!.width).toBeLessThanOrEqual(390)
-  await expect(output.getByRole('link', { name: 'Open PDF' })).toHaveAttribute('href', /^blob:/)
+  // A browser without a PDF viewer can auto-download an embedded PDF.
+  // Opening the preview must be an explicit action, independent of Download PDF.
+  const openPdf = output.getByRole('link', { name: 'Open PDF' })
+  await expect(openPdf).toHaveAttribute('href', /^blob:/, { timeout: 30_000 })
+  await expect(openPdf).toHaveAttribute('target', '_blank')
+  await expect(output.locator('iframe, embed, object')).toHaveCount(0)
+  const previewLink = await openPdf.boundingBox()
+  expect(previewLink).not.toBeNull()
+  expect(previewLink!.x).toBeGreaterThanOrEqual(0)
+  expect(previewLink!.x + previewLink!.width).toBeLessThanOrEqual(390)
   const downloadPromise = page.waitForEvent('download')
   await output.getByRole('link', { name: 'Download PDF' }).click()
   const download = await downloadPromise
@@ -529,6 +533,10 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
       await expect(page.locator('.current-question h2')).toHaveText(prompt)
       await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.silence?.('end'))
       await expect.poll(starts).toBeGreaterThan(lastRecognitionStart)
+      await expect(page.locator('.conversation-status')).toContainText('మిగిలిన అంకెలు చెప్పండి.')
+      // Consume the restarted recognizer as well. Otherwise the next question
+      // sees this PIN restart as its own start and sends a transcript too early.
+      lastRecognitionStart = await starts()
       await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.emit('0 5 8'))
     } else if (prompt === 'పుట్టిన తేదీ ఏమిటి?') {
       // Explicitly type just this answer while retaining voice mode.
@@ -541,7 +549,7 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
     await expect.poll(async () => {
       const current = page.locator('.current-question h2')
       return await current.count() === 0 || (await current.innerText()) !== prompt
-    }).toBe(true)
+    }, { message: `Voice journey must advance after answering: ${prompt}` }).toBe(true)
   }
   await expect(page.getByRole('heading', { name: 'మీ సమాధానాలను పరిశీలించండి' })).toBeVisible()
   await expect(page.getByLabel('వార్షిక ఆదాయం అంకెలలో')).toHaveValue('85000')
@@ -693,10 +701,12 @@ test('hosted original PDF rejects missing and wrong assets, then retries without
   await page.route(hostedPath, (route) => route.fulfill({ contentType: 'application/pdf', path: sourcePdf }))
   await output.getByRole('button', { name: 'Retry PDF generation' }).click()
   await expect(output.getByText(/Watermarked demonstration PDF is ready/)).toBeVisible({ timeout: 30_000 })
-  const pending = page.waitForEvent('download')
-  await output.getByRole('link', { name: 'Download PDF' }).click()
-  const download = await pending
-  expect(download.suggestedFilename()).toBe('Telangana-Income-Certificate-DEMONSTRATION-DRAFT-NOT-FOR-SUBMISSION.pdf')
+  await expect(output.locator('iframe, embed, object')).toHaveCount(0)
+  const downloadLink = output.getByRole('link', { name: 'Download PDF' })
+  const filename = 'Telangana-Income-Certificate-DEMONSTRATION-DRAFT-NOT-FOR-SUBMISSION.pdf'
+  await expect(downloadLink).toHaveAttribute('download', filename)
+  const [download] = await Promise.all([page.waitForEvent('download'), downloadLink.click()])
+  expect(download.suggestedFilename()).toBe(filename)
   const pdf = await PDFDocument.load(await (await import('node:fs/promises')).readFile((await download.path())!))
   expect(pdf.getPageCount()).toBe(1)
   expect(pdf.getPage(0).getSize()).toEqual({ width: 612, height: 792 })
