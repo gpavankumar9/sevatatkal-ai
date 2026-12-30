@@ -10,7 +10,7 @@ The project is not affiliated with any government authority. It does not determi
 
 ## Try the Telangana income certificate demo
 
-Open [the Telugu preview](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN) or scan the Telangana demo QR from [Service posters](https://preview-3yyb--sevatatkal-ai.amplify.app/service-posters). Use invented details only. Choose voice, camera or typing. Review the entries together, then generate an unsigned, watermarked draft. The official blank form may need to be selected from Downloads at the last step.
+Open [the Telugu preview](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN) or scan the Telangana demo QR from [Service posters](https://preview-3yyb--sevatatkal-ai.amplify.app/service-posters). Use invented details only. Choose voice, camera or typing. Review the entries together, then generate an unsigned, watermarked draft. If the blank form cannot be verified, download a printable copy of your answers without selecting a file. Only the optional original layout needs a verified blank form. Neither output can be submitted.
 
 [Architecture and data flow](docs/architecture.md) · [Hackathon walkthrough and evidence checklist](docs/submission-5b.md) · [Roadmap](docs/product-roadmap.md)
 
@@ -36,7 +36,7 @@ npm run test:telangana-local
 
 Government PDFs belong in ignored `local-forms/`; do not commit them. The Telangana local check skips when its source PDF is absent.
 
-Posters use the current trusted app origin by default. Localhost posters display a warning and will not work from another device. For future HTTPS hosting, set `VITE_POSTER_PUBLIC_ORIGIN` to the trusted deployment origin (scheme and host only) before building; arbitrary destinations, paths and redirect parameters are rejected. No deployment or cloud resource is created by this feature.
+The poster picker offers one active Telangana preview. Bihar and Massachusetts are marked as coming soon. Existing direct links still work. Posters use the current trusted app origin by default. Localhost posters display a warning and will not work from another device. For future HTTPS hosting, set `VITE_POSTER_PUBLIC_ORIGIN` to the trusted deployment origin (scheme and host only) before building; arbitrary destinations, paths and redirect parameters are rejected. No deployment or cloud resource is created by this feature.
 
 ## Conversation and privacy
 
@@ -65,7 +65,7 @@ The developer diagnostics remain separate from public session data. The public d
 
 ## Telangana readiness
 
-The public preview asks for fictional data only and never submits an application. Scanning is optional; OCR and explicit document-owner selection precede review, and names are not inferred. At generation the browser attempts to retrieve and verify the configured official PDF by checksum and structure. If retrieval fails (including CORS) or verification fails, the user selects the original locally. The source is not bundled because redistribution permission is unconfirmed. Candidate placements, omissions and the watermark remain visible, and the demo relies on consent because it cannot detect real documents. The opening-name roles, multiline ward/village region, ration-card semantics, other-income description, total-income placement, required/conditional fields, declaration/signature boundaries and Telugu output still require human review. See [the reviewer checklist](docs/forms/telangana-income-certificate.md).
+The public preview asks for fictional data only and never submits an application. Scanning is optional; OCR and explicit document-owner selection precede review, and names are not inferred. At generation the browser attempts to retrieve and verify the configured official PDF by checksum and structure. If retrieval times out, CORS blocks the request or verification fails, the browser generates a separate watermarked answer copy. The user can still choose a blank original locally for verification. The source is not bundled because redistribution permission is unconfirmed. Candidate placements, omissions and the watermark remain visible, and the demo relies on consent because it cannot detect real documents. The opening-name roles, multiline ward/village region, ration-card semantics, other-income description, total-income placement, required/conditional fields, declaration/signature boundaries and Telugu output still require human review. See [the reviewer checklist](docs/forms/telangana-income-certificate.md).
 
 ## Roadmap
 
