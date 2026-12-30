@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 const suppliedUrl = process.argv[2]
 if (!suppliedUrl) {
   throw new Error('Provide the HTTPS Visit URL printed by the successful Amplify Gen 3 deployment.')
@@ -61,7 +63,21 @@ for (const path of missingAssets) {
   console.log(`PASS ${path}: HTTPS 404, ${contentType}`)
 }
 
+if (process.argv.includes('--expect-hosted-template')) {
+  const path = '/forms/approved/telangana-income.pdf'
+  const response = await get(path)
+  const bytes = Buffer.from(await response.arrayBuffer())
+  const hash = createHash('sha256').update(bytes).digest('hex')
+  if (response.status !== 200 || new URL(response.url).origin !== origin.origin
+    || !response.headers.get('content-type')?.toLowerCase().includes('application/pdf')
+    || hash !== '8cf8af22caa17bebebd1b1b634b8dd79d1e1726bcac0b4a86ede0ffbbfc8b522') {
+    throw new Error('Hosted blank form verification failed: expected the exact same-origin PDF.')
+  }
+  console.log('PASS hosted blank form: HTTPS 200, application/pdf, verified SHA-256.')
+}
+
 const contentSecurityPolicy = headersResponse.headers.get('content-security-policy')
 console.log(contentSecurityPolicy
   ? 'INFO Content-Security-Policy is present; review its directives for this static app.'
   : 'INFO Content-Security-Policy is absent as expected: Gen 3 does not configure custom headers for a plain static Vite site.')
+

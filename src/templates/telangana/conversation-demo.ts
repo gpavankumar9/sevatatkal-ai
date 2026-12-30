@@ -274,7 +274,10 @@ function citizenField(field: ConversationFieldDefinition): ConversationFieldDefi
   if (field.id === 'opening-blank-2') label['te-IN'] = 'ధ్రువపత్రం అవసరమైన వ్యక్తి పేరు'
   if (field.id === 'gender') label['te-IN'] = 'లింగం'
   if (field.id === 'date-of-birth') label['te-IN'] = 'పుట్టిన తేదీ'
-  return { ...field, label, question, help }
+  const documentFields: Partial<Record<string, ConversationFieldDefinition['documentField']>> = {
+    mandal: 'mandal', 'ward-village': 'village', 'ration-card-number': 'rationCardNumber',
+  }
+  return { ...field, label, question, help, documentField: documentFields[field.id] ?? field.documentField }
 }
 
 export function createTelanganaIncomeJourneyTemplate(completeTemplate: CompleteTemplate): ConversationTemplate {

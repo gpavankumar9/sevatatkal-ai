@@ -1,6 +1,6 @@
 import { normalizeIndianDigits } from '../engine/income-reconciliation'
 
-export type DocumentSourceField = 'name' | 'dateOfBirth' | 'gender' | 'address' | 'houseNumber' | 'district' | 'pinCode'
+export type DocumentSourceField = 'name' | 'dateOfBirth' | 'gender' | 'address' | 'houseNumber' | 'district' | 'pinCode' | 'mandal' | 'village' | 'rationCardNumber' | 'residentialAddress'
 
 export interface ExtractedFieldOccurrence {
   field: DocumentSourceField
@@ -9,10 +9,14 @@ export interface ExtractedFieldOccurrence {
 }
 
 const aliases: Readonly<Record<DocumentSourceField, readonly string[]>> = {
-  name: ['Full name', 'Fullname', 'Name', 'पूरा नाम', 'पूर्ण नाम', 'नाम', 'పూర్తి పేరు', 'పూర్తిపేరు', 'పేరు'],
+  name: ['Full name', 'Fullname', 'Head of the Family', 'Name', 'पूरा नाम', 'पूर्ण नाम', 'नाम', 'పూర్తి పేరు', 'పూర్తిపేరు', 'పేరు'],
   dateOfBirth: ['Date of birth', 'Date of Birth', 'DOB', 'जन्म तिथि', 'जन्मतिथि', 'जन्म की तारीख', 'పుట్టిన తేదీ', 'పుట్టినతేది'],
   gender: ['Gender', 'लिंग', 'లింగం'],
   address: ['Address', 'पता', 'చిరునామా'],
+  residentialAddress: ['Residential Address', 'చిరునామా /'],
+  mandal: ['Mandal', 'మండలం', 'మండలము'],
+  village: ['Village', 'గ్రామం', 'గ్రామము'],
+  rationCardNumber: ['Ration Card No.', 'Ration Card No', 'Ration Card Number', 'రేషన్ కార్డు నంబర్', 'రేషన్ కార్డు నెంబరు'],
   houseNumber: ['House number', 'House No', 'House/door no', 'मकान नंबर', 'मकान संख्या', 'घर नंबर', 'घर संख्या', 'ఇంటి నంబరు', 'ఇంటి నెంబరు', 'ఇంటి నం'],
   district: ['District', 'जिला', 'జిల్లా'],
   pinCode: ['PIN code', 'PIN', 'Postal code', 'पिन कोड', 'पिनकोड', 'पिन संख्या', 'పిన్ కోడ్', 'పిన్‌కోడ్'],
@@ -58,15 +62,29 @@ const labelToField = new Map(fieldLabels.map(({ alias, field }) => [normalizedLa
 
 export function extractLabeledFields(text: string): ExtractedFieldOccurrence[] {
   const occurrences: ExtractedFieldOccurrence[] = []
-  for (const [lineIndex, line] of text.split(/\r?\n/u).entries()) {
+  const lines = text.split(/\r?\n/u)
+  for (const [lineIndex, line] of lines.entries()) {
     const matches = [...line.matchAll(labelExpression)]
     for (const [index, match] of matches.entries()) {
       const label = match[2]
-      const field = label ? labelToField.get(normalizedLabel(label)) : undefined
+      const field = label?.trim().endsWith('/') ? 'residentialAddress' : label ? labelToField.get(normalizedLabel(label)) : undefined
       if (!field || match.index === undefined) continue
       const valueStart = match.index + match[0].length
       const nextStart = matches[index + 1]?.index ?? line.length
-      const originalValue = line.slice(valueStart, nextStart).trim()
+      let originalValue = line.slice(valueStart, nextStart).trim()
+      // The Telangana card prints the PIN at the end of a multiline residential address.
+      // Only follow this explicit label; stop at any new labeled field or non-address-looking row.
+      if (field === 'residentialAddress' && index === matches.length - 1 && !/\d{6}[.,;]?$/u.test(originalValue)) {
+        for (const continuation of lines.slice(lineIndex + 1, lineIndex + 9)) {
+          const rawRow = continuation.trim()
+          if (!rawRow) continue
+          if ([...rawRow.matchAll(labelExpression)].length) break
+          const row = rawRow.replace(/^Residential\s+Address\s+/iu, '')
+          if (!/^[\p{L}\p{M}\d][\p{L}\p{M}\d\s,./-]*$/u.test(row)) break
+          originalValue = [originalValue, row].filter(Boolean).join(' ')
+          if (/\d{6}[.,;]?$/u.test(row)) break
+        }
+      }
       if (originalValue) occurrences.push({ field, originalValue, lineIndex })
     }
   }
@@ -74,7 +92,7 @@ export function extractLabeledFields(text: string): ExtractedFieldOccurrence[] {
 }
 
 export function extractHouseNumber(address: string): string | null {
-  const normalized = normalizeIndianDigits(address.trim())
+  const normalized = normalizeIndianDigits(address.trim()).replace(/^(?:H\.?\s*NO\.?|HOUSE\s*(?:NO\.?|NUMBER))\s*[-:]?\s*/iu, '')
   const match = normalized.match(/^([A-Za-z0-9]+(?:[-/][A-Za-z0-9]+)*)\b/u)
   return match?.[1] ?? null
 }

@@ -45,6 +45,13 @@ function fieldValue(sourceField: DocumentSourceField, originalValue: string, dat
   }
   if (sourceField === 'gender') return normalizeGender(value)
   if (sourceField === 'pinCode') return normalizePinCode(value)
+  if (sourceField === 'rationCardNumber') {
+    const digits = normalizeIndianDigits(value)
+    // A clearly delimited numbered callout (e.g. "2)") after a 12-digit identifier
+    // is not part of the number. Otherwise require the complete exact run of digits.
+    const normalized = digits.replace(/^(\d{12})\s+\d{1,2}\)$/u, '$1').replace(/\s+/gu, '')
+    return /^\d{12}$/u.test(normalized) ? normalized : null
+  }
   if (sourceField === 'houseNumber') {
     const normalized = normalizeIndianDigits(value)
     return /^[A-Za-z0-9]+(?:[-/][A-Za-z0-9]+)*$/u.test(normalized) ? normalized : null
@@ -76,11 +83,16 @@ export function mapDocumentText(
   source: { documentId: string; runId: string; engineConfidence: number | null },
 ): DocumentMappingResult {
   const rawOccurrences = extractLabeledFields(text).flatMap((occurrence) => {
-    if (occurrence.field !== 'address') return [occurrence]
+    if (occurrence.field !== 'address' && occurrence.field !== 'residentialAddress') return [occurrence]
     const houseNumber = extractHouseNumber(occurrence.originalValue)
-    return houseNumber
-      ? [{ ...occurrence, field: 'houseNumber' as const, originalValue: houseNumber }]
+    const fields = houseNumber && (occurrence.field !== 'residentialAddress' || /\d/u.test(houseNumber))
+      ? [{ ...occurrence, field: 'houseNumber' as DocumentSourceField, originalValue: houseNumber }]
       : []
+    if (occurrence.field === 'residentialAddress') {
+      const pin = normalizeIndianDigits(occurrence.originalValue).match(/(?:,\s*|\s)(\d{6})[.,;]?$/u)?.[1]
+      if (pin && houseNumber && /\d/u.test(houseNumber)) fields.push({ ...occurrence, field: 'pinCode', originalValue: pin })
+    }
+    return fields
   })
 
   const unsupportedFields: { sourceField: DocumentSourceField; originalValue: string }[] = []

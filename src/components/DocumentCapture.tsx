@@ -427,12 +427,12 @@ export function DocumentCapture({
   const text = citizen ? {
     ...copy[language],
     title: te ? 'సహాయక పత్రాన్ని స్కాన్ చేయండి' : 'Scan a supporting document',
-    intro: te ? 'రేషన్ కార్డులోని చిరునామా వివరాలను చదివి మీ దరఖాస్తులో చేర్చుతాము.' : 'Read address details from a ration card to fill part of your application.',
-    privacy: te ? 'ఈ పరీక్షలో నమూనా రేషన్ కార్డును మాత్రమే ఉపయోగించండి. ఫోటో ఈ బ్రౌజర్‌లోనే చదవబడుతుంది.' : 'For this preview, use the demonstration ration card only. The photo is read in your browser.',
+    intro: te ? 'రేషన్ కార్డులో కనిపించే నంబర్, చిరునామా వివరాలను చదివి మీ దరఖాస్తులో చేర్చుతాము.' : 'Read the card number and address details to fill part of your application.',
+    privacy: te ? 'ఈ పరీక్షలో నిజమైన వ్యక్తిగత వివరాలు లేని నమూనా రేషన్ కార్డును ఉపయోగించండి. ఫోటో ఈ బ్రౌజర్‌లోనే చదవబడుతుంది.' : 'For this preview, use a sample ration card with no real personal data. The photo is read in your browser.',
     selectDocument: te ? 'రేషన్ కార్డు ఫోటో తీయండి' : 'Capture the ration card',
     noDocument: te ? 'రేషన్ కార్డు ఫోటో తీయండి లేదా నమూనా తెరవండి.' : 'Take a photo of the sample ration card or open the sample.',
     uploadCancelled: te ? 'చిత్రం ఎంచుకోలేదు. మళ్లీ ప్రయత్నించండి.' : 'No image selected. Try again.',
-    textNoFields: te ? 'ఉపయోగపడే చిరునామా వివరాలు కనిపించలేదు. మరో ఫోటో తీయండి లేదా మాట్లాడి కొనసాగించండి.' : 'No supported address details matched. Retake the photo or continue with voice or text.',
+    textNoFields: te ? 'ఉపయోగపడే కార్డు వివరాలు కనిపించలేదు. మరో ఫోటో తీయండి లేదా మాట్లాడి కొనసాగించండి.' : 'No supported card details matched. Retake the photo or continue with voice or text.',
     accessibilityImage: te ? 'ఎంచుకున్న పత్రం ప్రివ్యూ' : 'Selected document preview',
     advanced: te ? 'పత్ర భాష సెట్టింగులు' : 'Document language settings',
     downloadFailure: te ? 'నమూనాను డౌన్‌లోడ్ చేయలేకపోయాం.' : 'Could not download the sample.',
@@ -717,7 +717,7 @@ export function DocumentCapture({
         const mappingTemplate = citizen
           ? { ...template, fields: template.fields.map((field) => ({
               ...field,
-              documentField: documentSubject === 'declaring-parent' && ['houseNumber', 'district', 'pinCode'].includes(field.documentField ?? '')
+              documentField: documentSubject === 'declaring-parent' && ['houseNumber', 'district', 'pinCode', 'mandal', 'village', 'rationCardNumber'].includes(field.documentField ?? '')
                 ? field.documentField : undefined,
             })) }
           : template
@@ -929,7 +929,7 @@ export function DocumentCapture({
         {citizen && <p>{te ? 'ఆధార్ మరియు పాత ఆదాయ దరఖాస్తుల స్కానింగ్ తర్వాత అందుబాటులోకి వస్తుంది.' : 'Aadhaar and previous income application scanning are planned for a later release.'}</p>}
         {citizen && <div className="public-document-samples">
           <strong>{te ? 'రేషన్ కార్డు నమూనా' : 'Ration card sample'}</strong>
-          <p>{te ? 'మరో ఫోన్ లేదా ముద్రించిన నమూనాను ఫోటో తీయండి. లేదా ఇక్కడే నమూనాను తెరవండి.' : 'Photograph this sample from another screen or printed copy, or open it directly.'}</p>
+          <p>{te ? 'నమూనా రేషన్ కార్డు వెనుక చిరునామా ఉన్న వైపు స్పష్టంగా ఫోటో తీయండి. లేదా ఇక్కడే నమూనాను తెరవండి. మిగిలిన వివరాలు మాట్లాడి చెప్పవచ్చు.' : 'Take a clear photo of the address side of a sample ration card, or open the test sample. You can give other details by voice.'}</p>
           <div className="public-document-sample-actions">
             <button type="button" className="button button-secondary" disabled={busy} onClick={() => void selectFixture('ration-card-sample')}>{te ? 'నమూనా తెరవండి' : 'Open sample'}</button>
             <button type="button" className="button button-quiet" disabled={busy} onClick={() => void downloadFixture('ration-card-sample')}>{te ? 'నమూనా డౌన్‌లోడ్ చేయండి' : 'Download sample'}</button>
@@ -966,7 +966,7 @@ export function DocumentCapture({
               <input type="radio" name="document-subject" value="uncertain" checked={documentSubject === 'uncertain'} onChange={(event) => chooseDocumentSubject(event.currentTarget.value)} />
               {documentAssociation[language].uncertain}
             </label>
-            <p id="public-document-association-note">{te ? 'తండ్రి లేదా తల్లి పత్రం నుంచి ఇంటి నంబర్, జిల్లా, పిన్ కోడ్ మాత్రమే తీసుకుంటాము.' : 'Only the parent’s house number, district and PIN will be suggested.'}</p>
+            <p id="public-document-association-note">{te ? 'తండ్రి లేదా తల్లి రేషన్ కార్డులో ఉన్న నంబర్, గ్రామం, మండలం, జిల్లా, ఇంటి నంబర్, పిన్ కోడ్ వివరాలను తీసుకుంటాము. కనిపించని వివరాలను తర్వాత అడుగుతాము.' : 'We suggest the parent’s ration card number, village, mandal, district, house number and PIN when visible. Missing details are asked later.'}</p>
           </fieldset>
         )}
         {!citizen && primarySample && (
