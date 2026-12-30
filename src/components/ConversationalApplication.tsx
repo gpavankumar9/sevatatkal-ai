@@ -610,6 +610,7 @@ export function ConversationalApplication({
     candidates: readonly ValueCandidate[],
     replaceExistingFieldIds: readonly string[],
     details: { conflictCount: number; invalidCount: number },
+    nextMode: 'voice' | 'text' = 'text',
   ) {
     const previous = sessionRef.current
     const next = acceptValueCandidates(previous, candidates, replaceExistingFieldIds)
@@ -629,13 +630,13 @@ export function ConversationalApplication({
         errorsOrConflictsDetected: current.errorsOrConflictsDetected + details.conflictCount + details.invalidCount,
       }
     })
-    setFlow('conversation')
-    setMode('text')
-    setActive(false)
-    setHasStarted(false)
-    setPlaybackFailed(false)
-    setAnswerFeedback('')
-    setStatus(sessionCopy[next.conversationLanguage].statusAnswerSaved)
+    if (nextMode === 'voice' && next.phase === 'collecting') {
+      setManualAnswer(false)
+      startConversation()
+    } else {
+      startTextAnswers()
+      setStatus(sessionCopy[next.conversationLanguage].statusAnswerSaved)
+    }
   }
 
   function tapToSpeak() {
@@ -906,6 +907,7 @@ export function ConversationalApplication({
           documentAssociation={documentAssociation}
           onAccept={acceptReviewedDocumentValues}
           onContinueWithoutDocument={continueWithoutDocument}
+          onContinueByVoice={citizenJourney ? startConversation : undefined}
         />
       </div>
     )

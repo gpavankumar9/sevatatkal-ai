@@ -85,3 +85,10 @@ The OCR lab uses transient file/object-URL/canvas/worker state. It validates JPE
 ### PIN recognition and recovery
 
 The browser requests up to five recognition alternatives. Complete PINs may use mixed digit groups, Telugu/Hindi/English digit words, natural cardinal expressions (including plural lakhs), or explicit double/triple digit counts. The session accepts only an unambiguous six-digit normalization. A dropped digit cannot be inferred from a short hypothesis; the citizen can retry or correct the same answer with the numeric keyboard and then continue automatically by voice. Real browser recognition alternatives and timing vary by device.
+
+
+### Income-certificate supporting-document path (Phase 4)
+
+The citizen flow shows one supported demonstration document, a clearly marked ration-card mockup with sample values and no official seal or identification number. Open it in the browser, download it for printing or photograph it on another screen with the native camera picker. The file is actually processed by Tesseract, not prefilled from a fixture's expected values. Generic OCR practice cards remain in the separate developer/general demo, not the service journey. Aadhaar and previous income applications are future document adapters; layouts of actual ration cards have not been validated.
+
+After capture, the visitor identifies the document owner. Only a parent-associated card can propose house number, district and PIN. Other detected text (including names and identity data) cannot be mapped through this adapter. The visitor can edit, exclude or confirm the suggestions; the same transactional acceptance engine preserves existing answers unless replacement is explicitly selected. Choosing voice starts the remaining conversation directly; text remains available. The preview remains restricted to sample values and does not certify document authenticity. Physical Android camera quality and speech recognition still require owner acceptance.
