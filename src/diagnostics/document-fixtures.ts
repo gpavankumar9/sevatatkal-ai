@@ -1,4 +1,4 @@
-export type DocumentFixtureId = 'english-card' | 'telugu-card' | 'hindi-card' | 'address-proof' | 'low-quality-rotated' | 'holdout-compact' | 'holdout-telugu-rotated'
+export type DocumentFixtureId = 'ration-card-sample' | 'english-card' | 'telugu-card' | 'hindi-card' | 'address-proof' | 'low-quality-rotated' | 'holdout-compact' | 'holdout-telugu-rotated'
 
 export type EvaluationField = 'name' | 'dateOfBirth' | 'gender' | 'houseNumber' | 'district' | 'pinCode'
 
@@ -20,6 +20,25 @@ export interface DocumentFixture {
   layout?: 'single-column' | 'two-column'
   lighting?: 'flat' | 'uneven'
   nameRegion?: { left: number; top: number; width: number; height: number }
+}
+
+const rationCardSample: DocumentFixture = {
+  id: 'ration-card-sample',
+  title: 'Ration card demonstration sample',
+  languages: ['eng'],
+  width: 1600,
+  height: 1000,
+  sourceRotation: 0,
+  groundTruth: { name: 'Meera Example', houseNumber: '17', district: 'Hyderabad', pinCode: '500058' },
+  lines: [
+    { text: 'DEMONSTRATION ONLY — NOT A GOVERNMENT DOCUMENT', script: 'latin' },
+    { text: 'RATION CARD — SAMPLE', script: 'latin' },
+    { text: 'Full name: Meera Example', script: 'latin' },
+    { text: 'House number: 17', script: 'latin' },
+    { text: 'District: Hyderabad', script: 'latin' },
+    { text: 'PIN code: 500058', script: 'latin' },
+    { text: 'Household member details omitted', script: 'latin' },
+  ],
 }
 
 export const documentFixtures: readonly DocumentFixture[] = [
@@ -181,7 +200,7 @@ export const documentFixtures: readonly DocumentFixture[] = [
 ]
 
 export function getDocumentFixture(id: DocumentFixtureId): DocumentFixture {
-  const fixture = documentFixtures.find((item) => item.id === id)
+  const fixture = id === 'ration-card-sample' ? rationCardSample : documentFixtures.find((item) => item.id === id)
   if (!fixture) throw new Error(`Unknown fictional document fixture: ${id}`)
   return fixture
 }
@@ -222,7 +241,7 @@ export async function createDocumentFixture(id: DocumentFixtureId): Promise<{ bl
   context.fillStyle = '#fff'
   context.font = `${fixture.lowQuality ? 17 : 33}px FixtureNotoLatin`
   context.textBaseline = 'middle'
-  context.fillText('FICTIONAL SAMPLE — NOT A GOVERNMENT ID', 42, fixture.lowQuality ? 49 : 72)
+  context.fillText(fixture.lines[0].text, 42, fixture.lowQuality ? 49 : 72)
 
   const firstLine = fixture.lines[1]
   context.fillStyle = '#153d34'
