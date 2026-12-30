@@ -4,7 +4,7 @@ import { localizedText } from '../engine/application-session'
 import { formatDateForDisplay, normalizeDateInput } from '../engine/date-normalization'
 import { genderChoiceLabels, normalizeGenderChoice } from '../engine/gender-normalization'
 import type { ConversationFieldState, ConversationTemplate, ValueCandidate } from '../engine/session-types'
-import { createDocumentFixture, documentFixtures, type DocumentFixtureId } from '../diagnostics/document-fixtures'
+import { createDocumentFixture, documentFixtures, getDocumentFixture, type DocumentFixtureId } from '../diagnostics/document-fixtures'
 import {
   DEFAULT_MAX_DECODED_PIXELS,
   ImageInputFailure,
@@ -345,8 +345,9 @@ interface DocumentCaptureProps {
   getCurrentSessionId: () => string
   fieldStates: Readonly<Record<string, ConversationFieldState>>
   documentAssociation?: Partial<Record<InterfaceLanguage, DocumentAssociationPolicy>>
-  onAccept: (candidates: readonly ValueCandidate[], replaceExistingFieldIds: readonly string[], details: { conflictCount: number; invalidCount: number }) => void
+  onAccept: (candidates: readonly ValueCandidate[], replaceExistingFieldIds: readonly string[], details: { conflictCount: number; invalidCount: number }, nextMode?: 'voice' | 'text') => void
   onContinueWithoutDocument: () => void
+  onContinueByVoice?: () => void
 }
 
 export interface DocumentAssociationPolicy {
@@ -360,8 +361,7 @@ export interface DocumentAssociationPolicy {
 
 type DocumentSubject = 'declaring-parent' | 'beneficiary' | 'uncertain'
 
-function messageFor(error: unknown, language: InterfaceLanguage): string {
-  const text = copy[language]
+function messageFor(error: unknown, text: (typeof copy)[InterfaceLanguage]): string {
   if (error instanceof ImageInputFailure) {
     if (error.category === 'unsupported-file') return text.errorUnsupported
     if (error.category === 'file-too-large') return text.errorTooLarge
@@ -420,8 +420,26 @@ export function DocumentCapture({
   documentAssociation,
   onAccept,
   onContinueWithoutDocument,
+  onContinueByVoice,
 }: DocumentCaptureProps) {
-  const text = copy[language]
+  const citizen = Boolean(documentAssociation)
+  const te = language === 'te-IN'
+  const text = citizen ? {
+    ...copy[language],
+    title: te ? 'సహాయక పత్రాన్ని స్కాన్ చేయండి' : 'Scan a supporting document',
+    intro: te ? 'రేషన్ కార్డులోని చిరునామా వివరాలను చదివి మీ దరఖాస్తులో చేర్చుతాము.' : 'Read address details from a ration card to fill part of your application.',
+    privacy: te ? 'ఈ పరీక్షలో నమూనా రేషన్ కార్డును మాత్రమే ఉపయోగించండి. ఫోటో ఈ బ్రౌజర్‌లోనే చదవబడుతుంది.' : 'For this preview, use the demonstration ration card only. The photo is read in your browser.',
+    selectDocument: te ? 'రేషన్ కార్డు ఫోటో తీయండి' : 'Capture the ration card',
+    noDocument: te ? 'రేషన్ కార్డు ఫోటో తీయండి లేదా నమూనా తెరవండి.' : 'Take a photo of the sample ration card or open the sample.',
+    uploadCancelled: te ? 'చిత్రం ఎంచుకోలేదు. మళ్లీ ప్రయత్నించండి.' : 'No image selected. Try again.',
+    textNoFields: te ? 'ఉపయోగపడే చిరునామా వివరాలు కనిపించలేదు. మరో ఫోటో తీయండి లేదా మాట్లాడి కొనసాగించండి.' : 'No supported address details matched. Retake the photo or continue with voice or text.',
+    accessibilityImage: te ? 'ఎంచుకున్న పత్రం ప్రివ్యూ' : 'Selected document preview',
+    advanced: te ? 'పత్ర భాష సెట్టింగులు' : 'Document language settings',
+    downloadFailure: te ? 'నమూనాను డౌన్‌లోడ్ చేయలేకపోయాం.' : 'Could not download the sample.',
+    errorUnsupported: te ? 'JPEG లేదా PNG చిత్రాన్ని ఎంచుకోండి.' : 'Choose a JPEG or PNG image.',
+    printTitle: te ? 'రేషన్ కార్డు నమూనా' : 'Ration card sample',
+    samplePrivacy: 'DEMONSTRATION ONLY — NOT A GOVERNMENT DOCUMENT',
+  } : copy[language]
   const provider = useMemo(() => new BrowserOcrProvider(), [])
   const operationRef = useRef(0)
   const documentSequenceRef = useRef(0)
@@ -433,7 +451,6 @@ export function DocumentCapture({
   const manualLanguagesRef = useRef(false)
   const [file, setFile] = useState<File | null>(null)
   const [documentSubject, setDocumentSubject] = useState<DocumentSubject | null>(null)
-  const [documentType, setDocumentType] = useState<'practice-card' | 'practice-address' | null>(null)
   const reviewRef = useRef<HTMLElement>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [imageInfo, setImageInfo] = useState<{ type: string; size: number; width: number; height: number } | null>(null)
@@ -531,7 +548,6 @@ export function DocumentCapture({
     setPreviewUrl(null)
     setFile(null)
     setDocumentSubject(null)
-    setDocumentType(null)
     setImageInfo(null)
     setResult(null)
     setMapping(null)
@@ -574,7 +590,7 @@ export function DocumentCapture({
       if (isCurrent(operation, documentId, sessionId)) {
         setStage('idle')
         setLastErrorCategory(diagnosticCategory(error))
-        setStatus(messageFor(error, language))
+        setStatus(messageFor(error, text))
       }
     }
   }
@@ -582,7 +598,7 @@ export function DocumentCapture({
   async function selectFixture(id: DocumentFixtureId) {
     const { operation, documentId, cancellation } = beginDocumentChange()
     try {
-      const fixture = documentFixtures.find((item) => item.id === id)
+      const fixture = getDocumentFixture(id)
       if (!fixture || fixture.evaluationOnly) throw new Error('Unsupported fictional fixture.')
       await cancellation
       const generated = await createDocumentFixture(id)
@@ -607,7 +623,7 @@ export function DocumentCapture({
     } catch (error) {
       if (isCurrent(operation, documentId, sessionId)) {
         setStage('idle')
-        setStatus(error instanceof ImageInputFailure ? messageFor(error, language) : text.errorGeneric)
+        setStatus(error instanceof ImageInputFailure ? messageFor(error, text) : text.errorGeneric)
       }
     }
   }
@@ -648,10 +664,6 @@ export function DocumentCapture({
     }
     if (documentAssociation && !documentSubject) {
       setStatus(documentAssociation[language]?.required ?? text.errorGeneric)
-      return
-    }
-    if (documentAssociation && !documentType) {
-      setStatus(language === 'te-IN' ? 'ముందుగా కల్పిత పత్ర రకాన్ని ఎంచుకోండి.' : 'Choose a fictional document type first.')
       return
     }
     if (!languages.length) {
@@ -702,8 +714,12 @@ export function DocumentCapture({
       if (!current()) return
       setResult(recognized)
       if (recognized.status === 'success') {
-        const mappingTemplate = documentAssociation && documentSubject !== 'declaring-parent'
-          ? { ...template, fields: template.fields.map((field) => ({ ...field, documentField: undefined })) }
+        const mappingTemplate = citizen
+          ? { ...template, fields: template.fields.map((field) => ({
+              ...field,
+              documentField: documentSubject === 'declaring-parent' && ['houseNumber', 'district', 'pinCode'].includes(field.documentField ?? '')
+                ? field.documentField : undefined,
+            })) }
           : template
         const mapped = mapDocumentText(recognized.extractedText, mappingTemplate, {
           documentId,
@@ -740,7 +756,7 @@ export function DocumentCapture({
       setMapping(null)
       setStage('idle')
       setLastErrorCategory(diagnosticCategory(error))
-      setStatus(messageFor(error, language))
+      setStatus(messageFor(error, text))
     } finally {
       if (current()) setBusy(false)
     }
@@ -803,7 +819,7 @@ export function DocumentCapture({
     setStatus(file ? text.readySelected : text.noDocument)
   }
 
-  function acceptReview() {
+  function acceptReview(nextMode: 'voice' | 'text' = 'text') {
     const selected: ValueCandidate[] = []
     const replaceExistingFieldIds: string[] = []
     for (const [fieldId, candidates] of groupedCandidates) {
@@ -827,7 +843,7 @@ export function DocumentCapture({
       onAccept(selected, replaceExistingFieldIds, {
         conflictCount: mapping?.conflictCount ?? 0,
         invalidCount: mapping?.invalidCount ?? 0,
-      })
+      }, nextMode)
       setReviewError('')
     } catch {
       setReviewError(text.acceptFailure)
@@ -899,7 +915,7 @@ export function DocumentCapture({
   return (
     <div className="public-document-flow" lang={language}>
       <header className="page-heading">
-        <p className="section-kicker">{text.selectDocument}</p>
+        {!citizen && <p className="section-kicker">{text.selectDocument}</p>}
         <h1>{text.title}</h1>
         <p>{text.intro}</p>
       </header>
@@ -910,6 +926,15 @@ export function DocumentCapture({
 
       <section className="diagnostic-card" aria-labelledby="public-document-input-title">
         <h2 id="public-document-input-title">{text.selectDocument}</h2>
+        {citizen && <p>{te ? 'ఆధార్ మరియు పాత ఆదాయ దరఖాస్తుల స్కానింగ్ తర్వాత అందుబాటులోకి వస్తుంది.' : 'Aadhaar and previous income application scanning are planned for a later release.'}</p>}
+        {citizen && <div className="public-document-samples">
+          <strong>{te ? 'రేషన్ కార్డు నమూనా' : 'Ration card sample'}</strong>
+          <p>{te ? 'మరో ఫోన్ లేదా ముద్రించిన నమూనాను ఫోటో తీయండి. లేదా ఇక్కడే నమూనాను తెరవండి.' : 'Photograph this sample from another screen or printed copy, or open it directly.'}</p>
+          <div className="public-document-sample-actions">
+            <button type="button" className="button button-secondary" disabled={busy} onClick={() => void selectFixture('ration-card-sample')}>{te ? 'నమూనా తెరవండి' : 'Open sample'}</button>
+            <button type="button" className="button button-quiet" disabled={busy} onClick={() => void downloadFixture('ration-card-sample')}>{te ? 'నమూనా డౌన్‌లోడ్ చేయండి' : 'Download sample'}</button>
+          </div>
+        </div>}
         <p className="public-document-photo-guidance">{text.photoGuidance}</p>
         <div className="public-document-actions">
           <button type="button" className="button button-primary" disabled={busy} onClick={openPhoneCamera}>{text.camera}</button>
@@ -927,20 +952,6 @@ export function DocumentCapture({
           }} />
         </div>
         {documentAssociation?.[language] && (
-          <fieldset className="public-document-association" disabled={busy}>
-            <legend>{language === 'te-IN' ? 'కల్పిత పత్ర రకాన్ని ఎంచుకోండి' : 'Choose a fictional document type'}</legend>
-            <label>
-              <input type="radio" name="document-type" checked={documentType === 'practice-card'} onChange={() => { setDocumentType('practice-card'); setResult(null); setMapping(null); setSelection({}) }} />
-              {language === 'te-IN' ? 'కల్పిత సమాచార కార్డు' : 'Fictional practice information card'}
-            </label>
-            <label>
-              <input type="radio" name="document-type" checked={documentType === 'practice-address'} onChange={() => { setDocumentType('practice-address'); setResult(null); setMapping(null); setSelection({}) }} />
-              {language === 'te-IN' ? 'కల్పిత చిరునామా సమాచార షీట్' : 'Fictional practice address information sheet'}
-            </label>
-            <p>{language === 'te-IN' ? 'నిజమైన పత్ర రకాలు ధృవీకరించబడలేదు; కల్పిత సమాచారాన్ని మాత్రమే ఉపయోగించండి.' : 'Real document types are not verified; use fictional information only.'}</p>
-          </fieldset>
-        )}
-        {documentAssociation?.[language] && (
           <fieldset className="public-document-association" aria-describedby="public-document-association-note" disabled={busy}>
             <legend>{documentAssociation[language].prompt}</legend>
             <label>
@@ -955,10 +966,10 @@ export function DocumentCapture({
               <input type="radio" name="document-subject" value="uncertain" checked={documentSubject === 'uncertain'} onChange={(event) => chooseDocumentSubject(event.currentTarget.value)} />
               {documentAssociation[language].uncertain}
             </label>
-            <p id="public-document-association-note">{documentAssociation[language].privacyNote}</p>
+            <p id="public-document-association-note">{te ? 'తండ్రి లేదా తల్లి పత్రం నుంచి ఇంటి నంబర్, జిల్లా, పిన్ కోడ్ మాత్రమే తీసుకుంటాము.' : 'Only the parent’s house number, district and PIN will be suggested.'}</p>
           </fieldset>
         )}
-        {primarySample && (
+        {!citizen && primarySample && (
           <details open={!documentAssociation}>
             <summary>{language === 'te-IN' ? 'నమూనా / పరీక్ష కార్డులు' : language === 'hi-IN' ? 'प्रदर्शन / परीक्षण कार्ड' : 'Demonstration / testing cards'}</summary>
           <div className="public-document-primary-sample">
@@ -981,7 +992,7 @@ export function DocumentCapture({
         )}
         <details className="diagnostic-card public-document-advanced">
           <summary>{text.advanced}</summary>
-          <ul className="public-document-samples">
+          {!citizen && <ul className="public-document-samples">
             {otherSamples.map((sample) => (
               <li key={sample.id}>
                 <div>
@@ -995,7 +1006,7 @@ export function DocumentCapture({
                 </div>
               </li>
             ))}
-          </ul>
+          </ul>}
           <fieldset className="public-document-languages" disabled={busy}>
             <legend>{text.language}</legend>
             <p>{text.languageHelp}</p>
@@ -1011,7 +1022,7 @@ export function DocumentCapture({
         {status !== text.noDocument && <p className="public-document-status">{status}</p>}
       </section>
 
-      <section className="diagnostic-card" aria-labelledby="public-document-preview-title">
+      {(!citizen || previewUrl) && <section className="diagnostic-card" aria-labelledby="public-document-preview-title">
         <h2 id="public-document-preview-title">{text.preview}</h2>
         {previewUrl ? (
           <>
@@ -1034,15 +1045,15 @@ export function DocumentCapture({
             </label>
           </>
         ) : <p>{text.noDocument}</p>}
-      </section>
+      </section>}
 
       <section className="diagnostic-card" aria-labelledby="public-document-extract-title">
         <h2 id="public-document-extract-title">{text.extract}</h2>
         {!documentAssociation && <p className="public-document-active-languages">{text.activeLanguages}: <bdi>{languages.join(' + ') || text.noValue}</bdi></p>}
         <div className="public-document-actions">
-          <button type="button" className="button button-primary" disabled={busy || !file || !languages.length || Boolean(documentAssociation && (!documentSubject || !documentType))} onClick={() => void extract()}>{text.extract}</button>
-          <button type="button" className="button button-secondary" disabled={!busy} onClick={() => void cancelExtraction()}>{text.cancel}</button>
-          <button type="button" className="button button-secondary" disabled={busy || !file || Boolean(documentAssociation && (!documentSubject || !documentType))} onClick={() => void extract()}>{text.retry}</button>
+          <button type="button" className="button button-primary" disabled={busy || !file || !languages.length || Boolean(documentAssociation && !documentSubject)} onClick={() => void extract()}>{text.extract}</button>
+          {(!citizen || busy) && <button type="button" className="button button-secondary" disabled={!busy} onClick={() => void cancelExtraction()}>{text.cancel}</button>}
+          {(!citizen || (!busy && file && result?.status === 'no-text')) && <button type="button" className="button button-secondary" disabled={busy || !file || Boolean(documentAssociation && !documentSubject)} onClick={() => void extract()}>{text.retry}</button>}
         </div>
         <div className="public-document-status" aria-busy={busy}>
           <p role="status" aria-live="polite">{status}</p>
@@ -1073,12 +1084,12 @@ export function DocumentCapture({
         <section ref={reviewRef} className="diagnostic-card public-document-review" aria-labelledby="public-document-review-title">
           <h2 id="public-document-review-title">{text.resultTitle}</h2>
           <p>{text.resultIntro}</p>
-          <dl className="public-document-counts">
+          {!citizen && <dl className="public-document-counts">
             <div><dt>{text.counts}</dt><dd>{text.validCount}: {mapping.candidates.filter((candidate) => candidate.validationStatus === 'valid' || candidate.validationStatus === 'ambiguous').length}</dd></div>
             <div><dt>{text.conflictCount}</dt><dd>{mapping.conflictCount}</dd></div>
             <div><dt>{text.invalidCount}</dt><dd>{mapping.invalidCount + mapping.unsupportedFields.length}</dd></div>
             <div><dt>{text.selected}</dt><dd>{selectedCandidateCount}</dd></div>
-          </dl>
+          </dl>}
           {[...groupedCandidates.entries()].map(([fieldId, candidates]) => {
             const field = template.fields.find((item) => item.id === fieldId)
             if (!field) return null
@@ -1132,7 +1143,7 @@ export function DocumentCapture({
               </fieldset>
             )
           })}
-          {mapping.unsupportedFields.length > 0 && (
+          {!citizen && mapping.unsupportedFields.length > 0 && (
             <div className="public-document-unmapped">
               <h3>{text.invalidCount}</h3>
               {mapping.unsupportedFields.map((field, index) => <p key={`${field.sourceField}-${index}`}>{field.originalValue} — {text.fieldUnmapped}</p>)}
@@ -1141,9 +1152,13 @@ export function DocumentCapture({
           <p>{text.unresolved}</p>
           {reviewError && <p className="status-message status-error" role="alert">{reviewError}</p>}
           <div className="public-document-actions">
-            <button type="button" className="button button-primary" onClick={acceptReview}>{text.accept}</button>
+            {citizen ? <>
+              <button type="button" className="button button-primary" onClick={() => acceptReview('voice')}>{te ? 'వివరాలు నిర్ధారించి మాట్లాడి కొనసాగించండి' : 'Confirm details and continue by voice'}</button>
+              <button type="button" className="button button-secondary" onClick={() => acceptReview('text')}>{te ? 'వివరాలు నిర్ధారించి టైప్ చేయండి' : 'Confirm details and continue by text'}</button>
+            </> : <button type="button" className="button button-primary" onClick={() => acceptReview()}>{text.accept}</button>}
             <button type="button" className="button button-secondary" onClick={() => cameraRef.current?.click()}>{text.retake}</button>
             <button type="button" className="button button-secondary" onClick={() => uploadRef.current?.click()}>{text.upload}</button>
+            {citizen && onContinueByVoice && <button type="button" className="button button-secondary" onClick={onContinueByVoice}>{te ? 'స్కాన్ లేకుండా మాట్లాడి కొనసాగించండి' : 'Continue by voice without this document'}</button>}
             <button type="button" className="button button-quiet" onClick={onContinueWithoutDocument}>{text.continueWithout}</button>
           </div>
         </section>
@@ -1151,6 +1166,7 @@ export function DocumentCapture({
       {result?.status === 'no-text' && <p role="status">{text.noText}</p>}
       {!(mapping && result?.status === 'success') && (
         <div className="public-document-actions public-document-footer-actions">
+          {citizen && onContinueByVoice && <button type="button" className="button button-secondary" onClick={onContinueByVoice}>{te ? 'స్కాన్ లేకుండా మాట్లాడి కొనసాగించండి' : 'Continue by voice without this document'}</button>}
           <button type="button" className="button button-secondary" onClick={onContinueWithoutDocument}>{text.continueWithout}</button>
         </div>
       )}
