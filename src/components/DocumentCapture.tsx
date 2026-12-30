@@ -449,6 +449,10 @@ export function DocumentCapture({
   const uploadRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   const manualLanguagesRef = useRef(false)
+  type CardSide = 'front' | 'back'
+  const requestedSide = useRef<CardSide>('front')
+  const [activeSide, setActiveSide] = useState<CardSide>('front')
+  const [cardSides, setCardSides] = useState<Partial<Record<CardSide, { file: File; rotation: ImageRotation }>>>({})
   const [file, setFile] = useState<File | null>(null)
   const [documentSubject, setDocumentSubject] = useState<DocumentSubject | null>(null)
   const reviewRef = useRef<HTMLElement>(null)
@@ -469,7 +473,7 @@ export function DocumentCapture({
   const [reviewError, setReviewError] = useState('')
 
   useEffect(() => {
-    if (documentAssociation && mapping) reviewRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' })
+    if (documentAssociation && mapping?.candidates.some((candidate) => candidate.fieldId)) reviewRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' })
   }, [documentAssociation, mapping])
 
   function revokePreviewUrl(url: string | null) {
@@ -516,7 +520,8 @@ export function DocumentCapture({
     }
   }, [provider])
 
-  function openPhoneCamera(): void {
+  function openPhoneCamera(side?: CardSide): void {
+    if (side) requestedSide.current = side
     setLastErrorCategory(null)
     cameraRef.current?.click()
   }
@@ -547,7 +552,7 @@ export function DocumentCapture({
     revokePreviewUrl(previewUrl)
     setPreviewUrl(null)
     setFile(null)
-    setDocumentSubject(null)
+    if (!citizen) setDocumentSubject(null)
     setImageInfo(null)
     setResult(null)
     setMapping(null)
@@ -569,6 +574,7 @@ export function DocumentCapture({
       setStatus(source === 'camera' ? text.cameraCancelled : text.uploadCancelled)
       return
     }
+    const side = requestedSide.current
     const { operation, documentId, cancellation } = beginDocumentChange()
     try {
       await cancellation
@@ -581,6 +587,11 @@ export function DocumentCapture({
       }
       setPreviewUrl(url)
       setFile(selected)
+      if (citizen) {
+        if (!manualLanguagesRef.current) setLanguages(defaultOcrLanguagesForInterface(language))
+        setActiveSide(side)
+        setCardSides((previous) => ({ ...previous, [side]: { file: selected, rotation: 0 } }))
+      }
       setImageInfo({ type: inspected.type, size: selected.size, width: inspected.width, height: inspected.height })
       setRotation(0)
       setStage('idle')
@@ -628,7 +639,55 @@ export function DocumentCapture({
     }
   }
 
+  async function selectBothSamples() {
+    const { operation, documentId, cancellation } = beginDocumentChange()
+    try {
+      await cancellation
+      const [front, back] = await Promise.all([createDocumentFixture('ration-card-front'), createDocumentFixture('ration-card-back')])
+      const frontFile = new File([front.blob], front.filename, { type: front.type })
+      const backFile = new File([back.blob], back.filename, { type: back.type })
+      const inspected = await inspectImageFile(backFile, DEFAULT_MAX_DECODED_PIXELS)
+      await inspectImageFile(frontFile, DEFAULT_MAX_DECODED_PIXELS)
+      if (!isCurrent(operation, documentId, sessionId)) return
+      setCardSides({ front: { file: frontFile, rotation: 0 }, back: { file: backFile, rotation: 0 } })
+      setActiveSide('back')
+      setFile(backFile)
+      setPreviewUrl(URL.createObjectURL(backFile))
+      setImageInfo({ ...inspected, size: backFile.size })
+      setRotation(0)
+      // The sample is bilingual but its field labels/values are printed in Latin script.
+      setLanguages(['eng'])
+      manualLanguagesRef.current = false
+      setStage('idle')
+      setStatus(text.sampleLoaded)
+    } catch (error) {
+      if (isCurrent(operation, documentId, sessionId)) {
+        setStage('idle')
+        setStatus(messageFor(error, text))
+      }
+    }
+  }
+
+  async function previewSide(side: CardSide) {
+    const selected = cardSides[side]
+    if (!selected || busy) return
+    try {
+      const operation = operationRef.current
+      const inspected = await inspectImageFile(selected.file, DEFAULT_MAX_DECODED_PIXELS)
+      if (operation !== operationRef.current) return
+      setActiveSide(side)
+      setFile(selected.file)
+      setPreviewUrl(URL.createObjectURL(selected.file))
+      setRotation(selected.rotation)
+      setImageInfo({ ...inspected, size: selected.file.size })
+    } catch (error) {
+      setStatus(messageFor(error, text))
+    }
+  }
+
   async function clearDocument() {
+    setCardSides({})
+    setDocumentSubject(null)
     const { operation, documentId, cancellation } = beginDocumentChange()
     try {
       await cancellation
@@ -658,7 +717,7 @@ export function DocumentCapture({
   }
 
   async function extract() {
-    if (!file || !documentIdRef.current) {
+    if (!(citizen ? Object.keys(cardSides).length : file) || !documentIdRef.current) {
       setStatus(text.errorUnsupported)
       return
     }
@@ -698,29 +757,60 @@ export function DocumentCapture({
       const pendingCancellation = cancellationRef.current
       if (pendingCancellation) await pendingCancellation
       if (!current()) return
-      const prepared = await prepareImageForOcr(file, { left: 0, top: 0, width: 100, height: 100 }, rotation, DEFAULT_MAX_DECODED_PIXELS)
-      if (!current()) return
-      const modelLoadingDurationMs = await provider.initialize(languages, reportProgress, 'best-int')
-      if (!current()) return
-      const recognized = await provider.recognize(
-        prepared.canvas,
-        languages,
-        prepared.diagnostics,
-        modelLoadingDurationMs,
-        reportProgress,
-        'auto',
-        'best-int',
-      )
+      const mappingTemplate = citizen
+        ? { ...template, fields: template.fields.map((field) => ({
+            ...field,
+            documentField: documentSubject === 'declaring-parent' && ['houseNumber', 'district', 'pinCode', 'mandal', 'village', 'rationCardNumber', 'familyHeadName'].includes(field.documentField ?? '')
+              ? field.documentField : undefined,
+          })) }
+        : template
+      const inputs = citizen ? (['front', 'back'] as const).flatMap((side) => cardSides[side] ? [cardSides[side]!] : []) : [{ file: file!, rotation }]
+      const recognizedSides: OcrResult[] = []
+      for (const input of inputs) {
+        try {
+        const prepared = await prepareImageForOcr(input.file, { left: 0, top: 0, width: 100, height: 100 }, input.rotation, DEFAULT_MAX_DECODED_PIXELS)
+        if (!current()) return
+        const modelLoadingDurationMs = await provider.initialize(languages, reportProgress, 'best-int')
+        if (!current()) return
+        let recognized = await provider.recognize(prepared.canvas, languages, prepared.diagnostics, modelLoadingDurationMs, reportProgress, 'auto', 'best-int')
+        if (!current()) return
+        // Mobile photos often contain a dark margin or patterned background. Only retry when
+        // the first pass found no usable card fields; never silently replace a valid candidate.
+        const usefulCount = (ocr: OcrResult) => mapDocumentText(ocr.extractedText, { ...template }, {
+          documentId, runId, engineConfidence: ocr.engineConfidence,
+        }).candidates.filter((candidate) => candidate.fieldId && candidate.normalizedValue !== null).length
+        if (citizen && usefulCount(recognized) === 0) {
+          for (const crop of [{ left: 0, top: 0, width: 100, height: 100 }, { left: 12, top: 12, width: 76, height: 76 }]) {
+            const enhanced = await prepareImageForOcr(input.file, crop, input.rotation, DEFAULT_MAX_DECODED_PIXELS, { preprocessing: 'contrast', upscaleFactor: 2 })
+            if (!current()) return
+            const english = languages.includes('eng') ? ['eng'] as const : languages
+            const loading = await provider.initialize(english, reportProgress, 'best-int')
+            if (!current()) return
+            const retry = await provider.recognize(enhanced.canvas, english, enhanced.diagnostics, loading, reportProgress, 'sparse-text', 'best-int')
+            if (!current()) return
+            if (usefulCount(retry) > usefulCount(recognized) || recognized.status !== 'success' && retry.status === 'success') recognized = retry
+            if (usefulCount(recognized) > 0) break
+          }
+        }
+        recognizedSides.push(recognized)
+        } catch (error) {
+          if (!current()) return
+          if (!citizen || inputs.length === 1) throw error
+          // Retain earlier successful OCR if the other photo fails.
+          setLastErrorCategory(diagnosticCategory(error))
+        }
+      }
+      const successful = recognizedSides.filter((item) => item.status === 'success')
+      const first = successful[0] ?? recognizedSides[0]
+      if (!first) throw new Error('No image available.')
+      const recognized: OcrResult = successful.length > 1 ? {
+        ...first, status: 'success', errorCategory: null,
+        extractedText: successful.map((item) => item.extractedText).join('\n\n'),
+        engineConfidence: null, textBounds: null,
+      } : first
       if (!current()) return
       setResult(recognized)
       if (recognized.status === 'success') {
-        const mappingTemplate = citizen
-          ? { ...template, fields: template.fields.map((field) => ({
-              ...field,
-              documentField: documentSubject === 'declaring-parent' && ['houseNumber', 'district', 'pinCode', 'mandal', 'village', 'rationCardNumber'].includes(field.documentField ?? '')
-                ? field.documentField : undefined,
-            })) }
-          : template
         const mapped = mapDocumentText(recognized.extractedText, mappingTemplate, {
           documentId,
           runId,
@@ -732,7 +822,7 @@ export function DocumentCapture({
           const currentState = fieldStates[fieldId]
           const validCandidates = candidates.filter((candidate) => candidate.normalizedValue !== null)
           const unique = validCandidates.length === 1 && candidates.length === 1
-          nextSelection[fieldId] = currentState?.value !== null && currentState?.value !== undefined
+          nextSelection[fieldId] = candidates.some((candidate) => candidate.sourceField === 'familyHeadName') && !currentState?.answered ? null : currentState?.value !== null && currentState?.value !== undefined
             ? 'existing'
             : unique && validCandidates[0]?.validationStatus === 'valid'
               ? validCandidates[0].id
@@ -745,7 +835,7 @@ export function DocumentCapture({
         ])))
         setEditedByUser({})
         const supportedFields = mapped.candidates.filter((candidate) => candidate.fieldId !== null).length
-        setStatus(supportedFields > 0 ? text.recognitionComplete : text.textNoFields)
+        setStatus(supportedFields > 0 ? (citizen && successful.length < inputs.length ? (te ? 'ఒక ఫోటో చదవలేకపోయాము. లభించిన వివరాలను నిర్ధారించండి లేదా మళ్లీ ఫోటో తీయండి.' : 'One photo could not be read. Review the available details or retake the photo.') : text.recognitionComplete) : text.textNoFields)
       } else {
         setStatus(text.noText)
       }
@@ -926,20 +1016,28 @@ export function DocumentCapture({
 
       <section className="diagnostic-card" aria-labelledby="public-document-input-title">
         <h2 id="public-document-input-title">{text.selectDocument}</h2>
-        {citizen && <p>{te ? 'ఆధార్ మరియు పాత ఆదాయ దరఖాస్తుల స్కానింగ్ తర్వాత అందుబాటులోకి వస్తుంది.' : 'Aadhaar and previous income application scanning are planned for a later release.'}</p>}
         {citizen && <div className="public-document-samples">
-          <strong>{te ? 'రేషన్ కార్డు నమూనా' : 'Ration card sample'}</strong>
-          <p>{te ? 'నమూనా రేషన్ కార్డు వెనుక చిరునామా ఉన్న వైపు స్పష్టంగా ఫోటో తీయండి. లేదా ఇక్కడే నమూనాను తెరవండి. మిగిలిన వివరాలు మాట్లాడి చెప్పవచ్చు.' : 'Take a clear photo of the address side of a sample ration card, or open the test sample. You can give other details by voice.'}</p>
-          <div className="public-document-sample-actions">
-            <button type="button" className="button button-secondary" disabled={busy} onClick={() => void selectFixture('ration-card-sample')}>{te ? 'నమూనా తెరవండి' : 'Open sample'}</button>
-            <button type="button" className="button button-quiet" disabled={busy} onClick={() => void downloadFixture('ration-card-sample')}>{te ? 'నమూనా డౌన్‌లోడ్ చేయండి' : 'Download sample'}</button>
+          <p>{te ? 'ముందు వైపు, వెనుక వైపు ఫోటోలు తీయండి. ఒక వైపు మాత్రమే ఉన్నా కొనసాగవచ్చు.' : 'Capture the front and back. You can continue with just one side.'}</p>
+          <div className="public-document-card-sides">
+            {(['front', 'back'] as const).map((side) => <div key={side} className="public-document-card-side">
+              <strong>{side === 'front' ? (te ? 'ముందు వైపు' : 'Front side') : (te ? 'వెనుక వైపు' : 'Back side')}</strong>
+              <small>{cardSides[side] ? (te ? 'ఫోటో సిద్ధంగా ఉంది' : 'Photo ready') : (te ? 'ఫోటో అవసరం లేదు, ఐచ్ఛికం' : 'Optional photo')}</small>
+              <button type="button" className="button button-primary" disabled={busy || stage === 'validating'} onClick={() => openPhoneCamera(side)}>{side === 'front' ? (te ? 'ముందు ఫోటో తీయండి' : 'Capture front') : (te ? 'వెనుక ఫోటో తీయండి' : 'Capture back')}</button>
+              <button type="button" className="button button-secondary" disabled={busy || stage === 'validating'} onClick={() => { requestedSide.current = side; uploadRef.current?.click() }}>{side === 'front' ? (te ? 'ముందు చిత్రం ఎంచుకోండి' : 'Choose front image') : (te ? 'వెనుక చిత్రం ఎంచుకోండి' : 'Choose back image')}</button>
+              {cardSides[side] && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void previewSide(side)}>{te ? 'ఫోటో చూడండి' : 'View photo'}</button>}
+            </div>)}
           </div>
+          <button type="button" className="button button-secondary" disabled={busy || stage === 'validating'} onClick={() => void selectBothSamples()}>{te ? 'నమూనా తెరవండి' : 'Open sample'}</button>
+          <details><summary>{te ? 'నమూనా చిత్రాలు డౌన్‌లోడ్ చేయండి' : 'Download sample images'}</summary>
+            <button type="button" className="button button-quiet" onClick={() => void downloadFixture('ration-card-front')}>{te ? 'ముందు వైపు నమూనా' : 'Download front sample'}</button>
+            <button type="button" className="button button-quiet" onClick={() => void downloadFixture('ration-card-back')}>{te ? 'వెనుక వైపు నమూనా' : 'Download back sample'}</button>
+          </details>
         </div>}
         <p className="public-document-photo-guidance">{text.photoGuidance}</p>
         <div className="public-document-actions">
-          <button type="button" className="button button-primary" disabled={busy} onClick={openPhoneCamera}>{text.camera}</button>
-          <button type="button" className="button button-secondary" disabled={busy} onClick={() => uploadRef.current?.click()}>{text.upload}</button>
-          <button type="button" className="button button-quiet" disabled={!file || busy} onClick={() => void clearDocument()}>{text.remove}</button>
+          {!citizen && <><button type="button" className="button button-primary" disabled={busy} onClick={() => openPhoneCamera()}>{text.camera}</button>
+          <button type="button" className="button button-secondary" disabled={busy} onClick={() => uploadRef.current?.click()}>{text.upload}</button></>}
+          <button type="button" className="button button-quiet" disabled={(!file && !Object.keys(cardSides).length) || busy} onClick={() => void clearDocument()}>{text.remove}</button>
           <input ref={cameraRef} className="public-document-file" type="file" accept="image/jpeg,image/png" capture="environment" aria-label={text.camera} disabled={busy} onChange={(event) => {
             const selected = event.currentTarget.files?.[0]
             event.currentTarget.value = ''
@@ -1019,7 +1117,7 @@ export function DocumentCapture({
           </fieldset>
           <p>{text.imageLimits}</p>
         </details>
-        {status !== text.noDocument && <p className="public-document-status">{status}</p>}
+        {!citizen && status !== text.noDocument && <p className="public-document-status">{status}</p>}
       </section>
 
       {(!citizen || previewUrl) && <section className="diagnostic-card" aria-labelledby="public-document-preview-title">
@@ -1033,7 +1131,9 @@ export function DocumentCapture({
             <p>{text.retakeHint}</p>
             <label>{text.rotate}
               <select aria-label={text.rotate} value={rotation} disabled={busy} onChange={(event) => {
-                setRotation(Number(event.target.value) as ImageRotation)
+                const nextRotation = Number(event.target.value) as ImageRotation
+                setRotation(nextRotation)
+                if (citizen) setCardSides((current) => current[activeSide] ? { ...current, [activeSide]: { ...current[activeSide]!, rotation: nextRotation } } : current)
                 setResult(null)
                 setMapping(null)
                 setSelection({})
@@ -1051,7 +1151,7 @@ export function DocumentCapture({
         <h2 id="public-document-extract-title">{text.extract}</h2>
         {!documentAssociation && <p className="public-document-active-languages">{text.activeLanguages}: <bdi>{languages.join(' + ') || text.noValue}</bdi></p>}
         <div className="public-document-actions">
-          <button type="button" className="button button-primary" disabled={busy || !file || !languages.length || Boolean(documentAssociation && !documentSubject)} onClick={() => void extract()}>{text.extract}</button>
+          <button type="button" className="button button-primary" disabled={busy || stage === 'validating' || !(citizen ? Object.keys(cardSides).length : file) || !languages.length || Boolean(documentAssociation && !documentSubject)} onClick={() => void extract()}>{text.extract}</button>
           {(!citizen || busy) && <button type="button" className="button button-secondary" disabled={!busy} onClick={() => void cancelExtraction()}>{text.cancel}</button>}
           {(!citizen || (!busy && file && result?.status === 'no-text')) && <button type="button" className="button button-secondary" disabled={busy || !file || Boolean(documentAssociation && !documentSubject)} onClick={() => void extract()}>{text.retry}</button>}
         </div>
@@ -1110,7 +1210,9 @@ export function DocumentCapture({
                   const validation = candidateValidation(candidate)
                   const allowed = validation.valid
                   const sourceValues = [candidate.originalValue, ...candidate.duplicateOriginalValues].join(' · ')
-                  const choiceLabel = candidates.length > 1 || state?.answered ? text.useCandidate : text.exclude
+                  const familyHead = candidate.sourceField === 'familyHeadName'
+                  const familyLabel = te ? 'ఈ వ్యక్తి తల్లి లేదా తండ్రి అని నిర్ధారిస్తున్నాను' : 'I confirm this person is the applicant’s mother or father'
+                  const choiceLabel = familyHead ? familyLabel : candidates.length > 1 || state?.answered ? text.useCandidate : text.exclude
                   return (
                     <div className="public-document-candidate" key={candidate.id}>
                       {candidates.length > 1 || (state?.value !== null && state?.value !== undefined) ? (
@@ -1121,7 +1223,7 @@ export function DocumentCapture({
                       ) : (
                         <label className="public-document-choice">
                           <input type="checkbox" checked={selection[fieldId] === candidate.id} disabled={!allowed} onChange={(event) => choose(fieldId, event.currentTarget.checked ? candidate.id : null)} />
-                          <span>{text.useCandidate}</span>
+                          <span>{familyHead ? familyLabel : text.useCandidate}</span>
                         </label>
                       )}
                       <label className="public-document-value">{text.edit}
@@ -1132,10 +1234,12 @@ export function DocumentCapture({
                             const newValue = event.currentTarget.value
                             setEditedValues((current) => ({ ...current, [candidate.id]: newValue }))
                             setEditedByUser((current) => ({ ...current, [candidate.id]: true }))
+                            if (familyHead) choose(fieldId, null)
                           }}
                         />
                       </label>
                       <small>{text.sourceValue}: <bdi dir="auto">{sourceValues}</bdi></small>
+                      {familyHead && <small>{te ? 'పేరు తప్పైతే సరిచేయండి. నిర్ధారించకపోతే వాయిస్‌లో అడుగుతాము.' : 'Correct the name if needed. If not confirmed, we will ask for it by voice or text.'}</small>}
                       {(candidate.validationStatus !== 'valid' || !allowed) && <small role="alert">{candidate.validationStatus === 'ambiguous' ? text.conflict : validation.warning ?? text.invalid}</small>}
                     </div>
                   )
@@ -1153,11 +1257,12 @@ export function DocumentCapture({
           {reviewError && <p className="status-message status-error" role="alert">{reviewError}</p>}
           <div className="public-document-actions">
             {citizen ? <>
-              <button type="button" className="button button-primary" onClick={() => acceptReview('voice')}>{te ? 'వివరాలు నిర్ధారించి మాట్లాడి కొనసాగించండి' : 'Confirm details and continue by voice'}</button>
-              <button type="button" className="button button-secondary" onClick={() => acceptReview('text')}>{te ? 'వివరాలు నిర్ధారించి టైప్ చేయండి' : 'Confirm details and continue by text'}</button>
+              <button type="button" className="button button-primary" disabled={!selectedCandidateCount} onClick={() => acceptReview('voice')}>{te ? 'వివరాలు నిర్ధారించి మాట్లాడి కొనసాగించండి' : 'Confirm details and continue by voice'}</button>
+              <button type="button" className="button button-secondary" disabled={!selectedCandidateCount} onClick={() => acceptReview('text')}>{te ? 'వివరాలు నిర్ధారించి టైప్ చేయండి' : 'Confirm details and continue by text'}</button>
             </> : <button type="button" className="button button-primary" onClick={() => acceptReview()}>{text.accept}</button>}
-            <button type="button" className="button button-secondary" onClick={() => cameraRef.current?.click()}>{text.retake}</button>
-            <button type="button" className="button button-secondary" onClick={() => uploadRef.current?.click()}>{text.upload}</button>
+            {!citizen && <><button type="button" className="button button-secondary" onClick={() => cameraRef.current?.click()}>{text.retake}</button>
+            <button type="button" className="button button-secondary" onClick={() => uploadRef.current?.click()}>{text.upload}</button></>}
+            {citizen && <button type="button" className="button button-secondary" onClick={() => document.getElementById('public-document-input-title')?.scrollIntoView({ block: 'start' })}>{te ? 'మరో వైపు ఫోటో తీయండి / మార్చండి' : 'Add or retake a side'}</button>}
             {citizen && onContinueByVoice && <button type="button" className="button button-secondary" onClick={onContinueByVoice}>{te ? 'స్కాన్ లేకుండా మాట్లాడి కొనసాగించండి' : 'Continue by voice without this document'}</button>}
             <button type="button" className="button button-quiet" onClick={onContinueWithoutDocument}>{text.continueWithout}</button>
           </div>

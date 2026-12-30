@@ -340,3 +340,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.public-document-card-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 1rem; margin-block: 1rem; }
+.public-document-card-side { display: grid; align-content: start; gap: .65rem; padding: 1rem; border: 1px solid #cbd8d3; border-radius: .75rem; }
+.public-document-card-side .button { width: 100%; white-space: normal; }
+#public-document-input-title { scroll-margin-top: 12rem; }

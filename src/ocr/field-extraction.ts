@@ -1,6 +1,6 @@
 import { normalizeIndianDigits } from '../engine/income-reconciliation'
 
-export type DocumentSourceField = 'name' | 'dateOfBirth' | 'gender' | 'address' | 'houseNumber' | 'district' | 'pinCode' | 'mandal' | 'village' | 'rationCardNumber' | 'residentialAddress'
+export type DocumentSourceField = 'name' | 'dateOfBirth' | 'gender' | 'address' | 'houseNumber' | 'district' | 'pinCode' | 'mandal' | 'village' | 'rationCardNumber' | 'residentialAddress' | 'familyHeadName'
 
 export interface ExtractedFieldOccurrence {
   field: DocumentSourceField
@@ -9,7 +9,8 @@ export interface ExtractedFieldOccurrence {
 }
 
 const aliases: Readonly<Record<DocumentSourceField, readonly string[]>> = {
-  name: ['Full name', 'Fullname', 'Head of the Family', 'Name', 'पूरा नाम', 'पूर्ण नाम', 'नाम', 'పూర్తి పేరు', 'పూర్తిపేరు', 'పేరు'],
+  name: ['Full name', 'Fullname', 'Name', 'पूरा नाम', 'पूर्ण नाम', 'नाम', 'పూర్తి పేరు', 'పూర్తిపేరు', 'పేరు'],
+  familyHeadName: ['Head of the Family', 'Head of Family', 'కుటుంబ యజమాని', 'కుటుంబ పెద్ద'],
   dateOfBirth: ['Date of birth', 'Date of Birth', 'DOB', 'जन्म तिथि', 'जन्मतिथि', 'जन्म की तारीख', 'పుట్టిన తేదీ', 'పుట్టినతేది'],
   gender: ['Gender', 'लिंग', 'లింగం'],
   address: ['Address', 'पता', 'చిరునామా'],
@@ -60,11 +61,32 @@ const fieldLabels = labelEntries()
 const labelExpression = new RegExp(`(^|\\s)(${fieldLabels.map(({ alias }) => labelPattern(alias)).join('|')})\\s*[:：]`, 'giu')
 const labelToField = new Map(fieldLabels.map(({ alias, field }) => [normalizedLabel(alias), field]))
 
-export function extractLabeledFields(text: string): ExtractedFieldOccurrence[] {
+const rationRow = /^\s*(?:[\p{L}\p{M} \t]{1,80}\/\s*)?(Village|Mandal|District|Residential\s+Address|Head\s+of\s+(?:the\s+)?Family|Ration\s+Card\s+(?:No\.?|Number))\s*(?:[:：;=]|\s)\s*(.+)$/iu
+const rationRowFields: Record<string, DocumentSourceField> = {
+  village: 'village', mandal: 'mandal', district: 'district', residentialaddress: 'residentialAddress',
+  headofthefamily: 'familyHeadName', headoffamily: 'familyHeadName', rationcardno: 'rationCardNumber', rationcardnumber: 'rationCardNumber',
+}
+export function extractLabeledFields(text: string, rationLayout = false): ExtractedFieldOccurrence[] {
   const occurrences: ExtractedFieldOccurrence[] = []
   const lines = text.split(/\r?\n/u)
   for (const [lineIndex, line] of lines.entries()) {
     const matches = [...line.matchAll(labelExpression)]
+    if (rationLayout && !matches.length) {
+      const row = line.match(rationRow)
+      const field = row?.[1] && rationRowFields[row[1].toLowerCase().replace(/[\s.]/gu, '')]
+      if (row && field && row[2]) {
+        let value = row[2].trim()
+        if (field === 'residentialAddress') {
+          for (const continuation of lines.slice(lineIndex + 1, lineIndex + 7)) {
+            if (/\d{6}[.,;]?$/u.test(value)) break
+            if (!continuation.trim()) continue
+            if (rationRow.test(continuation) || [...continuation.matchAll(labelExpression)].length || !/^[\p{L}\p{M}\d\s,./-]+$/u.test(continuation)) break
+            value += ' ' + continuation.trim()
+          }
+        }
+        occurrences.push({ field, originalValue: value, lineIndex })
+      }
+    }
     for (const [index, match] of matches.entries()) {
       const label = match[2]
       const field = label?.trim().endsWith('/') ? 'residentialAddress' : label ? labelToField.get(normalizedLabel(label)) : undefined

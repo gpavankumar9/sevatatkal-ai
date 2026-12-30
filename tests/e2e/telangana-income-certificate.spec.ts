@@ -236,7 +236,7 @@ test('OCR-assisted journey associates a ration card sample with the declaring pa
   await expect(page.getByLabel('Annual income in figures')).toHaveValue('85000')
   await expect(page.getByLabel('Annual income in words')).toHaveValue('ఎనభై ఐదు వేల రూపాయలు')
   await expect(page.getByLabel('Calculated total of income categories')).toHaveValue('85000')
-  await expect(page.getByText(/Names are asked separately and are never inferred from OCR/)).toBeVisible()
+  await expect(page.getByText(/The family head is only used as the parent after explicit confirmation/)).toBeVisible()
   const items = await confirmAndDownload(page)
   expect(items).toContain('85,000')
   expect(items).toContain('Fictional declaring parent')
@@ -524,11 +524,12 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
       await page.getByRole('button', { name: 'కొనసాగించండి', exact: true }).click()
     } else if (prompt === 'పిన్ కోడ్ ఏమిటి?') {
       await expect(page.locator('html')).toHaveAttribute('data-max-alternatives', '5')
-      // A dropped zero remains incomplete. Manually correcting it resumes voice.
-      await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.emit('ఐదు 00 5 8'))
-      await expect(page.locator('#conversation-answer')).toHaveValue('ఐదు 00 5 8')
-      await page.locator('#conversation-answer').fill(answer)
-      await page.getByRole('button', { name: 'కొనసాగించండి', exact: true }).click()
+      // A browser ending midway through the PIN must not discard the first segment.
+      await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.emit('ఐదు 00'))
+      await expect(page.locator('.current-question h2')).toHaveText(prompt)
+      await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.silence?.('end'))
+      await expect.poll(starts).toBeGreaterThan(lastRecognitionStart)
+      await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.emit('0 5 8'))
     } else if (prompt === 'పుట్టిన తేదీ ఏమిటి?') {
       // Explicitly type just this answer while retaining voice mode.
       await page.getByRole('button', { name: 'ఈ సమాధానాన్ని టైప్ చేయండి' }).click()
@@ -617,27 +618,36 @@ test('ration card sample goes through actual OCR and reviewed address values to 
   await page.getByRole('button', { name: 'Scan supporting document' }).click()
   await expect(page.getByRole('heading', { name: 'Scan a supporting document' })).toBeVisible()
   await expect(page.locator('.public-document-primary-sample')).toHaveCount(0)
-  const downloaded = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download sample' }).click()
-  const sample = await downloaded
-  expect(sample.suggestedFilename()).toBe('ration-card-sample.png')
-  const file = await sample.path()
-  if (!file) throw new Error('Sample download is missing.')
-  await page.locator('input[capture="environment"]').setInputFiles({ name: 'ration-card-sample.png', mimeType: 'image/png', buffer: await (await import('node:fs/promises')).readFile(file) })
-  await expect(page.locator('.public-document-preview img')).toBeVisible()
+  await page.getByText('Download sample images', { exact: true }).click()
+  for (const side of ['front', 'back']) {
+    const downloaded = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download ' + side + ' sample' }).click()
+    const sample = await downloaded
+    const file = await sample.path()
+    if (!file) throw new Error('Missing sample download.')
+    const chooserPromise = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Choose ' + side + ' image' }).click()
+    const chooser = await chooserPromise
+    await chooser.setFiles({ name: 'ration-card-' + side + '.png', mimeType: 'image/png', buffer: await (await import('node:fs/promises')).readFile(file) })
+    await expect(page.getByText('Photo ready', { exact: true })).toHaveCount(side === 'front' ? 1 : 2)
+  }
   await page.getByRole('radio', { name: /The parent/ }).check()
   await page.getByRole('button', { name: 'Extract and review fields' }).click()
   await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 180_000 })
-  await expect(page.locator('.public-document-field-group')).toHaveCount(3)
-  await expect(page.locator('.public-document-field-group').filter({ hasText: 'House number' }).locator('input:not([type=checkbox]):not([type=radio])')).toHaveValue('17')
-  await expect(page.locator('.public-document-field-group').filter({ hasText: 'District' }).locator('input:not([type=checkbox]):not([type=radio])')).toHaveValue('Hyderabad')
-  await expect(page.locator('.public-document-field-group').filter({ hasText: 'PIN code' }).locator('input:not([type=checkbox]):not([type=radio])')).toHaveValue('500058')
+  const fields = page.locator('.public-document-field-group')
+  await expect(fields).toHaveCount(7)
+  const family = page.getByRole('checkbox', { name: /I confirm this person/ })
+  await expect(family).not.toBeChecked()
+  await family.check()
+  await expect(fields.filter({ hasText: 'House number' }).locator('input:not([type=checkbox]):not([type=radio])')).toHaveValue('17')
+  await expect(fields.filter({ hasText: 'District' }).locator('input:not([type=checkbox]):not([type=radio])')).toHaveValue('Hyderabad')
+  await expect(fields.filter({ hasText: 'PIN code' }).locator('input:not([type=checkbox]):not([type=radio])')).toHaveValue('500058')
   await page.getByRole('button', { name: 'Confirm details and continue by voice' }).click()
   await expect(page.locator('.current-question h2')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
 })
 
-test('Telugu service screen presents one ration card sample and extracts three address values', async ({ page }) => {
+test('Telugu service screen presents two-sided ration card sample and extracts seven fields', async ({ page }) => {
   test.setTimeout(240_000)
   await page.setViewportSize({ width: 390, height: 844 })
   await enterPublicDemo(page, 'te-IN', 'unavailable')
@@ -650,7 +660,7 @@ test('Telugu service screen presents one ration card sample and extracts three a
   await page.getByRole('button', { name: 'వివరాలను వెలికితీసి సమీక్షించండి' }).click()
   await expect(page.getByRole('heading', { name: 'వెలికితీసిన వివరాలను సమీక్షించండి' })).toBeVisible({ timeout: 180_000 })
   const fields = page.locator('.public-document-field-group')
-  await expect(fields).toHaveCount(3)
+  await expect(fields).toHaveCount(7)
   await expect(fields.filter({ hasText: 'ఇంటి నంబర్' }).locator('input:not([type=checkbox]):not([type=radio])')).toHaveValue('17')
   await expect(fields.filter({ hasText: 'జిల్లా' }).locator('input:not([type=checkbox]):not([type=radio])')).toHaveValue('Hyderabad')
   await expect(fields.filter({ hasText: 'పిన్ కోడ్' }).locator('input:not([type=checkbox]):not([type=radio])')).toHaveValue('500058')

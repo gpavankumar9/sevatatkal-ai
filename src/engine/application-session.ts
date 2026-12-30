@@ -1,6 +1,6 @@
 import type { InterfaceLanguage } from '../i18n'
 import { normalizeIndianDigits, parseIncomeAmount, reconcileAnnualIncome, type IncomeCategory, type IncomeReconciliationResult } from './income-reconciliation'
-import { normalizeIncomeWords, normalizePinCodeResult, normalizeSpokenAmount, suggestIncomeWords } from './spoken-number'
+import { normalizeIncomeWords, normalizePinCodeResult, normalizeRationCardIdentifier, normalizeSpokenAmount, suggestIncomeWords } from './spoken-number'
 import { normalizeDateInput, type RegionalDateFormat } from './date-normalization'
 import { genderChoiceLabels, normalizeGenderChoice, supportedGenderChoices } from './gender-normalization'
 import { sessionCopy } from './session-copy'
@@ -209,6 +209,15 @@ function normalizeAndValidateField(
     return { value: raw, validation: { status: 'invalid', message: copy.incomeDescriptionInvalid } }
   }
 
+  if (field.documentField === 'rationCardNumber') {
+    // Older printed ration cards may have a different identifier length. Allow an explicit
+    // typed identifier, but do not auto-complete a partial spoken twelve-digit card number.
+    const typed = normalizeIndianDigits(raw)
+    if (source !== 'voice' && /^\d{6,20}$/u.test(typed)) return { value: typed, validation: { status: 'valid', message: null } }
+    const matches = [...new Set([raw, ...speechAlternatives].map(normalizeRationCardIdentifier).filter((value): value is string => value !== null))]
+    if (matches.length === 1) return { value: matches[0]!, validation: { status: 'valid', message: null } }
+    return { value: raw, validation: { status: matches.length > 1 ? 'ambiguous' : 'invalid', message: language === 'te-IN' ? 'రేషన్ కార్డు నంబర్ మొత్తం చెప్పండి లేదా టైప్ చేయండి.' : 'Say the complete ration card number or type it.' } }
+  }
   if (field.documentField === 'pinCode') {
     const results = [raw, ...speechAlternatives].map(normalizePinCodeResult)
     const matches = [...new Set(results.flatMap((result) => result.status === 'valid' ? [result.value] : []))]

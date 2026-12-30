@@ -20,6 +20,7 @@ import {
 import { measureAcceptedOcrFields } from '../engine/session-metrics'
 import { sessionCopy } from '../engine/session-copy'
 import type { ApplicationConfirmation, ConversationSession, ConversationTemplate, LocalizedText, ValueCandidate } from '../engine/session-types'
+import { explicitIdentifierDigits, normalizePinCode, normalizeRationCardIdentifier } from '../engine/spoken-number'
 import { formatDateForDisplay } from '../engine/date-normalization'
 import { BrowserRecognitionAdapter, BrowserSynthesisAdapter, type SpeechDiagnosticEvent } from '../speech/browser-speech'
 import { LocalAudioPlaybackAdapter } from '../speech/local-audio'
@@ -158,7 +159,10 @@ export function ConversationalApplication({
   const turnRef = useRef(0)
   const recognitionTimeoutRef = useRef<number | null>(null)
   const listeningHintRef = useRef<number | null>(null)
+  const silenceTimeoutRef = useRef<number | null>(null)
   const listeningWindowRef = useRef(0)
+  const identifierPrefixRef = useRef('')
+  const silenceRepromptRef = useRef<{ questionId: string; language: string } | null>(null)
   const transitionTimeoutRef = useRef<number | null>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const questionRef = useRef<HTMLDivElement>(null)
@@ -197,6 +201,8 @@ export function ConversationalApplication({
     recognitionTimeoutRef.current = null
     if (listeningHintRef.current !== null) window.clearTimeout(listeningHintRef.current)
     listeningHintRef.current = null
+    if (silenceTimeoutRef.current !== null) window.clearTimeout(silenceTimeoutRef.current)
+    silenceTimeoutRef.current = null
   }
 
   const clearTransitionTimeout = () => {
@@ -265,7 +271,13 @@ export function ConversationalApplication({
     const field = sessionRef.current.template.fields.find((item) => item.id === questionId)
     if (!field) throw new Error(`Unknown conversation question ${questionId}.`)
     recognitionReadyRef.current = false
-    if (noSpeechAttempt === 0) listeningWindowRef.current = 0
+    const identifier = citizenJourney && (field.documentField === 'pinCode' || field.documentField === 'rationCardNumber')
+    const normalizeIdentifier = field.documentField === 'pinCode' ? normalizePinCode : normalizeRationCardIdentifier
+    let lastFinal = ''
+    if (noSpeechAttempt === 0) {
+      listeningWindowRef.current = 0
+      identifierPrefixRef.current = ''
+    }
     setManualAnswer(false)
     setRecognitionPreparing(true)
     setStatus(sessionCopy[language].statusPreparing)
@@ -295,9 +307,17 @@ export function ConversationalApplication({
       recognitionPendingRef.current = false
       if (!listeningWindowRef.current) listeningWindowRef.current = performance.now()
       const elapsed = performance.now() - listeningWindowRef.current
-      const retry = citizenJourney ? elapsed < 10000 && noSpeechAttempt < 16 : noSpeechAttempt < 1
+      const partial = identifier && (lastFinal || identifierPrefixRef.current)
+      const retry = citizenJourney ? elapsed < (partial ? 20000 : 10000) && noSpeechAttempt < 16 : noSpeechAttempt < 1
+      // Carry only explicit digit segments from ended recognizers, never malformed grouping or guessed digits.
+      if (identifier && lastFinal) {
+        const segment = explicitIdentifierDigits(lastFinal)
+        const length = field.documentField === 'pinCode' ? 6 : 12
+        const combined = identifierPrefixRef.current + (segment ?? '')
+        identifierPrefixRef.current = segment && combined.length < length ? combined : ''
+      }
       if (retry && activeRef.current && modeRef.current === 'voice') {
-        setStatus(sessionCopy[language].statusNoSpeechRetry)
+        setStatus(partial ? (language === 'te-IN' ? 'మిగిలిన అంకెలు చెప్పండి లేదా మొత్తం నంబర్ మళ్లీ చెప్పండి.' : 'Say the remaining digits or repeat the full number.') : sessionCopy[language].statusNoSpeechRetry)
         recognitionPendingRef.current = true
         setRecognitionPreparing(true)
         transitionTimeoutRef.current = window.setTimeout(() => {
@@ -307,9 +327,14 @@ export function ConversationalApplication({
         }, 650)
         return
       }
-      if (citizenJourney) setManualAnswer(true)
-      else setMode('text')
-      setStatus(sessionCopy[language].statusNoSpeech)
+      if (citizenJourney && !partial && activeRef.current && modeRef.current === 'voice'
+        && (silenceRepromptRef.current?.questionId !== questionId || silenceRepromptRef.current.language !== language)) {
+        silenceRepromptRef.current = { questionId, language }
+        queueQuestionPlayback()
+        return
+      }
+      if (citizenJourney) { setManualAnswer(true); setStatus(partial ? (field.documentField === 'pinCode' ? sessionCopy[language].pinInvalid : language === 'te-IN' ? 'రేషన్ కార్డు నంబర్ మొత్తం చెప్పండి లేదా టైప్ చేయండి.' : 'Say the complete ration card number or type it.') : sessionCopy[language].statusNoSpeech) }
+      else { setMode('text'); setStatus(sessionCopy[language].statusNoSpeech) }
     }
     const recognitionLanguage = field.documentField === 'pinCode' && pinEnglishRecognition ? 'en-US' : language
     const result = recognition.start(recognitionLanguage, {
@@ -320,7 +345,7 @@ export function ConversationalApplication({
         setListening(true)
         if (!listeningWindowRef.current) listeningWindowRef.current = performance.now()
         const elapsed = performance.now() - listeningWindowRef.current
-        setStatus(citizenJourney && elapsed >= 5000 ? sessionCopy[language].statusStillListening : sessionCopy[language].statusListening)
+        setStatus(identifierPrefixRef.current ? (language === 'te-IN' ? 'మిగిలిన అంకెలు చెప్పండి.' : 'Say the remaining digits.') : citizenJourney && elapsed >= 5000 ? sessionCopy[language].statusStillListening : sessionCopy[language].statusListening)
         clearRecognitionTimeout()
         if (citizenJourney && elapsed < 5000) {
           listeningHintRef.current = window.setTimeout(() => {
@@ -328,8 +353,9 @@ export function ConversationalApplication({
               setStatus(sessionCopy[language].statusStillListening)
           }, 5000 - elapsed)
         }
-        recognitionTimeoutRef.current = window.setTimeout(() => {
+        const stopListening = () => {
           if (turnRef.current !== turn) return
+          clearRecognitionTimeout()
           if (citizenJourney) {
             // Some mobile engines never send an end event after stop.
             recognitionTimeoutRef.current = window.setTimeout(() => {
@@ -343,11 +369,17 @@ export function ConversationalApplication({
             recognition.cancel()
             recoverFromSilence()
           }
-        }, 20000)
+        }
+        recognitionTimeoutRef.current = window.setTimeout(stopListening, identifier ? Math.max(1000, 20000 - elapsed) : 20000)
+        if (citizenJourney && !identifierPrefixRef.current) silenceTimeoutRef.current = window.setTimeout(stopListening, Math.max(1000, 10000 - elapsed))
       },
       onResult: (event) => {
         if (turnRef.current !== turn || sessionRef.current.currentQuestionId !== questionId) return
         setTextDraft(event.transcript)
+        if (event.transcript.trim() && silenceTimeoutRef.current !== null) {
+          window.clearTimeout(silenceTimeoutRef.current)
+          silenceTimeoutRef.current = null
+        }
         if (!event.isFinal) {
           if (event.transcript.trim() && listeningHintRef.current !== null) {
             window.clearTimeout(listeningHintRef.current)
@@ -356,17 +388,40 @@ export function ConversationalApplication({
           setStatus(sessionCopy[language].statusListening)
           return
         }
-        const answer = event.transcript.trim()
+        let answer = event.transcript.trim()
         if (!answer) {
           setStatus(sessionCopy[language].statusEmpty)
           return
         }
+        let alternatives = event.alternatives
+        if (identifier) {
+          lastFinal = answer
+          const direct = [answer, ...alternatives].some((value) => normalizeIdentifier(value) !== null)
+          if (!direct) {
+            const prefix = identifierPrefixRef.current
+            const segment = explicitIdentifierDigits(answer)
+            const joined = prefix && segment ? prefix + segment : ''
+            if (joined && normalizeIdentifier(joined)) {
+              answer = joined
+              alternatives = alternatives.flatMap((value) => {
+                const digits = explicitIdentifierDigits(value)
+                return digits ? [prefix + digits] : []
+              })
+            } else {
+              setTextDraft(prefix && segment ? prefix + segment : answer)
+              setStatus(language === 'te-IN' ? 'మిగిలిన అంకెలు చెప్పండి లేదా మొత్తం నంబర్ మళ్లీ చెప్పండి.' : 'Say the remaining digits or repeat the full number.')
+              return
+            }
+          }
+        }
+        silenceRepromptRef.current = null
+        identifierPrefixRef.current = ''
         clearRecognitionTimeout()
         recognition.cancel()
         setListening(false)
         setPlaybackFailed(false)
         setStatus(sessionCopy[language].statusProcessing)
-        const next = submitSessionAnswer(sessionRef.current, answer, 'voice', { alternatives: event.alternatives })
+        const next = submitSessionAnswer(sessionRef.current, answer, 'voice', { alternatives })
         sessionRef.current = next
         setSession(next)
         const answerState = next.fieldStates[questionId]
@@ -424,7 +479,7 @@ export function ConversationalApplication({
           else setStatus(sessionCopy[language].statusNoFinalResult)
         }
       },
-    })
+    }, identifier)
     if (result.status === 'unsupported') {
       clearRecognitionTimeout()
       setListening(false)
@@ -1061,6 +1116,7 @@ export function ConversationalApplication({
                   {(currentField.required === 'optional' || currentField.skippable === 'yes') && <button type="button" className="button button-secondary" onClick={skipQuestion}>{copy.skipOptional}</button>}
                   <button type="button" className="button button-quiet" onClick={endSession}>{copy.endSession}</button>
                 </div>
+                {citizenJourney && mode === 'voice' && !manualAnswer && (currentField.documentField === 'pinCode' || currentField.documentField === 'rationCardNumber') && textDraft && <p aria-live="polite">{copy.heard}: <bdi>{textDraft}</bdi></p>}
                 {!citizenJourney && <p>{copy.startHint}</p>}
                 <p className="conversation-status" role="status" aria-live="polite">{status}</p>
                 {(!citizenJourney || !recognition.isAvailable()) && <p>{recognition.isAvailable() ? copy.recognitionAvailable : copy.statusUnsupportedRecognition}</p>}
