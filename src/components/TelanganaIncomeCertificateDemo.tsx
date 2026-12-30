@@ -56,6 +56,7 @@ const pageCopy = {
     noIncluded: 'No confirmed values have candidate positions to display.',
     noOmitted: 'No additional unmapped fields are present.',
     generate: 'Generate PDF',
+    hostedTemplateUnavailable: 'The original form could not be loaded or verified. Your answers are retained in this session. Please retry PDF generation.',
     answerCopy: 'The official form was unavailable or could not be verified. Your answers are ready as a printable copy. This copy cannot be submitted.',
     optionalForm: 'Optional: use a saved blank original instead',
     draftTitle: 'Your income certificate draft',
@@ -108,6 +109,7 @@ const pageCopy = {
     noIncluded: 'చూపించడానికి వివరాలు లేవు.',
     noOmitted: 'అన్ని వివరాలు చేర్చాం.',
     generate: 'PDF సృష్టించండి',
+    hostedTemplateUnavailable: 'అసలు ఫారమ్‌ను తెరవలేకపోయాము లేదా ధృవీకరించలేకపోయాము. మీ సమాధానాలు ఈ సెషన్‌లో ఉన్నాయి. PDF సృష్టిని మళ్లీ ప్రయత్నించండి.',
     answerCopy: 'అసలు ఫారమ్ అందుబాటులో లేదు లేదా ధృవీకరణ కాలేదు. మీ సమాధానాల కాపీ సిద్ధంగా ఉంది. దీన్ని ముద్రించుకోవచ్చు. ప్రభుత్వానికి సమర్పించలేరు.',
     optionalForm: 'అసలు ఖాళీ ఫారమ్ మీ దగ్గర ఉంటే వాడండి (ఐచ్ఛికం)',
     draftTitle: 'మీ ఆదాయ ధ్రువపత్రం నమూనా',
@@ -289,9 +291,10 @@ export function TelanganaIncomeCertificateDemo({
       let verifiedSource = source
       if (!verifiedSource) {
         const controller = new AbortController()
-        const timeout = window.setTimeout(() => controller.abort(), 4500)
+        const hosted = import.meta.env.VITE_TELANGANA_USE_HOSTED_FORM === 'true'
+        const timeout = window.setTimeout(() => controller.abort(), hosted ? 12000 : 4500)
         try {
-          const sourceUrl = import.meta.env.VITE_TELANGANA_USE_HOSTED_FORM === 'true'
+          const sourceUrl = hosted
             ? '/forms/approved/telangana-income.pdf'
             : telanganaIncomeTemplate.sourceUrl
           const response = await fetch(sourceUrl, { mode: 'cors', credentials: 'omit', signal: controller.signal })
@@ -307,6 +310,11 @@ export function TelanganaIncomeCertificateDemo({
           if (request !== pdfRequest.current) return
           // Never render into unverified bytes. A local answer copy needs no template download.
           setSourceStatus('')
+          if (hosted) {
+            setPdfStatus('')
+            setPdfError(text.hostedTemplateUnavailable)
+            return
+          }
         } finally {
           window.clearTimeout(timeout)
         }
@@ -326,7 +334,10 @@ export function TelanganaIncomeCertificateDemo({
       setSourceFallback(!verifiedSource)
       setPdfStatus(verifiedSource ? text.ready : text.answerCopy)
     } catch (error) {
-      if (request === pdfRequest.current) setPdfError(`${text.generateError} ${error instanceof Error ? error.message : ''}`.trim())
+      if (request === pdfRequest.current) {
+        setPdfStatus('')
+        setPdfError(`${text.generateError} ${error instanceof Error ? error.message : ''}`.trim())
+      }
     } finally {
       if (request === pdfRequest.current) setPdfBusy(false)
     }
