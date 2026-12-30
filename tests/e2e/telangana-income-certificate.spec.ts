@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { PDFDocument } from 'pdf-lib'
 
 const sourcePdf = join(process.cwd(), 'local-forms', 'IncomeGeneralApplicationForm.pdf')
+const jsQrBundle = createRequire(import.meta.url).resolve('jsqr')
 
 type MockSpeechWindow = Window & {
   __incomeDemoSpeech: {
@@ -13,24 +15,54 @@ type MockSpeechWindow = Window & {
   }
 }
 
-async function enterDemo(page: Page, language: 'en-US' | 'te-IN' = 'en-US'): Promise<void> {
+async function mockSource(page: Page, mode: 'ok' | 'unavailable' | 'wrong' = 'ok'): Promise<void> {
+  await page.route('https://ccla.telangana.gov.in/pdf/downloadForms/**', async (route) => {
+    if (mode === 'unavailable') await route.abort()
+    else await route.fulfill({ path: mode === 'wrong' ? join(process.cwd(), 'tests', 'fixtures', 'synthetic-application.pdf') : sourcePdf, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/pdf' } })
+  })
+}
+
+async function enterDemo(page: Page, language: 'en-US' | 'te-IN' = 'en-US', mode: 'ok' | 'unavailable' | 'wrong' = 'ok'): Promise<void> {
+  await mockSource(page, mode)
   await page.goto('/dev/telangana-income-certificate-demo')
   await expect(page.getByRole('heading', { name: 'Telangana Income Certificate' })).toBeVisible()
   await page.getByRole('radio', { name: /Telangana Income Certificate/ }).check()
   await page.getByLabel('Conversation language').selectOption(language)
-  await page.getByLabel(language === 'en-US' ? 'Select the original Telangana PDF' : 'అసలు తెలంగాణ PDF‌ను ఎంచుకోండి').setInputFiles(sourcePdf)
-  await expect(page.getByText(language === 'en-US' ? 'Original source verified in this browser. It remains local.' : 'అసలు మూలాన్ని ఈ బ్రౌజర్‌లో ధృవీకరించాం. ఇది పరికరంలోనే ఉంటుంది.')).toBeVisible()
+  await expect(page.locator('input[type="file"]')).toHaveCount(0)
   await page.getByRole('checkbox', { name: language === 'en-US' ? /I will use fictional values only/ : /కల్పిత విలువలనే ఉపయోగిస్తాను/ }).check()
   await page.getByRole('button', { name: language === 'en-US' ? 'Continue to demonstration' : 'నమూనాకు కొనసాగండి' }).click()
 }
 
-async function enterPublicDemo(page: Page, language: 'en-US' | 'te-IN' = 'en-US'): Promise<void> {
+async function enterPublicDemo(page: Page, language: 'en-US' | 'te-IN' = 'en-US', mode: 'ok' | 'unavailable' | 'wrong' = 'ok'): Promise<void> {
+  await mockSource(page, mode)
   const telugu = language === 'te-IN'
-  await page.goto(`/telangana-income-certificate-demo?lang=${language}`)
+  await page.goto('/service-posters')
+  await page.locator('.poster-controls select').nth(0).selectOption('telangana-income-certificate-demo')
+  await page.locator('.poster-controls select').nth(1).selectOption(language)
+  const destination = page.locator('.poster-destination a')
+  await expect(destination).toHaveAttribute('href', new RegExp(`/telangana-income-certificate-demo\\?lang=${language}$`))
+  const expectedDestination = await destination.getAttribute('href')
+  await page.addScriptTag({ path: jsQrBundle })
+  const scannedDestination = await page.locator('.poster-qr-frame img').evaluate(async (element) => {
+    if (!(element instanceof HTMLImageElement)) throw new Error('QR image is missing.')
+    await element.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = element.naturalWidth
+    canvas.height = element.naturalHeight
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('QR canvas is unavailable.')
+    context.drawImage(element, 0, 0)
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
+    const decoder = (window as Window & { jsQR?: (data: Uint8ClampedArray, width: number, height: number) => { data: string } | null }).jsQR
+    if (!decoder) throw new Error('QR decoder is unavailable.')
+    return decoder(pixels.data, canvas.width, canvas.height)?.data
+  })
+  expect(scannedDestination).toBe(expectedDestination)
+  if (!scannedDestination) throw new Error('The poster QR could not be decoded.')
+  await page.goto(scannedDestination)
   await expect(page.getByRole('heading', { name: telugu ? 'తెలంగాణ ఆదాయ ధ్రువపత్రం' : 'Telangana Income Certificate' })).toBeVisible()
   await page.getByLabel(telugu ? 'సంభాషణ భాష' : 'Conversation language').selectOption(language)
-  await page.getByLabel(telugu ? 'అసలు తెలంగాణ PDF‌ను ఎంచుకోండి' : 'Select the original Telangana PDF').setInputFiles(sourcePdf)
-  await expect(page.getByText(telugu ? 'అసలు మూలాన్ని ఈ బ్రౌజర్‌లో ధృవీకరించాం. ఇది పరికరంలోనే ఉంటుంది.' : 'Original source verified in this browser. It remains local.')).toBeVisible()
+  await expect(page.locator('input[type="file"]')).toHaveCount(0)
   await page.getByRole('checkbox', { name: telugu ? /కల్పిత విలువలనే ఉపయోగిస్తాను/ : /I will use fictional values only/ }).check()
   await page.getByRole('button', { name: telugu ? 'నమూనాకు కొనసాగండి' : 'Continue to demonstration' }).click()
 }
@@ -117,11 +149,23 @@ async function confirmAndDownload(page: Page, language: 'en-US' | 'te-IN' = 'en-
   await page.getByRole('button', { name: telugu ? 'సమీక్షించిన కల్పిత సమాధానాలను నిర్ధారించండి' : 'Confirm reviewed fictional answers' }).click()
   const output = page.getByRole('region', { name: telugu ? 'వాటర్‌మార్క్ అసలు ఫారమ్ నమూనా' : 'Watermarked original-form demonstration' })
   await expect(output).toBeVisible()
+  await expect(page.locator('.session-metrics')).toHaveCount(0)
+  await expect(page.getByLabel(telugu ? 'అసలు తెలంగాణ PDF‌ను ఎంచుకోండి' : 'Select the original Telangana PDF')).toHaveCount(0)
   await expect(output).toContainText(telugu ? 'రేషన్ కార్డు రకం' : 'Ration card type')
   await expect(output).toContainText(telugu ? 'ఇతర ఆదాయ వనరు వివరాలు' : 'Other income source description')
   await output.getByRole('checkbox').check()
   await output.getByRole('button', { name: telugu ? 'వాటర్‌మార్క్ నమూనా PDF సృష్టించండి' : 'Generate watermarked demonstration PDF' }).click()
-  await expect(output.locator('p[aria-live="polite"]')).toContainText(telugu ? 'వాటర్‌మార్క్ నమూనా PDF సిద్ధంగా ఉంది' : 'Watermarked demonstration PDF is ready', { timeout: 30_000 })
+  const sourceInput = page.getByLabel(telugu ? 'అసలు తెలంగాణ PDF‌ను ఎంచుకోండి' : 'Select the original Telangana PDF')
+  await expect.poll(async () => await sourceInput.count() || await output.getByRole('link', { name: telugu ? 'PDF డౌన్‌లోడ్ చేయండి' : 'Download PDF' }).count(), { timeout: 30_000 }).toBeGreaterThan(0)
+  if (await sourceInput.count()) {
+    await sourceInput.setInputFiles(join(process.cwd(), 'tests', 'fixtures', 'synthetic-application.pdf'))
+    await expect(output).toContainText(telugu ? 'ఎంచుకున్న PDF ఆశించిన అసలు ఫారమ్ కాదు' : 'The selected PDF is not the expected original form.')
+    await expect(output.getByRole('button', { name: telugu ? 'వాటర్‌మార్క్ నమూనా PDF సృష్టించండి' : 'Generate watermarked demonstration PDF' })).toBeDisabled()
+    await sourceInput.setInputFiles(sourcePdf)
+    await expect(output).toContainText(telugu ? 'అసలు మూలాన్ని ఈ బ్రౌజర్‌లో ధృవీకరించాం' : 'Original source verified in this browser.')
+    await output.getByRole('button', { name: telugu ? 'వాటర్‌మార్క్ నమూనా PDF సృష్టించండి' : 'Generate watermarked demonstration PDF' }).click()
+  }
+  await expect(output.getByText(telugu ? /వాటర్‌మార్క్ నమూనా PDF సిద్ధంగా ఉంది/ : /Watermarked demonstration PDF is ready/)).toBeVisible({ timeout: 30_000 })
   await expect(output.getByRole('link', { name: telugu ? 'PDF డౌన్‌లోడ్ చేయండి' : 'Download PDF' })).toBeVisible()
   const downloadPromise = page.waitForEvent('download')
   await output.getByRole('link', { name: telugu ? 'PDF డౌన్‌లోడ్ చేయండి' : 'Download PDF' }).click()
@@ -147,17 +191,25 @@ async function confirmAndDownload(page: Page, language: 'en-US' | 'te-IN' = 'en-
 test('OCR-assisted journey associates a fictional document with the declaring parent and generates the clean original PDF', async ({ page }) => {
   test.setTimeout(300_000)
   test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
-  await enterDemo(page)
-  await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enterPublicDemo(page)
+  await page.getByRole('button', { name: 'Scan supporting document' }).click()
   await expect(page.getByRole('heading', { name: 'Scan or upload a sample document' })).toBeVisible()
+  await expect(page.locator('.public-document-primary-sample')).not.toBeVisible()
+  await expect(page.locator('details.public-ocr-diagnostics')).not.toHaveAttribute('open')
+  await expect(page.locator('.public-document-active-languages')).toHaveCount(0)
+  await page.getByText('Demonstration / testing cards').click()
   await page.locator('.public-document-primary-sample').getByRole('button', { name: 'Use this sample' }).click()
   const extract = page.getByRole('button', { name: 'Extract and review fields' })
   await expect(extract).toBeDisabled()
   await page.getByRole('radio', { name: /The declaring parent/ }).check()
+  await page.getByRole('radio', { name: 'Fictional practice information card' }).check()
   await extract.click()
   await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 240_000 })
+  await expect.poll(() => page.getByRole('heading', { name: 'Review extracted information' }).evaluate((element) => element.getBoundingClientRect().top)).toBeLessThan(844)
   await page.getByRole('button', { name: 'Accept reviewed information and continue' }).click()
   await expect(page.locator('.current-question h2')).toBeVisible()
+  await expect.poll(() => page.locator('.current-question h2').evaluate((element) => element.getBoundingClientRect().top)).toBeLessThan(844)
   expect((await page.locator('.current-question h2').innerText()).toLowerCase()).not.toContain('gender')
   expect((await page.locator('.current-question h2').innerText()).toLowerCase()).not.toContain('date of birth')
 
@@ -175,11 +227,14 @@ test('OCR-assisted journey associates a fictional document with the declaring pa
 })
 
 test('beneficiary document OCR is not assigned to the declaring parent', async ({ page }) => {
+  test.setTimeout(300_000)
   test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
   await enterDemo(page)
-  await page.getByRole('button', { name: 'Scan or upload a sample document' }).click()
+  await page.getByRole('button', { name: 'Scan supporting document' }).click()
+  await page.getByText('Demonstration / testing cards').click()
   await page.locator('.public-document-primary-sample').getByRole('button', { name: 'Use this sample' }).click()
   await page.getByRole('radio', { name: /The named beneficiary/ }).check()
+  await page.getByRole('radio', { name: 'Fictional practice information card' }).check()
   await page.getByRole('button', { name: 'Extract and review fields' }).click()
   await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 240_000 })
   await expect(page.locator('p.public-document-status')).toContainText('Text found, but no supported details matched.')
@@ -188,14 +243,21 @@ test('beneficiary document OCR is not assigned to the declaring parent', async (
 })
 
 test('text-only mobile journey skips optional questions and omits unanswered or unmapped fields', async ({ page }) => {
+  test.setTimeout(180_000)
   test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
   await page.setViewportSize({ width: 390, height: 844 })
-  await enterDemo(page)
+  await enterDemo(page, 'en-US', 'wrong')
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await page.getByRole('button', { name: 'Type answers' }).click()
   await page.getByRole('button', { name: 'Skip optional question' }).click()
   await page.getByRole('button', { name: 'Skip optional question' }).click()
+  await answerCurrentTextQuestion(page, 'zero')
+  const nextQuestion = await page.locator('.current-question h2').innerText()
+  await page.getByRole('button', { name: 'Back to start options' }).click()
+  await page.getByRole('button', { name: 'Type answers' }).click()
+  await expect(page.locator('.current-question h2')).toHaveText(nextQuestion)
   await completeTextQuestions(page, 'zero')
+  await expect(page.getByLabel('Locality or landmark')).toHaveValue('Fictional locality')
   await expect(page.locator('.current-question h2')).toHaveCount(0)
   await expect(page.getByLabel('Calculated total of income categories')).toHaveValue('0')
   await expect(page.getByLabel('Annual income in figures')).toHaveValue('0')
@@ -242,13 +304,14 @@ test('public fictional preview supports mobile PDF preview, overflow correction,
 
   await page.getByRole('button', { name: 'Reset sample' }).click()
   await expect(page.getByRole('heading', { name: 'Telangana Income Certificate' })).toBeVisible()
-  await expect(page.getByLabel('Select the original Telangana PDF')).toBeVisible()
+  await expect(page.getByLabel('Select the original Telangana PDF')).toHaveCount(0)
   await expect(page.getByRole('checkbox', { name: /I will use fictional values only/ })).not.toBeChecked()
   await expect(page.getByRole('button', { name: 'Continue to demonstration' })).toBeDisabled()
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })
 
 test('voice-only journey completes with browser recognition and no document scan', async ({ page }) => {
+  test.setTimeout(180_000)
   test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
   await page.addInitScript(() => {
     type RecognitionResult = Event & { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }
@@ -310,7 +373,8 @@ test('voice-only journey completes with browser recognition and no document scan
     Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synthesis })
   })
 
-  await enterDemo(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enterPublicDemo(page, 'en-US', 'unavailable')
   await page.getByRole('button', { name: 'Start voice conversation' }).click()
   for (let count = 0; count < 40; count++) {
     const question = page.locator('.current-question h2')
@@ -331,6 +395,7 @@ test('voice-only journey completes with browser recognition and no document scan
 })
 
 test('Telugu voice-only journey uses localized answers and retains the watermarked original PDF', async ({ page }) => {
+  test.setTimeout(180_000)
   test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
   await page.addInitScript(() => {
     type RecognitionResult = Event & { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }
@@ -417,6 +482,7 @@ test('Telugu voice-only journey uses localized answers and retains the watermark
 })
 
 test('income validation rejects invalid currency and PDF generation refuses overflowing text', async ({ page }) => {
+  test.setTimeout(180_000)
   test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
   await enterDemo(page)
   await page.getByRole('button', { name: 'Type answers' }).click()

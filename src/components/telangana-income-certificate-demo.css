@@ -2,6 +2,16 @@
   color: var(--ink);
 }
 
+.telangana-income-demo .public-application-entry,
+.telangana-income-demo .citizen-document-stage,
+.telangana-income-demo .current-question,
+.telangana-income-demo .conversation-heading,
+.telangana-income-demo .public-document-review,
+.income-demo-output,
+.income-demo-output .income-demo-card {
+  scroll-margin-top: 6rem;
+}
+
 .telangana-income-demo .page-heading {
   max-width: 52rem;
 }

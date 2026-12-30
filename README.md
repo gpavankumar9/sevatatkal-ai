@@ -4,13 +4,13 @@
 
 **Simplifying paperwork. Empowering every citizen.**
 
-SevaTatkal AI is an independent Social Good prototype, positioned around accessible public services through QR, voice and document intelligence. The public experience offers one fictional, multilingual demo with optional browser-local OCR, voice and text, plus safe QR entry links and printable service posters generated in the browser. OCR suggestions enter the shared session only after an explicit review; no real government application is enabled.
+SevaTatkal AI is an independent Social Good prototype, positioned around accessible public services through QR, voice and document intelligence. Its fictional demos offer optional browser-local OCR, voice and text, plus QR entry links and printable service posters generated in the browser. OCR suggestions enter the shared session only after an explicit review; no real government application is enabled.
 
 The project is not affiliated with any government authority. It does not determine eligibility, submit government applications, or promise expedited approval. The enterprise-style design system is retained.
 
 ## Forms and languages
 
-The registry covers Telangana Income Certificate, Bihar Social Security Pension and Massachusetts SNAP for Seniors. **All real-form guided workflows remain unavailable** pending source, requirement, mapping and visual verification. `/apply/demo` is the public fictional sample. `/dev/telangana-demo` is a separate consent-gated fictional development/evaluation walk-through; it produces only a synthetic fictional summary PDF, never a government form. Source-PDF verification and calibration remain in `/dev/readiness`.
+The registry covers Telangana Income Certificate, Bihar Social Security Pension and Massachusetts SNAP for Seniors. **All real-form guided workflows remain unavailable** pending source, requirement, mapping and visual verification. `/apply/demo` is the public fictional sample. `/telangana-income-certificate-demo` is a fictional-only, watermarked preview using pending candidate placements, not a government application. `/dev/telangana-demo` produces a separate synthetic fictional summary PDF. Source-PDF calibration remains in `/dev/readiness`.
 
 The sample conversation supports English (`en-US`), Telugu (`te-IN`) and Hindi (`hi-IN`). Conversation language is separate from document output language; the fictional demo's output language is fixed to English. Its age value is calculated from date of birth and shown read-only.
 
@@ -48,6 +48,7 @@ Posters use the current trusted app origin by default. Localhost posters display
 - `/forms` and `/forms/:id` - form library and availability
 - `/apply/demo` - fictional sample with optional document scan, voice or text; other IDs are gated or unavailable
 - `/start/:serviceId` - allowlisted QR entry; government services remain information-only
+- `/telangana-income-certificate-demo` - QR-accessible fictional-only Telangana preview
 - `/service-posters` - local QR generation and printable A4 service posters
 - `/review`, `/complete`, `/help`, `/about`, `/privacy`
 - `/dev/readiness` - developer speech/PDF diagnostics and Telangana mapping lab
@@ -58,7 +59,7 @@ The developer diagnostics remain separate from public session data. The public d
 
 ## Telangana readiness
 
-The 21 existing coordinate proposals were preserved without coordinate changes and are all marked pending independent review. The consent-gated fictional journey reuses OCR, session, income reconciliation and review components, then generates a synthetic values summary without loading or filling the government PDF. Source-PDF checks and calibration remain available only in `/dev/readiness`. The two opening-name roles, multiline ward/village region, ration-card semantics, other-income description, total-income placement, required/conditional fields, declaration/signature boundaries and Telugu output still require human review. See [the reviewer checklist](docs/forms/telangana-income-certificate.md), [Increment 2C.2 validation](docs/increment-2c2-validation.md), and [Increment 2C.2.2 validation](docs/increment-2c2-2-validation.md).
+The public preview asks for fictional data only and never submits an application. Scanning is optional; OCR and explicit document-owner selection precede review, and names are not inferred. At generation the browser attempts to retrieve and verify the configured official PDF by checksum and structure. If retrieval fails (including CORS) or verification fails, the user selects the original locally. The source is not bundled because redistribution permission is unconfirmed. Candidate placements, omissions and the watermark remain visible, and real sensitive-document processing is not enabled. The opening-name roles, multiline ward/village region, ration-card semantics, other-income description, total-income placement, required/conditional fields, declaration/signature boundaries and Telugu output still require human review. See [the reviewer checklist](docs/forms/telangana-income-certificate.md).
 
 ## Roadmap
 

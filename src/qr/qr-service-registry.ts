@@ -49,17 +49,17 @@ const telanganaIncomeCertificateDemoService: QrService = {
   posterInstructions: {
     'en-US': [
       'Scan with your phone camera and choose English or Telugu.',
-      'Download the original PDF from the official source link, then select that local file.',
+      'Choose a fictional document scan or voice conversation; scanning is optional.',
       'Use fictional data only; review omissions and the watermark before downloading.',
     ],
     'te-IN': [
       'ఫోన్ కెమెరాతో స్కాన్ చేసి ఇంగ్లీష్ లేదా తెలుగు ఎంచుకోండి.',
-      'అధికారిక మూల లింక్‌ నుంచి అసలు PDF‌ను డౌన్‌లోడ్ చేసి, పరికరంలోని ఫైల్‌ను ఎంచుకోండి.',
+      'కల్పిత పత్ర స్కాన్ లేదా వాయిస్ సంభాషణను ఎంచుకోండి; స్కానింగ్ ఐచ్ఛికం.',
       'కల్పిత సమాచారమే వాడండి; డౌన్‌లోడ్‌కు ముందు వదిలిన ఫీల్డ్‌లు, వాటర్‌మార్క్ చూడండి.',
     ],
     'hi-IN': [
       'फोन कैमरे से स्कैन करें और अंग्रेज़ी या तेलुगु चुनें।',
-      'आधिकारिक स्रोत लिंक से मूल PDF डाउनलोड करें, फिर डिवाइस की फ़ाइल चुनें।',
+      'काल्पनिक दस्तावेज़ स्कैन या आवाज़ से बातचीत चुनें; स्कैन वैकल्पिक है।',
       'केवल काल्पनिक जानकारी उपयोग करें; डाउनलोड से पहले छोड़े गए फ़ील्ड और वॉटरमार्क देखें।',
     ],
   },

@@ -92,6 +92,7 @@ export function ConversationalApplication({
   reviewNotice,
   onConfirmationChange,
   onReset,
+  citizenJourney = false,
 }: {
   conversationLanguage: InterfaceLanguage
   registerLanguageUpdater: (updater: ((language: InterfaceLanguage) => void) | null) => void
@@ -106,6 +107,7 @@ export function ConversationalApplication({
   reviewNotice?: LocalizedText
   onConfirmationChange?: (confirmation: ApplicationConfirmation | null) => void
   onReset?: () => void
+  citizenJourney?: boolean
 }) {
   const initialLanguage = template.interactionLanguages.includes(conversationLanguage)
     ? conversationLanguage
@@ -154,6 +156,18 @@ export function ConversationalApplication({
   const turnRef = useRef(0)
   const recognitionTimeoutRef = useRef<number | null>(null)
   const transitionTimeoutRef = useRef<number | null>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const questionRef = useRef<HTMLDivElement>(null)
+  const conversationHeaderRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (citizenJourney && session.phase !== 'confirmed') {
+      const target = flow === 'conversation'
+        ? session.phase === 'review' ? conversationHeaderRef.current : questionRef.current
+        : stageRef.current
+      target?.scrollIntoView({ block: 'start', behavior: 'auto' })
+    }
+  }, [citizenJourney, flow, session.phase, session.currentQuestionId])
 
   const copy = sessionCopy[session.conversationLanguage]
   const visibleWorkflowLabel = workflowLabel?.[session.conversationLanguage] ?? copy.demoTitle
@@ -518,6 +532,16 @@ export function ConversationalApplication({
     onConfirmationChange?.(null)
   }
 
+  function returnToOptions() {
+    turnRef.current++
+    clearRecognitionTimeout()
+    recognition.cancel()
+    stopQuestionPlayback()
+    setListening(false)
+    setActive(false)
+    setFlow('entry')
+  }
+
   function continueWithoutDocument() {
     turnRef.current++
     setFlow('conversation')
@@ -781,13 +805,14 @@ export function ConversationalApplication({
 
   if (flow === 'entry') {
     return (
-      <div className="page-container simple-page public-application-entry">
+      <div ref={stageRef} className="page-container simple-page public-application-entry">
+        {citizenJourney && <p>{session.conversationLanguage === 'te-IN' ? 'దశ 2: ప్రారంభ విధానం' : 'Step 2: Choose how to begin'}</p>}
         <p className="section-kicker">{visibleWorkflowLabel}</p>
         <h1>{copy.startOptionsTitle}</h1>
         <p>{visibleWorkflowIntro}</p>
         <StatusMessage>{visibleWorkflowNotice}</StatusMessage>
         <div className="public-entry-options" role="group" aria-label={copy.startOptionsTitle}>
-          <button type="button" className="button button-primary" onClick={openDocumentFlow}>{copy.scanDocumentOption}</button>
+          <button type="button" className="button button-primary" onClick={openDocumentFlow}>{citizenJourney ? (session.conversationLanguage === 'te-IN' ? 'సహాయక పత్రాన్ని స్కాన్ చేయండి' : 'Scan supporting document') : copy.scanDocumentOption}</button>
           <button type="button" className="button button-secondary" onClick={startConversation}>{copy.voiceOption}</button>
           <button type="button" className="button button-secondary" onClick={startTextAnswers}>{copy.textOption}</button>
         </div>
@@ -797,7 +822,9 @@ export function ConversationalApplication({
 
   if (flow === 'document') {
     return (
-      <div className="page-container">
+      <div ref={stageRef} className="page-container citizen-document-stage">
+        {citizenJourney && <p>{session.conversationLanguage === 'te-IN' ? 'దశ 3: పత్రాన్ని స్కాన్ చేసి సమీక్షించండి' : 'Step 3: Scan and review the document'}</p>}
+        {citizenJourney && <button type="button" className="button button-quiet" onClick={returnToOptions}>{session.conversationLanguage === 'te-IN' ? 'ప్రారంభ ఎంపికలకు తిరిగి వెళ్లండి' : 'Back to start options'}</button>}
         <p>{copy.resetPrivacyNotice}</p>
         <button type="button" className="button button-quiet" onClick={resetSession}>{copy.resetSession}</button>
         <DocumentCapture
@@ -816,7 +843,7 @@ export function ConversationalApplication({
   }
 
   return (
-    <div className="page-container experience-layout conversation-layout">
+    <div ref={stageRef} className="page-container experience-layout conversation-layout">
       <aside className="experience-aside">
         <p>{visibleWorkflowLabel}</p>
         <h2>{session.template.title[session.conversationLanguage]}</h2>
@@ -825,7 +852,10 @@ export function ConversationalApplication({
         <small>{visibleDocumentLanguageNote}</small>
       </aside>
       <section className="question-panel conversation-panel" aria-labelledby="conversation-title">
-        <header className="conversation-heading">
+        <header ref={conversationHeaderRef} className="conversation-heading">
+          {citizenJourney && <p>{session.conversationLanguage === 'te-IN'
+            ? session.phase === 'review' || session.phase === 'confirmed' ? 'దశ 4: సమాధానాలను సమీక్షించండి' : 'దశ 3: ప్రశ్నలకు సమాధానాలు'
+            : session.phase === 'review' || session.phase === 'confirmed' ? 'Step 4: Review answers' : 'Step 3: Answer questions'}</p>}
           <p className="section-kicker">{visibleWorkflowLabel}</p>
           <h1 id="conversation-title">{session.phase === 'review' ? copy.reviewTitle : session.phase === 'confirmed' ? copy.confirmedTitle : localizedText(session.template.title, session.conversationLanguage)}</h1>
           <p><strong>{copy.documentLanguage}:</strong> {languageNames[session.documentLanguage]}. {visibleDocumentLanguageNote}</p>
@@ -839,6 +869,7 @@ export function ConversationalApplication({
           <progress aria-label={copy.progress} max={Math.max(session.progress.total, 1)} value={session.progress.completed} />
         </div>
         <button type="button" className="button button-quiet" onClick={resetSession}>{copy.resetSession}</button>
+        {citizenJourney && session.phase !== 'confirmed' && <button type="button" className="button button-quiet" onClick={returnToOptions}>{session.conversationLanguage === 'te-IN' ? 'ప్రారంభ ఎంపికలకు తిరిగి వెళ్లండి' : 'Back to start options'}</button>}
         <button type="button" className="button button-secondary" onClick={openDocumentFlow}>{copy.scanAnotherDocument}</button>
 
         {session.phase === 'confirmed' ? (
@@ -864,7 +895,7 @@ export function ConversationalApplication({
                 ))}</dl>
               </section>
             ))}
-            <section className="session-metrics" aria-labelledby="session-metrics-title">
+            {!citizenJourney && <section className="session-metrics" aria-labelledby="session-metrics-title">
               <h2 id="session-metrics-title">{copy.metricsTitle}</h2>
               <dl>
                 <div><dt>{copy.metricsApplicable}</dt><dd>{session.progress.total}</dd></div>
@@ -875,7 +906,7 @@ export function ConversationalApplication({
                 <div><dt>{copy.metricsIssues}</dt><dd>{metrics.errorsOrConflictsDetected}</dd></div>
                 <div><dt>{copy.metricsDuration}</dt><dd>{metrics.completionSeconds?.toFixed(1) ?? '—'}</dd></div>
               </dl>
-            </section>
+            </section>}
             <button type="button" className="button button-secondary" onClick={reopenReview}>{copy.editAnswer}</button>
           </>
         ) : session.phase === 'review' ? (
@@ -940,7 +971,7 @@ export function ConversationalApplication({
         ) : (
           <>
             {currentField ? (
-              <div className="current-question" aria-current="step">
+              <div ref={questionRef} className="current-question" aria-current="step">
                 <p className="section-kicker">{visibleWorkflowLabel}</p>
                 <h2 lang={session.conversationLanguage}>{localizedText(currentField.question, session.conversationLanguage)}</h2>
                 <p lang={session.conversationLanguage}>{localizedText(currentField.help, session.conversationLanguage)}</p>

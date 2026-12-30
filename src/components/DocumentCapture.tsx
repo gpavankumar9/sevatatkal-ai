@@ -433,6 +433,8 @@ export function DocumentCapture({
   const manualLanguagesRef = useRef(false)
   const [file, setFile] = useState<File | null>(null)
   const [documentSubject, setDocumentSubject] = useState<DocumentSubject | null>(null)
+  const [documentType, setDocumentType] = useState<'practice-card' | 'practice-address' | null>(null)
+  const reviewRef = useRef<HTMLElement>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [imageInfo, setImageInfo] = useState<{ type: string; size: number; width: number; height: number } | null>(null)
   const [rotation, setRotation] = useState<ImageRotation>(0)
@@ -448,6 +450,10 @@ export function DocumentCapture({
   const [editedValues, setEditedValues] = useState<Record<string, string>>({})
   const [editedByUser, setEditedByUser] = useState<Record<string, boolean>>({})
   const [reviewError, setReviewError] = useState('')
+
+  useEffect(() => {
+    if (documentAssociation && mapping) reviewRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' })
+  }, [documentAssociation, mapping])
 
   function revokePreviewUrl(url: string | null) {
     if (url) URL.revokeObjectURL(url)
@@ -525,6 +531,7 @@ export function DocumentCapture({
     setPreviewUrl(null)
     setFile(null)
     setDocumentSubject(null)
+    setDocumentType(null)
     setImageInfo(null)
     setResult(null)
     setMapping(null)
@@ -641,6 +648,10 @@ export function DocumentCapture({
     }
     if (documentAssociation && !documentSubject) {
       setStatus(documentAssociation[language]?.required ?? text.errorGeneric)
+      return
+    }
+    if (documentAssociation && !documentType) {
+      setStatus(language === 'te-IN' ? 'ముందుగా కల్పిత పత్ర రకాన్ని ఎంచుకోండి.' : 'Choose a fictional document type first.')
       return
     }
     if (!languages.length) {
@@ -916,7 +927,21 @@ export function DocumentCapture({
           }} />
         </div>
         {documentAssociation?.[language] && (
-          <fieldset className="public-document-association" aria-describedby="public-document-association-note">
+          <fieldset className="public-document-association" disabled={busy}>
+            <legend>{language === 'te-IN' ? 'కల్పిత పత్ర రకాన్ని ఎంచుకోండి' : 'Choose a fictional document type'}</legend>
+            <label>
+              <input type="radio" name="document-type" checked={documentType === 'practice-card'} onChange={() => { setDocumentType('practice-card'); setResult(null); setMapping(null); setSelection({}) }} />
+              {language === 'te-IN' ? 'కల్పిత సమాచార కార్డు' : 'Fictional practice information card'}
+            </label>
+            <label>
+              <input type="radio" name="document-type" checked={documentType === 'practice-address'} onChange={() => { setDocumentType('practice-address'); setResult(null); setMapping(null); setSelection({}) }} />
+              {language === 'te-IN' ? 'కల్పిత చిరునామా సమాచార షీట్' : 'Fictional practice address information sheet'}
+            </label>
+            <p>{language === 'te-IN' ? 'నిజమైన పత్ర రకాలు ధృవీకరించబడలేదు; కల్పిత సమాచారాన్ని మాత్రమే ఉపయోగించండి.' : 'Real document types are not verified; use fictional information only.'}</p>
+          </fieldset>
+        )}
+        {documentAssociation?.[language] && (
+          <fieldset className="public-document-association" aria-describedby="public-document-association-note" disabled={busy}>
             <legend>{documentAssociation[language].prompt}</legend>
             <label>
               <input type="radio" name="document-subject" value="declaring-parent" checked={documentSubject === 'declaring-parent'} onChange={(event) => chooseDocumentSubject(event.currentTarget.value)} />
@@ -934,6 +959,8 @@ export function DocumentCapture({
           </fieldset>
         )}
         {primarySample && (
+          <details open={!documentAssociation}>
+            <summary>{language === 'te-IN' ? 'నమూనా / పరీక్ష కార్డులు' : language === 'hi-IN' ? 'प्रदर्शन / परीक्षण कार्ड' : 'Demonstration / testing cards'}</summary>
           <div className="public-document-primary-sample">
             <h3>{text.sampleLabel}</h3>
             <ul className="public-document-samples">
@@ -950,6 +977,7 @@ export function DocumentCapture({
               </li>
             </ul>
           </div>
+          </details>
         )}
         <details className="diagnostic-card public-document-advanced">
           <summary>{text.advanced}</summary>
@@ -990,7 +1018,7 @@ export function DocumentCapture({
             <div className="public-document-preview">
               <img src={previewUrl} alt={text.accessibilityImage} style={{ transform: `rotate(${rotation}deg)` }} onError={failPreview} />
             </div>
-            {imageInfo && <p>{text.diagnosticImage}: {imageInfo.type} · {imageInfo.size.toLocaleString(language)} bytes · {imageInfo.width} × {imageInfo.height}</p>}
+            {!documentAssociation && imageInfo && <p>{text.diagnosticImage}: {imageInfo.type} · {imageInfo.size.toLocaleString(language)} bytes · {imageInfo.width} × {imageInfo.height}</p>}
             <p>{text.retakeHint}</p>
             <label>{text.rotate}
               <select aria-label={text.rotate} value={rotation} disabled={busy} onChange={(event) => {
@@ -1010,11 +1038,11 @@ export function DocumentCapture({
 
       <section className="diagnostic-card" aria-labelledby="public-document-extract-title">
         <h2 id="public-document-extract-title">{text.extract}</h2>
-        <p className="public-document-active-languages">{text.activeLanguages}: <bdi>{languages.join(' + ') || text.noValue}</bdi></p>
+        {!documentAssociation && <p className="public-document-active-languages">{text.activeLanguages}: <bdi>{languages.join(' + ') || text.noValue}</bdi></p>}
         <div className="public-document-actions">
-          <button type="button" className="button button-primary" disabled={busy || !file || !languages.length || Boolean(documentAssociation && !documentSubject)} onClick={() => void extract()}>{text.extract}</button>
+          <button type="button" className="button button-primary" disabled={busy || !file || !languages.length || Boolean(documentAssociation && (!documentSubject || !documentType))} onClick={() => void extract()}>{text.extract}</button>
           <button type="button" className="button button-secondary" disabled={!busy} onClick={() => void cancelExtraction()}>{text.cancel}</button>
-          <button type="button" className="button button-secondary" disabled={busy || !file || Boolean(documentAssociation && !documentSubject)} onClick={() => void extract()}>{text.retry}</button>
+          <button type="button" className="button button-secondary" disabled={busy || !file || Boolean(documentAssociation && (!documentSubject || !documentType))} onClick={() => void extract()}>{text.retry}</button>
         </div>
         <div className="public-document-status" aria-busy={busy}>
           <p role="status" aria-live="polite">{status}</p>
@@ -1042,7 +1070,7 @@ export function DocumentCapture({
       </details>
 
       {mapping && result?.status === 'success' && (
-        <section className="diagnostic-card public-document-review" aria-labelledby="public-document-review-title">
+        <section ref={reviewRef} className="diagnostic-card public-document-review" aria-labelledby="public-document-review-title">
           <h2 id="public-document-review-title">{text.resultTitle}</h2>
           <p>{text.resultIntro}</p>
           <dl className="public-document-counts">

@@ -74,7 +74,7 @@ test('production routes load directly and every developer diagnostic stays close
 
   const privacy = await page.goto('/privacy')
   expect(privacy?.status()).toBe(200)
-  await expect(page.getByText(/The Telangana preview checks a PDF you select locally; that PDF is not uploaded or bundled/)).toBeVisible()
+  await expect(page.getByText(/If retrieval fails, it checks the PDF you select locally; that file is not uploaded or bundled/)).toBeVisible()
   await expect(page.getByText(/No government application is submitted/)).toBeVisible()
 
   for (const [path, contentType] of [
@@ -103,7 +103,7 @@ test('production routes load directly and every developer diagnostic stays close
   expect(preview?.status()).toBe(200)
   await expect(page.locator('html')).toHaveAttribute('lang', 'te-IN')
   await expect(page.getByRole('heading', { name: 'తెలంగాణ ఆదాయ ధ్రువపత్రం' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'అధికారిక మూలం నుంచి అసలు PDF‌ను డౌన్‌లోడ్ చేయండి' })).toHaveAttribute('target', '_blank')
+  await expect(page.locator('input[type="file"]')).toHaveCount(0)
   await expect(page.getByText('ఇది ప్రభుత్వ సేవ కాదు; ఏదీ సమర్పించలేరు.')).toBeVisible()
 
   const missingRoute = await page.goto('/fictional-unknown-route')

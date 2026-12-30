@@ -4,7 +4,7 @@
 
 This increment adds the public fictional-only route `/telangana-income-certificate-demo` and a matching English/Telugu service-specific QR poster. It reuses the Increment 4B browser-local OCR, multilingual conversation, review, and watermarked PDF journey. It is not a government application, cannot submit anything, and keeps the original declaration and signature areas untouched.
 
-The original PDF is **not bundled**. Users follow the official source link from the preview, download the source themselves, and select that local file (typically from Downloads). The browser verifies the checksum and PDF structure locally; it does not upload the PDF. Use fictional applicant values only. The generated output remains watermarked `DEMONSTRATION DRAFT — NOT FOR SUBMISSION`, and unverified or unmapped fields are disclosed before generation.
+The original PDF is **not bundled**. At generation, the browser attempts to retrieve and verify it; if retrieval or verification fails, users download the original from the official source and select the local file (typically from Downloads). The browser verifies the checksum and PDF structure locally; it does not upload the selected PDF. Use fictional applicant values only. The generated output remains watermarked `DEMONSTRATION DRAFT — NOT FOR SUBMISSION`, and unverified or unmapped fields are disclosed before generation.
 
 Hosted `/dev/*` routes are unavailable regardless of build-time environment variables. Only the dedicated fictional preview is exposed as a service-specific public route. The three actual government service QR entries remain information-only. No AWS resources, backend, paid service, dependency, portal integration, government submission, or deployment was added.
 
@@ -26,12 +26,12 @@ Use the deployed HTTPS preview only after a separate deployment approval. Do not
 
 1. Scan the service-specific poster with the phone's native camera. Confirm the URL is HTTPS, the route opens directly, and the selected English or Telugu language is shown.
 2. Verify the fictional prototype notice and that no camera or microphone permission is requested merely by opening the QR.
-3. Open the official PDF source link, download the original file, return to the preview, and select the downloaded PDF from the device file picker (usually Downloads). Confirm the local verification status. Cancel the picker once and confirm the page remains usable; select the PDF again.
-4. Accept the fictional-only notice. Test both skipping OCR and selecting one of the fictional supporting samples. Confirm extraction stays in the browser, source-language information is visible, and extracted suggestions are reviewed before use.
+3. Choose a language and accept the fictional-only notice. Confirm no source PDF is requested at entry.
+4. Test both skipping OCR and selecting one of the fictional supporting samples from the collapsed demonstration section. Select its type and owner explicitly. Confirm extraction stays in the browser, source-language information is visible, and extracted suggestions are reviewed before use.
 5. Complete one run with text only and one with native Telugu/English voice where available. Confirm that only unanswered questions are asked, the active question stays visible, text remains a fallback, and language switching does not start speech or the microphone unexpectedly.
 6. Review and correct answers. Confirm that unmapped fields and all pending PDF candidate positions are disclosed before generation.
-7. Generate the watermarked PDF. Check the in-page preview, open action, and download. Verify the watermark, no grids/engineering boxes, no generated signatures, and no submission action. Try an overflowing fictional value and confirm generation is blocked; correct it and retry.
-8. Use **Reset sample**. Confirm the source file, consent, answers, preview, and generated object URL are cleared, then repeat source selection.
+7. Generate the watermarked PDF. If automatic source retrieval is unavailable, download the original from the displayed official link and select it locally; confirm verification. Check the preview and download, watermark, absence of engineering boxes and signatures, and absence of submission. Try an overflowing fictional value and confirm generation is blocked; correct it and retry.
+8. Use **Reset sample**. Confirm the source file, consent, answers, preview, and generated object URL are cleared, then repeat the journey.
 9. Repeat in portrait and landscape. Check keyboard navigation, visible focus, readable source instructions, no horizontal overflow, and Android back-navigation/reload behavior.
 
 ### Acceptance evidence to capture

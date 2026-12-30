@@ -134,16 +134,11 @@ test('Telangana Income Certificate poster targets the public fictional preview i
 
   const destination = await page.locator('.poster-destination a').textContent()
   expect(destination).toBe(new URL('/telangana-income-certificate-demo?lang=te-IN', page.url()).toString())
-  await expect(page.getByText('అధికారిక మూల లింక్‌ నుంచి అసలు PDF‌ను డౌన్‌లోడ్ చేసి, పరికరంలోని ఫైల్‌ను ఎంచుకోండి.')).toBeVisible()
+  await expect(page.getByText('కల్పిత పత్ర స్కాన్ లేదా వాయిస్ సంభాషణను ఎంచుకోండి; స్కానింగ్ ఐచ్ఛికం.')).toBeVisible()
 
   await page.goto(destination!)
   await expect(page.locator('html')).toHaveAttribute('lang', 'te-IN')
   await expect(page.getByRole('heading', { name: 'తెలంగాణ ఆదాయ ధ్రువపత్రం' })).toBeVisible()
   await expect(page.getByText('ఇది ప్రభుత్వ సేవ కాదు; ఏదీ సమర్పించలేరు.')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'అధికారిక మూలం నుంచి అసలు PDF‌ను డౌన్‌లోడ్ చేయండి' })).toHaveAttribute(
-    'href',
-    'https://ccla.telangana.gov.in/pdf/downloadForms/7.Income%20General%20Application%20Form.pdf',
-  )
-  await expect(page.getByLabel('అసలు తెలంగాణ PDF‌ను ఎంచుకోండి')).toBeVisible()
-  await expect(page.locator('input[type="file"]')).toHaveAttribute('accept', '.pdf,application/pdf')
+  await expect(page.locator('input[type="file"]')).toHaveCount(0)
 })

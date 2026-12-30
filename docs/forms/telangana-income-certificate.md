@@ -17,9 +17,14 @@ candidate. All current coordinates and field meanings remain `pending`;
 the current inventory and evidence. `/telangana-income-certificate-demo`
 offers a fictional-only, watermarked preview; it is not a government
 application and cannot submit anything. Developer diagnostics remain local
-development-only. The original PDF must not be committed or bundled; select
-it locally after downloading from its official source. Redistribution
-permission has not been established.
+development-only. The original PDF must not be committed or bundled because
+redistribution permission has not been established. At generation, the
+preview attempts a browser fetch and verifies the configured checksum and
+structure. On 2026-12-30 the official endpoint returned HTTP 200 and the
+configured checksum but no `Access-Control-Allow-Origin` header for a
+cross-origin request, so a browser cannot read that response. If retrieval
+or verification fails, download the source from the official link and select
+it locally at generation. This does not upload the selected file.
 
 PDF text extraction returns unusable legacy-encoded characters. The Telugu
 snippets below are preliminary observations from the existing rendered-page

@@ -40,8 +40,9 @@ const pageCopy = {
     documentLanguageNote: 'The original form is Telugu. English answers are preserved as entered; no automatic translation is made.',
     confirm: 'Confirm reviewed fictional answers',
     privacy: 'Use fictional data only. Do not enter real applicant or identity information.',
-    startJourney: 'Select this service, choose a language, verify the local source PDF and acknowledge the fictional-only notice.',
-    previewStartJourney: 'Choose English or Telugu, verify the local original PDF, and acknowledge the fictional-only notice.',
+    startJourney: 'Choose a language and acknowledge the fictional-only notice. Scanning is optional.',
+    previewStartJourney: 'Choose English or Telugu and acknowledge the fictional-only notice. Scanning is optional.',
+    sourceFallback: 'Automatic retrieval is unavailable or the source could not be verified. Download and select the original PDF to generate the demonstration.',
     personPrompt: 'Whose information is this supporting document for?',
     parent: 'The declaring parent (I have confirmed this document belongs to them)',
     beneficiary: 'The named beneficiary',
@@ -51,6 +52,7 @@ const pageCopy = {
     reviewNotice: 'Names are asked separately and are never inferred from OCR. The ration-card type, other-income description, declaration and signatures have no verified PDF placement and will be omitted. Candidate placements are still pending; they can be used only in this fictional output after the separate acknowledgement below.',
     outputTitle: 'Watermarked original-form demonstration',
     outputIntro: 'This is not a government application. Every candidate placement remains unverified. No signature or declaration is completed.',
+    sourceRequestNotice: 'To generate the PDF, your browser will first request the official form. The source server receives that request, but your answers are not sent.',
     includedTitle: 'Fields placed using pending candidate positions',
     omittedTitle: 'Fields omitted from the original form',
     noIncluded: 'No confirmed values have candidate positions to display.',
@@ -92,8 +94,9 @@ const pageCopy = {
     documentLanguageNote: 'అసలు ఫారమ్ తెలుగు. ఆంగ్ల సమాధానాలను అనువదించకుండా అలాగే ఉంచుతాము.',
     confirm: 'సమీక్షించిన కల్పిత సమాధానాలను నిర్ధారించండి',
     privacy: 'కల్పిత సమాచారమే ఉపయోగించండి. నిజమైన దరఖాస్తుదారు లేదా గుర్తింపు వివరాలు నమోదు చేయవద్దు.',
-    startJourney: 'సేవను, భాషను ఎంచుకుని, స్థానిక మూల PDF‌ను ధృవీకరించి, కల్పిత-మాత్రమే నోటీసును అంగీకరించండి.',
-    previewStartJourney: 'ఇంగ్లీష్ లేదా తెలుగు ఎంచుకుని, స్థానిక అసలు PDF‌ను ధృవీకరించి, కల్పిత-మాత్రమే నోటీసును అంగీకరించండి.',
+    startJourney: 'భాషను ఎంచుకుని, కల్పిత-మాత్రమే నోటీసును అంగీకరించండి. స్కానింగ్ ఐచ్ఛికం.',
+    previewStartJourney: 'ఇంగ్లీష్ లేదా తెలుగు ఎంచుకుని, కల్పిత-మాత్రమే నోటీసును అంగీకరించండి. స్కానింగ్ ఐచ్ఛికం.',
+    sourceFallback: 'స్వయంచాలకంగా పొందడం లేదా ధృవీకరించడం సాధ్యం కాలేదు. నమూనాను సృష్టించడానికి అసలు PDF‌ను డౌన్‌లోడ్ చేసి ఎంచుకోండి.',
     personPrompt: 'ఈ సహాయక పత్రం ఎవరిది?',
     parent: 'ప్రకటన చేసే తండ్రి లేదా తల్లిది (ఈ పత్రం వారిదని నిర్ధారించాను)',
     beneficiary: 'పేర్కొన్న లబ్ధిదారుది',
@@ -103,6 +106,7 @@ const pageCopy = {
     reviewNotice: 'పేర్లు OCR నుంచి ఊహించము; వేర్వేరుగా అడుగుతాము. రేషన్ కార్డు రకం, ఇతర ఆదాయ వివరణ, ప్రకటన, సంతకాలకు ధృవీకరించిన PDF స్థానం లేదు; వీటిని వదిలేస్తాము. ఇతర అభ్యర్థిత స్థానాలు ఇంకా పెండింగ్‌లోనే ఉన్నాయి; క్రింది అంగీకారం తర్వాత ఈ కల్పిత వాటర్‌మార్క్ నమూనాలో మాత్రమే ఉపయోగిస్తాము.',
     outputTitle: 'వాటర్‌మార్క్ అసలు ఫారమ్ నమూనా',
     outputIntro: 'ఇది ప్రభుత్వ దరఖాస్తు కాదు. ప్రతి అభ్యర్థిత స్థానం ధృవీకరించబడలేదు. సంతకం లేదా ప్రకటన పూర్తి చేయలేదు.',
+    sourceRequestNotice: 'PDF సృష్టించడానికి మీ బ్రౌజర్ ముందుగా అధికారిక ఫారమ్‌ను కోరుతుంది. ఆ అభ్యర్థన మూల సర్వర్‌కు వెళ్తుంది; మీ సమాధానాలు పంపబడవు.',
     includedTitle: 'పెండింగ్ అభ్యర్థిత స్థానాలతో చూపిన ఫీల్డ్‌లు',
     omittedTitle: 'అసలు ఫారమ్‌లో వదిలిన ఫీల్డ్‌లు',
     noIncluded: 'చూపడానికి అభ్యర్థిత స్థానాలున్న నిర్ధారించిన విలువలు లేవు.',
@@ -187,6 +191,8 @@ export function TelanganaIncomeCertificateDemo({
   const [fictionalConsent, setFictionalConsent] = useState(false)
   const [source, setSource] = useState<Uint8Array | null>(null)
   const [sourceStatus, setSourceStatus] = useState(text.sourceWaiting)
+  const [sourceFallback, setSourceFallback] = useState(false)
+  const [sourceBusy, setSourceBusy] = useState(false)
   const [started, setStarted] = useState(false)
   const [template, setTemplate] = useState<ConversationTemplate | null>(null)
   const [templateError, setTemplateError] = useState('')
@@ -199,6 +205,16 @@ export function TelanganaIncomeCertificateDemo({
   const sourceRequest = useRef(0)
   const pdfRequest = useRef(0)
   const pdfUrlRef = useRef<string | null>(null)
+  const outputRef = useRef<HTMLElement>(null)
+  const sourceFallbackRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (confirmation) outputRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' })
+  }, [confirmation])
+
+  useEffect(() => {
+    if (sourceFallback) sourceFallbackRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' })
+  }, [sourceFallback])
 
   useEffect(() => {
     let active = true
@@ -234,6 +250,8 @@ export function TelanganaIncomeCertificateDemo({
     setServiceSelected(publicPreview)
     setFictionalConsent(false)
     setSource(null)
+    setSourceFallback(false)
+    setSourceBusy(false)
     setSourceStatus(pageCopy['en-US'].sourceWaiting)
     setConfirmation(null)
     revokePdf()
@@ -242,11 +260,19 @@ export function TelanganaIncomeCertificateDemo({
   async function verifySelectedSource(file: File | undefined): Promise<void> {
     const request = ++sourceRequest.current
     setSource(null)
-    revokePdf()
+    pdfRequest.current++
+    if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current)
+    pdfUrlRef.current = null
+    setPdfUrl(null)
+    setPdfError('')
+    setPdfStatus('')
+    setPdfBusy(false)
     if (!file) {
+      setSourceBusy(false)
       setSourceStatus(text.sourceWaiting)
       return
     }
+    setSourceBusy(true)
     setSourceStatus(text.sourceChecking)
     try {
       const bytes = new Uint8Array(await file.arrayBuffer())
@@ -257,6 +283,8 @@ export function TelanganaIncomeCertificateDemo({
     } catch (error) {
       if (request !== sourceRequest.current) return
       setSourceStatus(`${text.sourceFailed} ${error instanceof Error ? error.message : ''}`.trim())
+    } finally {
+      if (request === sourceRequest.current) setSourceBusy(false)
     }
   }
 
@@ -266,13 +294,37 @@ export function TelanganaIncomeCertificateDemo({
   }, [revokePdf])
 
   async function generatePdf(): Promise<void> {
-    if (!source || !confirmation || !pendingAcknowledged) return
+    if (!confirmation || !pendingAcknowledged) return
     const request = ++pdfRequest.current
     setPdfBusy(true)
     setPdfError('')
     setPdfStatus(text.generating)
     try {
-      const bytes = await createDemonstrationPdf(source, telanganaIncomeTemplate, createCandidateSnapshot(confirmation))
+      let verifiedSource = source
+      if (!verifiedSource) {
+        const controller = new AbortController()
+        const timeout = window.setTimeout(() => controller.abort(), 10_000)
+        try {
+          const response = await fetch(telanganaIncomeTemplate.sourceUrl, { mode: 'cors', credentials: 'omit', signal: controller.signal })
+          if (!response.ok) throw new Error(`HTTP ${response.status}`)
+          const downloaded = new Uint8Array(await response.arrayBuffer())
+          await verifyPdfSource(downloaded, telanganaIncomeTemplate)
+          if (request !== pdfRequest.current) return
+          verifiedSource = downloaded
+          setSource(downloaded)
+          setSourceStatus(text.sourceVerified)
+          setSourceFallback(false)
+        } catch {
+          if (request !== pdfRequest.current) return
+          setSourceFallback(true)
+          setPdfStatus('')
+          setSourceStatus(text.sourceFallback)
+          return
+        } finally {
+          window.clearTimeout(timeout)
+        }
+      }
+      const bytes = await createDemonstrationPdf(verifiedSource, telanganaIncomeTemplate, createCandidateSnapshot(confirmation))
       if (request !== pdfRequest.current) return
       const nextUrl = URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer], { type: 'application/pdf' }))
       if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current)
@@ -294,6 +346,7 @@ export function TelanganaIncomeCertificateDemo({
     return (
       <div className="page-container telangana-income-demo" lang={language}>
         <header className="page-heading">
+          <p>{language === 'te-IN' ? 'దశ 1: భాష మరియు గోప్యత' : 'Step 1: Language and privacy'}</p>
           <p className="section-kicker">{publicPreview ? text.previewScope : text.scope}</p>
           <h1>{text.title}</h1>
           <p>{publicPreview ? text.previewIntro : text.intro}</p>
@@ -315,30 +368,17 @@ export function TelanganaIncomeCertificateDemo({
             <option value="te-IN">తెలుగు</option>
           </select>
         </div>
-        <section className="income-demo-card" aria-labelledby="income-demo-source-title">
-          <h2 id="income-demo-source-title">{text.sourceTitle}</h2>
-          <p>{text.sourceIntro}</p>
-          <p><a href={telanganaIncomeTemplate.sourceUrl} target="_blank" rel="noreferrer">{text.sourceDownload}</a></p>
-          <p>{text.sourceFileHelp}</p>
-          <label htmlFor="income-demo-source">{text.sourceLabel}</label>
-          <input id="income-demo-source" type="file" accept=".pdf,application/pdf" onChange={(event) => {
-            const file = event.currentTarget.files?.[0]
-            event.currentTarget.value = ''
-            void verifySelectedSource(file)
-          }} />
-          <p role="status" aria-live="polite">{sourceStatus === pageCopy['en-US'].sourceWaiting || sourceStatus === pageCopy['te-IN'].sourceWaiting ? text.sourceWaiting : sourceStatus}</p>
-        </section>
         <label className="income-demo-card income-demo-consent">
           <input type="checkbox" checked={fictionalConsent} onChange={(event) => setFictionalConsent(event.currentTarget.checked)} />
           <span>{text.consent}</span>
         </label>
         {templateError && <StatusMessage kind="error">{templateError}</StatusMessage>}
-        <button className="button button-primary" type="button" disabled={!serviceSelected || !source || !fictionalConsent || !template} onClick={() => setStarted(true)}>{text.start}</button>
+        <button className="button button-primary" type="button" disabled={!serviceSelected || !fictionalConsent || !template} onClick={() => setStarted(true)}>{text.start}</button>
       </div>
     )
   }
 
-  if (!template || !source) {
+  if (!template) {
     return <div className="page-container telangana-income-demo"><StatusMessage kind="error">{templateError || text.sourceFailed}</StatusMessage></div>
   }
 
@@ -371,15 +411,34 @@ export function TelanganaIncomeCertificateDemo({
         documentLanguageNote={{ 'en-US': pageCopy['en-US'].documentLanguageNote, 'te-IN': pageCopy['te-IN'].documentLanguageNote }}
         confirmLabel={{ 'en-US': pageCopy['en-US'].confirm, 'te-IN': pageCopy['te-IN'].confirm }}
         documentAssociation={documentAssociation}
+        citizenJourney
         reviewNotice={reviewNotice}
         reviewGroups={reviewGroups}
         onConfirmationChange={handleConfirmationChange}
         onReset={resetJourney}
       />
       {confirmation && (
-        <section className="page-container income-demo-output" aria-labelledby="income-demo-output-title" lang={language}>
+        <section ref={outputRef} className="page-container income-demo-output" aria-labelledby="income-demo-output-title" lang={language}>
+          <p>{language === 'te-IN' ? 'దశ 5: నమూనా PDF' : 'Step 5: Demonstration PDF'}</p>
           <h2 id="income-demo-output-title">{text.outputTitle}</h2>
           <StatusMessage>{text.outputIntro} {text.outputDisclaimer}</StatusMessage>
+          <p>{text.sourceRequestNotice}</p>
+          {sourceFallback && (
+            <section ref={sourceFallbackRef} className="income-demo-card" aria-labelledby="income-demo-source-title">
+              <h3 id="income-demo-source-title">{text.sourceTitle}</h3>
+              <p>{text.sourceFallback}</p>
+              <p>{text.sourceIntro}</p>
+              <p><a href={telanganaIncomeTemplate.sourceUrl} target="_blank" rel="noreferrer">{text.sourceDownload}</a></p>
+              <p>{text.sourceFileHelp}</p>
+              <label htmlFor="income-demo-source">{text.sourceLabel}</label>
+              <input id="income-demo-source" type="file" accept=".pdf,application/pdf" onChange={(event) => {
+                const file = event.currentTarget.files?.[0]
+                event.currentTarget.value = ''
+                void verifySelectedSource(file)
+              }} />
+              <p role="status" aria-live="polite">{sourceStatus}</p>
+            </section>
+          )}
           <details className="income-demo-field-list">
             <summary>{text.includedTitle} ({includedFields.length})</summary>
             {includedFields.length
@@ -395,10 +454,13 @@ export function TelanganaIncomeCertificateDemo({
               : <p>{text.noOmitted}</p>}
           </details>
           <label className="income-demo-consent income-demo-pending-ack">
-            <input type="checkbox" checked={pendingAcknowledged} onChange={(event) => setPendingAcknowledged(event.currentTarget.checked)} />
+            <input type="checkbox" checked={pendingAcknowledged} onChange={(event) => {
+              if (event.currentTarget.checked) setPendingAcknowledged(true)
+              else revokePdf()
+            }} />
             <span>{text.pendingAck}</span>
           </label>
-          <button className="button button-primary" type="button" disabled={!pendingAcknowledged || pdfBusy} onClick={() => void generatePdf()}>{pdfBusy ? text.generating : pdfError ? text.retry : text.generate}</button>
+          <button className="button button-primary" type="button" disabled={!pendingAcknowledged || pdfBusy || sourceBusy || (sourceFallback && !source)} onClick={() => void generatePdf()}>{pdfBusy ? text.generating : pdfError ? text.retry : text.generate}</button>
           {pdfError && <StatusMessage kind="error">{pdfError}</StatusMessage>}
           {pdfStatus && <p role="status" aria-live="polite">{pdfStatus}</p>}
           {pdfUrl && (
