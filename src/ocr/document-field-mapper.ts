@@ -52,6 +52,9 @@ function fieldValue(sourceField: DocumentSourceField, originalValue: string, dat
     const normalized = digits.replace(/^(\d{12})\s+\d{1,2}\)$/u, '$1').replace(/\s+/gu, '')
     return /^\d{12}$/u.test(normalized) ? normalized : null
   }
+  if (sourceField === 'familyHeadName') {
+    return /^[\p{L}\p{M}][\p{L}\p{M} .'-]{1,90}$/u.test(value) ? value.normalize('NFC') : null
+  }
   if (sourceField === 'houseNumber') {
     const normalized = normalizeIndianDigits(value)
     return /^[A-Za-z0-9]+(?:[-/][A-Za-z0-9]+)*$/u.test(normalized) ? normalized : null
@@ -82,7 +85,7 @@ export function mapDocumentText(
   template: ConversationTemplate,
   source: { documentId: string; runId: string; engineConfidence: number | null },
 ): DocumentMappingResult {
-  const rawOccurrences = extractLabeledFields(text).flatMap((occurrence) => {
+  const rawOccurrences = extractLabeledFields(text, template.templateId === 'telangana-income-certificate-demo').flatMap((occurrence) => {
     if (occurrence.field !== 'address' && occurrence.field !== 'residentialAddress') return [occurrence]
     const houseNumber = extractHouseNumber(occurrence.originalValue)
     const fields = houseNumber && (occurrence.field !== 'residentialAddress' || /\d/u.test(houseNumber))

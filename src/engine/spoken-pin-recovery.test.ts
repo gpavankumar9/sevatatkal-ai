@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizePinCode } from './spoken-number'
+import { normalizePinCode, normalizeRationCardIdentifier, explicitIdentifierDigits } from './spoken-number'
 
 describe('PIN speech recovery', () => {
   it.each([
@@ -24,5 +24,16 @@ describe('PIN speech recovery', () => {
 
   it('preserves leading zeros in mixed recognition transcripts', () => {
     expect(normalizePinCode('zero 0123 four')).toBe('001234')
+  })
+})
+
+describe('spoken identifiers', () => {
+  it('supports mixed scripts and explicit partial segments without guessing', () => {
+    expect(normalizePinCode('ఫైవ్ జీరో జీరో జీరో ఫైవ్ ఎయిట్')).toBe('500058')
+    expect(explicitIdentifierDigits('ఐదు 00')).toBe('500')
+    expect(explicitIdentifierDigits('0 5 8')).toBe('058')
+    expect(explicitIdentifierDigits('5,58')).toBeNull()
+    expect(normalizeRationCardIdentifier('zero zero zero zero zero zero zero zero zero zero zero one')).toBe('000000000001')
+    expect(normalizeRationCardIdentifier('000000001')).toBeNull()
   })
 })

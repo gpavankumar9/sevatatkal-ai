@@ -21,10 +21,10 @@ const spokenNumbers: Readonly<Record<string, number>> = {
   'छियासी': 86, 'सत्तासी': 87, 'अठासी': 88, 'नवासी': 89, 'इक्यानवे': 91, 'तिरानवे': 93, 'चौरानवे': 94,
   'पचानवे': 95, 'छियानवे': 96, 'सत्तानवे': 97, 'अट्ठानवे': 98, 'निन्यानवे': 99,
   'सत्तर': 70, 'अस्सी': 80, 'नब्बे': 90, 'बानवे': 92, 'बानव': 92,
-  'సున్నా': 0, 'సున్న': 0, 'జీరో': 0, 'శూన్యం': 0, 'ఒకటి': 1, 'ఒక': 1, 'రెండు': 2, 'మూడు': 3, 'నాలుగు': 4, 'ఐదు': 5, 'ఆరు': 6,
-  'ఏడు': 7, 'ఎనిమిది': 8, 'తొమ్మిది': 9, 'పది': 10, 'పదకొండు': 11, 'పన్నెండు': 12, 'పదమూడు': 13,
+  'సున్నా': 0, 'సున్న': 0, 'జీరో': 0, 'శూన్యం': 0, 'ఒకటి': 1, 'ఒక': 1, 'రెండు': 2, 'మూడు': 3, 'నాలుగు': 4, 'ఐదు': 5, 'ఫైవ్': 5, 'ఆరు': 6,
+  'ఏడు': 7, 'ఎనిమిది': 8, 'తొమ్మిది': 9, 'వన్': 1, 'టూ': 2, 'త్రీ': 3, 'ఫోర్': 4, 'సిక్స్': 6, 'సెవెన్': 7, 'ఎయిట్': 8, 'నైన్': 9, 'పది': 10, 'పదకొండు': 11, 'పన్నెండు': 12, 'పదమూడు': 13,
   'పద్నాలుగు': 14, 'పదిహేను': 15, 'పదహారు': 16, 'పదిహేడు': 17, 'పద్దెనిమిది': 18, 'పంతొమ్మిది': 19, 'పందొమ్మిది': 19,
-  'ఇరవై': 20, 'ముప్పై': 30, 'నలభై': 40, 'యాభై': 50, 'అరవై': 60, 'డెబ్బై': 70, 'ఎనభై': 80, 'తొంభై': 90,
+  'ఇరవై': 20, 'ముప్పై': 30, 'నలభై': 40, 'యాభై': 50, 'ఏభై': 50, 'యాభయి': 50, 'అరవై': 60, 'డెబ్బై': 70, 'ఎనభై': 80, 'తొంభై': 90,
 }
 
 const scales: Readonly<Record<string, 'hundred' | 'thousand' | 'lakh' | 'crore'>> = {
@@ -58,8 +58,8 @@ const scales: Readonly<Record<string, 'hundred' | 'thousand' | 'lakh' | 'crore'>
 const digitValues: Readonly<Record<string, number>> = {
   zero: 0, oh: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
   'शून्य': 0, 'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4, 'पाँच': 5, 'पांच': 5, 'छह': 6, 'छः': 6, 'सात': 7, 'आठ': 8, 'नौ': 9,
-  'సున్నా': 0, 'సున్న': 0, 'జీరో': 0, 'శూన్యం': 0, 'ఒకటి': 1, 'ఒక': 1, 'రెండు': 2, 'మూడు': 3, 'నాలుగు': 4, 'ఐదు': 5, 'ఆరు': 6,
-  'ఏడు': 7, 'ఎనిమిది': 8, 'తొమ్మిది': 9,
+  'సున్నా': 0, 'సున్న': 0, 'జీరో': 0, 'శూన్యం': 0, 'ఒకటి': 1, 'ఒక': 1, 'రెండు': 2, 'మూడు': 3, 'నాలుగు': 4, 'ఐదు': 5, 'ఫైవ్': 5, 'ఆరు': 6,
+  'ఏడు': 7, 'ఎనిమిది': 8, 'తొమ్మిది': 9, 'వన్': 1, 'టూ': 2, 'త్రీ': 3, 'ఫోర్': 4, 'సిక్స్': 6, 'సెవెన్': 7, 'ఎయిట్': 8, 'నైన్': 9,
 }
 
 const additionalPinDigitZeroes = [
@@ -302,15 +302,11 @@ export type PinCodeNormalization =
   | { status: 'valid'; value: string }
   | { status: 'ambiguous' | 'invalid' }
 
-export function normalizePinCodeResult(input: string): PinCodeNormalization {
-  const raw = normalizePinDigits(input).toLocaleLowerCase().trim()
-  const cleaned = raw
-    .replace(/[.!?؟]+$/u, '')
-    .replace(/[,،]/gu, ' ')
-    .trim()
-  const numericDigits = cleaned.replace(/[\s,،]/gu, '')
-  if (/^\d{6}$/u.test(numericDigits) && /^[\d\s,،]+$/u.test(cleaned)) return { status: 'valid', value: numericDigits }
-
+/** Explicit digit groups only; never infer digits from a malformed grouped number. */
+export function explicitIdentifierDigits(input: string): string | null {
+  const raw = normalizePinDigits(input).toLocaleLowerCase().trim().replace(/[.!?؟]+$/u, '')
+  if (/[,،]/u.test(raw) && !/^\d(?:\s*[,،]\s*\d)+$/u.test(raw)) return null
+  const cleaned = raw.replace(/[,،]/gu, ' ').trim()
   const tokens = cleaned.split(/\s+/u).filter(Boolean)
   // Speech engines often alternate written digits, digit groups and number words.
   // Expand only explicit digit counts. Never infer a missing zero from a short PIN.
@@ -326,7 +322,7 @@ export function normalizePinCodeResult(input: string): PinCodeNormalization {
       const digit = spokenDigitValue(tokens[++index] ?? '')
       if (digit === undefined) { digitSequence = false; break }
       parts.push(String(digit).repeat(repeat))
-    } else if (/^\d{1,6}$/u.test(token)) {
+    } else if (/^\d{1,12}$/u.test(token)) {
       parts.push(token)
     } else {
       const digit = spokenDigitValue(token)
@@ -334,10 +330,21 @@ export function normalizePinCodeResult(input: string): PinCodeNormalization {
       parts.push(String(digit))
     }
   }
-  if (digitSequence) {
-    const value = parts.join('')
-    return value.length === 6 ? { status: 'valid', value } : { status: 'invalid' }
-  }
+  return digitSequence ? parts.join('') : null
+
+}
+
+export function normalizePinCodeResult(input: string): PinCodeNormalization {
+  const raw = normalizePinDigits(input).toLocaleLowerCase().trim()
+  const cleaned = raw
+    .replace(/[.!?؟]+$/u, '')
+    .replace(/[,،]/gu, ' ')
+    .trim()
+  const numericDigits = cleaned.replace(/[\s,،]/gu, '')
+  if (/^\d{6}$/u.test(numericDigits) && /^[\d\s,،]+$/u.test(cleaned)) return { status: 'valid', value: numericDigits }
+
+  const sequence = explicitIdentifierDigits(input)
+  if (sequence !== null) return sequence.length === 6 ? { status: 'valid', value: sequence } : { status: 'invalid' }
 
   const amount = parseNumberPhrase(cleaned)
   if (amount !== null && amount >= 100000 && amount <= 999999) return { status: 'valid', value: String(amount) }
@@ -347,4 +354,12 @@ export function normalizePinCodeResult(input: string): PinCodeNormalization {
 export function normalizePinCode(input: string): string | null {
   const result = normalizePinCodeResult(input)
   return result.status === 'valid' ? result.value : null
+}
+
+/** New Telangana sample cards have twelve digits. Preserve explicit legacy alphanumeric typed IDs. */
+export function normalizeRationCardIdentifier(input: string): string | null {
+  const digits = explicitIdentifierDigits(input)
+  if (digits !== null) return digits.length === 12 ? digits : null
+  const typed = normalizeIndianDigits(input.trim())
+  return /^[A-Z]{2,}[A-Z0-9-]*[0-9]$/iu.test(typed) ? typed : null
 }

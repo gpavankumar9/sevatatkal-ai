@@ -60,7 +60,7 @@ export class BrowserRecognitionAdapter {
     return typeof window !== 'undefined' && Boolean(window.SpeechRecognition ?? window.webkitSpeechRecognition)
   }
 
-  start(language: InterfaceLanguage, callbacks: RecognitionCallbacks): AdapterStartResult {
+  start(language: InterfaceLanguage, callbacks: RecognitionCallbacks, continuous = false): AdapterStartResult {
     const stopResult = this.cancel()
     if (stopResult) return { status: 'error', message: stopResult }
     const Constructor = typeof window === 'undefined' ? undefined : window.SpeechRecognition ?? window.webkitSpeechRecognition
@@ -70,7 +70,7 @@ export class BrowserRecognitionAdapter {
     const recognition = new Constructor()
     recognition.lang = language
     recognition.interimResults = true
-    recognition.continuous = false
+    recognition.continuous = continuous
     // Ask the browser for alternatives; support varies by speech service.
     recognition.maxAlternatives = 5
     this.recognition = recognition
@@ -98,9 +98,9 @@ export class BrowserRecognitionAdapter {
       }
       const finalTranscript = finalParts.join(' ').trim()
       callbacks.onResult({
-        transcript: finalTranscript || interimParts.join(' ').trim(),
+        transcript: continuous ? [finalTranscript, ...interimParts].filter(Boolean).join(' ').trim() : finalTranscript || interimParts.join(' ').trim(),
         alternatives: finalAlternativeSets.length === 1 ? finalAlternativeSets[0] ?? [] : [],
-        isFinal: finalTranscript.length > 0,
+        isFinal: finalTranscript.length > 0 && (!continuous || interimParts.length === 0),
       })
     }
     recognition.onerror = (event) => {

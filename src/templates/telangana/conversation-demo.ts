@@ -275,7 +275,7 @@ function citizenField(field: ConversationFieldDefinition): ConversationFieldDefi
   if (field.id === 'gender') label['te-IN'] = 'లింగం'
   if (field.id === 'date-of-birth') label['te-IN'] = 'పుట్టిన తేదీ'
   const documentFields: Partial<Record<string, ConversationFieldDefinition['documentField']>> = {
-    mandal: 'mandal', 'ward-village': 'village', 'ration-card-number': 'rationCardNumber',
+    'opening-blank-1': 'familyHeadName', mandal: 'mandal', 'ward-village': 'village', 'ration-card-number': 'rationCardNumber',
   }
   return { ...field, label, question, help, documentField: documentFields[field.id] ?? field.documentField }
 }

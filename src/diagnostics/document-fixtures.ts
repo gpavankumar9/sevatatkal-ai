@@ -1,4 +1,4 @@
-export type DocumentFixtureId = 'ration-card-sample' | 'english-card' | 'telugu-card' | 'hindi-card' | 'address-proof' | 'low-quality-rotated' | 'holdout-compact' | 'holdout-telugu-rotated'
+export type DocumentFixtureId = 'ration-card-sample' | 'ration-card-front' | 'ration-card-back' | 'english-card' | 'telugu-card' | 'hindi-card' | 'address-proof' | 'low-quality-rotated' | 'holdout-compact' | 'holdout-telugu-rotated'
 
 export type EvaluationField = 'name' | 'dateOfBirth' | 'gender' | 'houseNumber' | 'district' | 'pinCode'
 
@@ -38,6 +38,32 @@ const rationCardSample: DocumentFixture = {
     { text: 'District: Hyderabad', script: 'latin' },
     { text: 'PIN code: 500058', script: 'latin' },
     { text: 'Household member details omitted', script: 'latin' },
+  ],
+}
+
+const rationCardFront: DocumentFixture = {
+  id: 'ration-card-front', title: 'Sample ration card — front', languages: ['eng'],
+  width: 1600, height: 850, sourceRotation: 0, fontSize: 54,
+  lines: [
+    { text: 'SAMPLE ONLY — NOT A GOVERNMENT ID', script: 'latin' },
+    { text: 'Food security card / రేషన్ కార్డు — practice front', script: 'telugu' },
+    { text: 'Ration Card No. : 000000000001', script: 'latin' },
+    { text: 'Head of the Family : Meera Example', script: 'latin' },
+    { text: 'FP Shop No. : 0000000', script: 'latin' },
+  ],
+}
+const rationCardBack: DocumentFixture = {
+  id: 'ration-card-back', title: 'Sample ration card — back', languages: ['eng'],
+  width: 1600, height: 980, sourceRotation: 0, fontSize: 48,
+  lines: [
+    { text: 'SAMPLE ONLY — NOT A GOVERNMENT ID', script: 'latin' },
+    { text: 'Residential details / చిరునామా — practice back', script: 'telugu' },
+    { text: 'Village : Sample Village', script: 'latin' },
+    { text: 'Mandal : Sample Mandal', script: 'latin' },
+    { text: 'District : Hyderabad', script: 'latin' },
+    { text: 'Residential Address : H.NO - 17,', script: 'latin' },
+    { text: 'Sample Village, Sample Mandal,', script: 'latin' },
+    { text: 'Hyderabad, 500058', script: 'latin' },
   ],
 }
 
@@ -200,7 +226,7 @@ export const documentFixtures: readonly DocumentFixture[] = [
 ]
 
 export function getDocumentFixture(id: DocumentFixtureId): DocumentFixture {
-  const fixture = id === 'ration-card-sample' ? rationCardSample : documentFixtures.find((item) => item.id === id)
+  const fixture = id === 'ration-card-sample' ? rationCardSample : id === 'ration-card-front' ? rationCardFront : id === 'ration-card-back' ? rationCardBack : documentFixtures.find((item) => item.id === id)
   if (!fixture) throw new Error(`Unknown fictional document fixture: ${id}`)
   return fixture
 }
@@ -233,10 +259,10 @@ export async function createDocumentFixture(id: DocumentFixtureId): Promise<{ bl
     context.fillStyle = '#fff'
   }
   context.fillRect(0, 0, canvas.width, canvas.height)
-  context.strokeStyle = '#354a43'
+  context.strokeStyle = id === 'ration-card-front' || id === 'ration-card-back' ? '#087b6c' : '#354a43'
   context.lineWidth = fixture.lowQuality ? 2 : 4
   context.strokeRect(16, 16, canvas.width - 32, canvas.height - 32)
-  context.fillStyle = '#9b2d26'
+  context.fillStyle = id === 'ration-card-front' || id === 'ration-card-back' ? '#15534e' : '#9b2d26'
   context.fillRect(20, 20, canvas.width - 40, fixture.lowQuality ? 58 : 104)
   context.fillStyle = '#fff'
   context.font = `${fixture.lowQuality ? 17 : 33}px FixtureNotoLatin`

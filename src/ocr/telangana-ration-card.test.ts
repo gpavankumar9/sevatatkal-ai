@@ -30,13 +30,18 @@ describe('Telangana ration card layout', () => {
       'house-number': '2-90', 'pin-code': '500058',
     })
   })
+  it('recovers card-back labels when punctuation was lost by OCR', () => {
+    expect(values('Village Sample Village\nMandal Sample Mandal\nDistrict Hyderabad\nResidential Address H.NO - 17,\nHyderabad, 500058')).toEqual({
+      'ward-village': 'Sample Village', mandal: 'Sample Mandal', district: 'Hyderabad', 'house-number': '17', 'pin-code': '500058',
+    })
+  })
   it('keeps an explicitly separated callout out of the ration number', () => {
     expect(values('Ration Card No. : 000000000001 2)')).toEqual({ 'ration-card-number': '000000000001' })
     expect(values('Ration Card No. : 0000000000012')).toEqual({})
   })
-  it('extracts a labeled twelve-digit ration number without treating the shop number or family head as applicant details', () => {
+  it('extracts a labeled twelve-digit ration number with a separate family-head candidate and no shop number', () => {
     expect(values('Ration Card No. : 000000000001\nHead of the Family : Example Person\nFP Shop No. : 1234567')).toEqual({
-      'ration-card-number': '000000000001',
+      'ration-card-number': '000000000001', 'opening-blank-1': 'Example Person',
     })
   })
   it('does not invent missing digits or infer a PIN from a new labeled field', () => {
@@ -46,7 +51,7 @@ describe('Telangana ration card layout', () => {
   })
   it('keeps short or ambiguous PINs invalid and does not select an unlabeled name', () => {
     expect(values('Residential Address : H.NO - 2-90, Sample District, 50058\nHead of the Family : Example Person')).toEqual({
-      'house-number': '2-90',
+      'house-number': '2-90', 'opening-blank-1': 'Example Person',
     })
   })
 })
