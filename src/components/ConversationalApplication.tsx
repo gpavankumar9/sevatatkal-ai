@@ -440,7 +440,7 @@ export function ConversationalApplication({
       ? 'నమస్కారం! ఆదాయ ధ్రువపత్రం కోసం నేను అడిగే ప్రశ్నలకు తెలుగులో సమాధానం చెప్పండి.'
       : 'Hello! Please answer my questions in English to fill in the income certificate form.'
     const question = localizedText(field.question, language)
-    const choices = citizenJourney && field.choices?.length
+    const choices = citizenJourney && field.id !== 'ration-card-type' && field.choices?.length
       ? field.choices.map((choice) => field.choiceLabels?.[choice]?.[language] ?? choice).join(', ')
       : ''
     const example = citizenJourney && field.type === 'date' ? localizedText(field.help, language) : ''
@@ -999,14 +999,14 @@ export function ConversationalApplication({
                 {!citizenJourney && <p className="section-kicker">{visibleWorkflowLabel}</p>}
                 {citizenJourney && mode === 'voice' && <p className="citizen-voice-guide">{session.conversationLanguage === 'te-IN' ? 'తెలుగులో సమాధానం చెప్పండి. చివరలో వివరాలను సరిచూసుకోవచ్చు.' : 'Answer in English. You can review your answers at the end.'}</p>}
                 <h2 lang={session.conversationLanguage}>{localizedText(currentField.question, session.conversationLanguage)}</h2>
-                {(!citizenJourney || localizedText(currentField.help, session.conversationLanguage)) && <p lang={session.conversationLanguage}>{localizedText(currentField.help, session.conversationLanguage)}</p>}
+                {(!citizenJourney || (mode === 'voice' && !playbackFailed && !currentField.choices && localizedText(currentField.help, session.conversationLanguage))) && <p lang={session.conversationLanguage}>{localizedText(currentField.help, session.conversationLanguage)}</p>}
                 <div className="conversation-controls">
                   {!active && <button type="button" className="button button-primary" onClick={startConversation}>{copy.startConversation}</button>}
                   {active && <button type="button" className="button button-secondary" onClick={pauseConversation}>{copy.pause}</button>}
                   {!active && hasStarted && <button type="button" className="button button-secondary" onClick={resumeConversation}>{copy.resume}</button>}
                   <button type="button" className="button button-secondary" disabled={!active || mode !== 'voice' || questionPlaybackPhase !== 'idle'} onClick={repeatQuestion}>{copy.repeatQuestion}</button>
                   {previousAnswerExists && <button type="button" className="button button-secondary" onClick={correctPreviousAnswer}>{copy.correctPrevious}</button>}
-                  <button type="button" className="button button-secondary" onClick={switchToText}>{copy.switchToText}</button>
+                  {(!citizenJourney || mode !== 'text') && <button type="button" className="button button-secondary" onClick={switchToText}>{copy.switchToText}</button>}
                   {active && mode === 'voice' && <button type="button" className="button button-secondary" disabled={listening || recognitionPreparing || questionPlaybackPhase !== 'idle'} onClick={tapToSpeak}>{copy.tapToSpeak}</button>}
                   {mode === 'text' && active && <button type="button" className="button button-secondary" onClick={switchToVoice}>{copy.switchToVoice}</button>}
                   {(currentField.required === 'optional' || currentField.skippable === 'yes') && <button type="button" className="button button-secondary" onClick={skipQuestion}>{copy.skipOptional}</button>}
@@ -1015,7 +1015,7 @@ export function ConversationalApplication({
                 {!citizenJourney && <p>{copy.startHint}</p>}
                 <p className="conversation-status" role="status" aria-live="polite">{status}</p>
                 {(!citizenJourney || !recognition.isAvailable()) && <p>{recognition.isAvailable() ? copy.recognitionAvailable : copy.statusUnsupportedRecognition}</p>}
-                {currentField.documentField === 'pinCode' && (
+                {currentField.documentField === 'pinCode' && (!citizenJourney || mode === 'voice') && (
                   <label className="pin-recognition-option" lang={session.conversationLanguage}>
                     <input
                       type="checkbox"
@@ -1057,7 +1057,18 @@ export function ConversationalApplication({
                                 name="conversation-answer"
                                 value={choice}
                                 checked={textDraft === choice}
-                                onChange={() => setTextDraft(choice)}
+                                onChange={() => {
+                                  if (citizenJourney && mode === 'voice') {
+                                    // A tap takes precedence over a late recognition result.
+                                    turnRef.current++
+                                    clearRecognitionTimeout()
+                                    recognition.cancel()
+                                    stopQuestionPlayback()
+                                    setListening(false)
+                                    setStatus(copy.statusReady)
+                                  }
+                                  setTextDraft(choice)
+                                }}
                               />
                               <span>{currentField.choiceLabels?.[choice]?.[session.conversationLanguage] ?? choice}</span>
                             </label>
@@ -1094,7 +1105,7 @@ export function ConversationalApplication({
                     <small id="conversation-answer-help" lang={session.conversationLanguage}>
                       {localizedText(currentField.help, session.conversationLanguage)}
                       {currentField.documentField === 'pinCode' && <> {copy.pinNumericHelp}</>}
-                      {citizenJourney && mode === 'text' && currentField.type === 'date' && <> {session.conversationLanguage === 'te-IN' ? 'రోజు-నెల-సంవత్సరం (DD-MM-YYYY)' : 'Day-month-year (DD-MM-YYYY)'}</>}
+                      {citizenJourney && (mode === 'text' || playbackFailed) && currentField.type === 'date' && <> {session.conversationLanguage === 'te-IN' ? 'రోజు-నెల-సంవత్సరం (DD-MM-YYYY)' : 'Day-month-year (DD-MM-YYYY)'}</>}
                     </small>
                     <button className="button button-primary" type="submit" disabled={!textDraft.trim()}>{copy.submitResponse}</button>
                   </form>
