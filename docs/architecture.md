@@ -22,12 +22,15 @@ flowchart TD
   Ask --> Session
   Missing -->|No| Review[Review details and reconciled income]
   Review -->|Edit| Session
-  Review -->|Confirm and acknowledge| Generate[Prepare draft]
-  Generate --> Fetch[Request blank form from official site]
-  Fetch -->|Blocked or unavailable| Local[Select original blank PDF locally]
+  Review -->|Confirm| Generate[Prepare draft]
+  Generate --> Fetch[Request configured blank form]
+  Fetch -->|Blocked or unavailable| Copy[Create watermarked answer copy]
   Fetch -->|Received| Verify{Matches registered source?}
-  Local --> Verify
-  Verify -->|No| Local
+  Verify -->|No| Copy
+  Copy --> Output
+  Copy -->|Optional local blank form| Check{Verified?}
+  Check -->|No| Keep[Keep answer copy available]
+  Check -->|Yes and user regenerates| Render
   Verify -->|Yes| Render[Local overlay and watermark]
   Render --> Output[Preview and download unsigned draft]
 ```
@@ -71,7 +74,9 @@ After confirmation, the route creates a synthetic fictional summary PDF from rev
 
 ## Form and PDF boundaries
 
-The developer summary and the public Telangana draft use different renderers. The public route verifies the original blank PDF at generation time. No route submits a government application.
+The public route uses the overlay renderer only with a verified blank form. After a failed verification or a download failure (including a 4.5 second fetch timeout), it uses the multilingual summary renderer for a printable answer copy. The copy has a distinct filename and watermark. The user can open or download it without a file picker. Editing answers or resetting revokes the preview URL.
+
+The default build requests the original from the official host. If redistribution has been approved, a release can separately stage the exact blank PDF at `/forms/approved/telangana-income.pdf` on the same origin and build with `VITE_TELANGANA_USE_HOSTED_FORM=true`. The flag alone does not supply the file. Apply the same checksum and geometry checks to either source. No blank PDF is committed here. No route submits a government application.
 
 The browser is the trust boundary for session data. There is no backend, database, applicant persistence, remote document upload or applicant analytics. The public demo and developer OCR lab read selected fictional image files locally in the browser; OCR assets are same-origin. QR generation is browser-local and does not send its payload to a QR service. Generated PDFs exist in memory only and are exposed through revocable object URLs. Configure an SPA rewrite if hosting the client-side routes, subject to a separate deployment approval.
 
