@@ -42,9 +42,9 @@ const telanganaIncomeCertificateDemoService: QrService = {
   },
   jurisdiction: 'Telangana, India · independent prototype',
   description: {
-    'en-US': 'A watermarked, fictional-only preview using the original form. Not a government application or submission service.',
-    'te-IN': 'అసలు ఫారమ్‌తో వాటర్‌మార్క్ కలిగిన కల్పిత నమూనా. ఇది ప్రభుత్వ దరఖాస్తు లేదా సమర్పణ సేవ కాదు.',
-    'hi-IN': 'मूल फॉर्म का काल्पनिक, वॉटरमार्क वाला पूर्वावलोकन। यह सरकारी आवेदन या जमा करने की सेवा नहीं है।',
+    'en-US': 'Prepare a watermarked draft using fictional details. Not a government application or submission service.',
+    'te-IN': 'కల్పిత వివరాలతో నమూనా PDF తయారు చేసుకోండి. ఇది ప్రభుత్వ దరఖాస్తు లేదా సమర్పణ సేవ కాదు.',
+    'hi-IN': 'काल्पनिक विवरण से वॉटरमार्क वाला पीडीएफ बनाएँ। यह सरकारी आवेदन या जमा करने की सेवा नहीं है।',
   },
   posterInstructions: {
     'en-US': [

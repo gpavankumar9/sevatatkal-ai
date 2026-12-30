@@ -11,10 +11,10 @@ const margin = 42
 const rowHeight = 48
 const maximumRowsPerPage = 14
 
-function drawHeader(page: ReturnType<PDFDocument['addPage']>, font: Awaited<ReturnType<PDFDocument['embedFont']>>) {
+function drawHeader(page: ReturnType<PDFDocument['addPage']>, font: Awaited<ReturnType<PDFDocument['embedFont']>>, incomeCopy: boolean) {
   page.drawRectangle({ x: 0, y: pageHeight - 78, width: pageWidth, height: 78, color: rgb(0.91, 0.96, 0.97) })
-  page.drawText('FICTIONAL DIAGNOSTIC SUMMARY', { x: margin, y: pageHeight - 38, size: 15, font, color: rgb(0.05, 0.24, 0.31) })
-  page.drawText('SYNTHETIC SAMPLE ONLY - NOT A GOVERNMENT FORM OR SUBMISSION', {
+  page.drawText(incomeCopy ? 'TELANGANA INCOME CERTIFICATE | ANSWER COPY' : 'FICTIONAL DIAGNOSTIC SUMMARY', { x: margin, y: pageHeight - 38, size: 15, font, color: rgb(0.05, 0.24, 0.31) })
+  page.drawText(incomeCopy ? 'DEMONSTRATION DRAFT - NOT FOR SUBMISSION | NOT THE OFFICIAL FORM' : 'SYNTHETIC SAMPLE ONLY - NOT A GOVERNMENT FORM OR SUBMISSION', {
     x: margin,
     y: pageHeight - 58,
     size: 8,
@@ -58,7 +58,9 @@ export async function createFictionalDiagnosticPdf(
   template: ConversationTemplate,
 ): Promise<Uint8Array> {
   if (confirmation.status !== 'confirmed') throw new Error('A confirmed fictional session is required.')
+  const incomeCopy = template.templateId === 'telangana-income-certificate-demo'
   const rows = template.fields.flatMap((field) => {
+    if (incomeCopy && field.id.endsWith('-income-present')) return []
     const value = confirmation.answers[field.id]
     if (!value || !['applicant', 'conditional', 'calculated'].includes(field.classification)) return []
     return [{
@@ -75,13 +77,13 @@ export async function createFictionalDiagnosticPdf(
   const rowsPerPage = Math.ceil(rows.length / pageCount)
   let page = pdf.addPage([pageWidth, pageHeight])
   let y = pageHeight - 108
-  drawHeader(page, font)
+  drawHeader(page, font, incomeCopy)
 
   for (const [index, row] of rows.entries()) {
     const pageRowIndex = index % rowsPerPage
     if (index > 0 && pageRowIndex === 0) {
       page = pdf.addPage([pageWidth, pageHeight])
-      drawHeader(page, font)
+      drawHeader(page, font, incomeCopy)
       y = pageHeight - 108
     }
     if (index % 2 === 0) {

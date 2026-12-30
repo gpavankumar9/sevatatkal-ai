@@ -29,8 +29,8 @@ function isLoopbackHostname(hostname: string): boolean {
 }
 
 export function ServicePostersPage({ language }: { language: InterfaceLanguage }) {
-  const [serviceId, setServiceId] = useState('demo')
-  const [posterLanguage, setPosterLanguage] = useState<InterfaceLanguage>(language)
+  const [serviceId, setServiceId] = useState('telangana-income-certificate-demo')
+  const [posterLanguage, setPosterLanguage] = useState<InterfaceLanguage>(language === 'te-IN' ? language : 'en-US')
   const [generatedQr, setGeneratedQr] = useState<GeneratedQr | null>(null)
   const [actionStatus, setActionStatus] = useState('')
   const copy = qrCopy[language].posters
@@ -96,8 +96,10 @@ export function ServicePostersPage({ language }: { language: InterfaceLanguage }
                 setPosterLanguage(nextService.supportedLanguages[0] ?? 'en-US')
               }
             }}>
-              {qrServiceRegistry.map((item) => (
-                <option key={item.id} value={item.id}>{item.name[language]}</option>
+              {qrServiceRegistry.filter((item) => item.id !== 'demo' && item.id !== 'in-telangana-income-certificate').map((item) => (
+                <option key={item.id} value={item.id} disabled={item.availability !== 'available'}>
+                  {item.name[language]}{item.availability !== 'available' && (language === 'te-IN' ? ' — త్వరలో' : language === 'hi-IN' ? ' — जल्द उपलब्ध' : ' — Coming soon')}
+                </option>
               ))}
             </select>
           </label>
