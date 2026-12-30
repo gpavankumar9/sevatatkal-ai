@@ -94,32 +94,6 @@ function answerForPrompt(prompt: string, scenario: 'all-positive' | 'zero' = 'al
   if (prompt === "is there any other income?") return scenario === 'all-positive' ? 'yes' : 'no'
   if (prompt === "what is the annual income from other sources?") return "5000"
   if (prompt === "what is the source of this other income?") return "Fictional tailoring"
-  if (prompt.includes('form does not establish whose gender')) return 'Woman'
-  if (prompt.includes('date of birth')) return '14-02-1992'
-  if (prompt.includes('locality')) return 'Fictional locality'
-  if (prompt.includes('district')) return 'Fictional district'
-  if (prompt.includes('pin code')) return '123456'
-  if (prompt.includes('name of the parent making the declaration')) return 'Fictional declaring parent'
-  if (prompt.includes('name of the person named as the beneficiary')) return 'Fictional beneficiary'
-  if (prompt.includes('mandal')) return 'Fictional mandal'
-  if (prompt.includes('ward or village')) return 'Fictional village'
-  if (prompt.includes('house number')) return '12-3'
-  if (prompt.includes('ration card number')) return 'TEST-000'
-  if (prompt.includes('pink or white')) return 'Pink'
-  if (prompt.includes('certificate needed for')) return 'Fictional evaluation'
-  if (prompt.includes('land or buildings? answer yes or no')) return scenario === 'all-positive' ? 'yes' : 'no'
-  if (prompt.includes('income from land or buildings')) return '20000'
-  if (prompt.includes('annual income from a business? answer yes or no')) return scenario === 'all-positive' ? 'yes' : 'no'
-  if (prompt.includes('kind of business')) return 'Fictional grocery shop'
-  if (prompt.includes('annual business income')) return '15000'
-  if (prompt.includes('combined salary income in the printed category? answer yes or no')) return scenario === 'all-positive' ? 'yes' : 'no'
-  if (prompt.includes('combined annual salary income')) return '30000'
-  if (prompt.includes('daily-wage work? answer yes or no')) return scenario === 'all-positive' ? 'yes' : 'no'
-  if (prompt.includes('what daily-wage work')) return 'Fictional farm work'
-  if (prompt.includes('annual income from daily-wage work')) return '15000'
-  if (prompt.includes('another source? answer yes or no')) return scenario === 'all-positive' ? 'yes' : 'no'
-  if (prompt.includes('source of this other income')) return 'Fictional tailoring'
-  if (prompt.includes('annual income from other sources')) return '5000'
   return null
 }
 
@@ -150,29 +124,6 @@ function teluguAnswerForPrompt(prompt: string, scenario: 'all-positive' | 'zero'
   if (prompt === "ఇంకేదైనా ఆదాయం ఉందా?") return scenario === 'all-positive' ? 'అవును' : 'కాదు'
   if (prompt === "ఇతర మార్గాల ద్వారా సంవత్సరానికి ఎంత ఆదాయం వస్తుంది?") return "5000"
   if (prompt === "ఈ ఇతర ఆదాయానికి మూలం ఏమిటి?") return "Fictional tailoring"
-  if (prompt.includes('లింగ వివరము')) return 'మహిళ'
-  if (prompt.includes('పుట్టిన తే')) return '14-02-1992'
-  if (prompt.includes('లబ్ధిదారుగా పేర్కొన్న')) return 'Fictional beneficiary'
-  if (prompt.includes('తండ్రి లేదా తల్లి పేరు')) return 'Fictional declaring parent'
-  if (prompt.includes('ప్రాంతం') || prompt.includes('గుర్తింపు స్థలం')) return 'Fictional locality'
-  if (prompt.includes('జిల్లా')) return 'Fictional district'
-  if (prompt.includes('పిన్ కోడ్')) return '123456'
-  if (prompt.includes('మండలం')) return 'Fictional mandal'
-  if (prompt.includes('వార్డు లేదా గ్రామం')) return 'Fictional village'
-  if (prompt.includes('ఇంటి నంబర్')) return '12-3'
-  if (prompt.includes('రేషన్ కార్డు నంబర్')) return 'TEST-000'
-  if (prompt.includes('గులాబీ') || prompt.includes('పింక్') || prompt.includes('తెలుపు కార్డు')) return 'గులాబీ'
-  if (prompt.includes('ధ్రువపత్రం') && prompt.includes('ప్రయోజనం')) return 'Fictional evaluation'
-  if (prompt.includes('అవును లేదా కాదు')) return scenario === 'all-positive' ? 'అవును' : 'కాదు'
-  if (prompt.includes('ఏ వ్యాపారం')) return 'Fictional grocery shop'
-  if (prompt.includes('ఏ రోజు కూలి పని')) return 'Fictional farm work'
-  if (prompt.includes('ఇతర ఆదాయానికి మూలం')) return 'Fictional tailoring'
-  if (prompt.includes('ఇతర వనరుల నుండి వార్షిక ఆదాయం')) return '5000'
-  if (prompt.includes('భూమి లేదా భవనాల నుండి వార్షిక ఆదాయం')) return '20000'
-  if (prompt.includes('వ్యాపారం ద్వారా వార్షిక ఆదాయం')) return '15000'
-  if (prompt.includes('కలిపిన') && prompt.includes('జీతం ఆదాయం')) return '30000'
-  if (prompt.includes('రోజువారీ కూలి పని ద్వారా వార్షిక ఆదాయం')) return '15000'
-  if (prompt.includes('ఇతర వనరు ద్వారా వార్షిక ఆదాయం')) return '5000'
   return null
 }
 
@@ -364,7 +315,6 @@ test('public fictional preview supports mobile PDF preview, overflow correction,
 
 test('voice-only journey completes with browser recognition and no document scan', async ({ page }) => {
   test.setTimeout(180_000)
-  test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
   await page.addInitScript(() => {
     type RecognitionResult = Event & { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }
     type RecognitionMock = {
@@ -443,12 +393,11 @@ test('voice-only journey completes with browser recognition and no document scan
   }
   await expect(page.getByRole('heading', { name: 'Review your answers' })).toBeVisible()
   await expect(page.getByLabel('Annual income in figures')).toHaveValue('0')
-  await confirmAndDownload(page)
+  if (existsSync(sourcePdf)) await confirmAndDownload(page)
 })
 
-test('Telugu voice-only journey uses localized answers and retains the watermarked original PDF', async ({ page }) => {
+test('Telugu QR voice journey reaches review and checks PDF when available', async ({ page }) => {
   test.setTimeout(180_000)
-  test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
   await page.addInitScript(() => {
     type RecognitionResult = Event & { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }
     type RecognitionMock = {
@@ -511,7 +460,8 @@ test('Telugu voice-only journey uses localized answers and retains the watermark
     Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synthesis })
   })
 
-  await enterDemo(page, 'te-IN')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enterPublicDemo(page, 'te-IN', existsSync(sourcePdf) ? 'ok' : 'unavailable')
   await page.getByRole('button', { name: 'వాయిస్ సంభాషణ ప్రారంభించండి' }).click()
   await expect(page.locator('.current-question h2')).toHaveAttribute('lang', 'te-IN')
   await expect(page.locator('.current-question h2')).toHaveText('లింగం ఏమిటి?')
@@ -526,6 +476,9 @@ test('Telugu voice-only journey uses localized answers and retains the watermark
     await expect.poll(() => page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.recognitionStarts), { timeout: 15_000 }).toBeGreaterThan(count)
     await expect.poll(() => page.locator('html').getAttribute('data-recognition-language')).toBe('te-IN')
     const spoken = await page.locator('html').getAttribute('data-last-question-speech')
+    expect(spoken).toContain(prompt)
+    if (prompt === 'పుట్టిన తేదీ ఏమిటి?') expect(spoken).toContain('ఆగస్టు ఐదు')
+    if (prompt === 'లింగం ఏమిటి?') expect(spoken).toContain('మహిళ, పురుషుడు')
     expect(spoken).not.toMatch(/DD-MM-YYYY|ప్రకటన చేసే|కల్పిత విలువ/)
     if (count === 0) expect(spoken).toContain('నమస్కారం')
     else expect(spoken).not.toContain('నమస్కారం')
@@ -538,13 +491,12 @@ test('Telugu voice-only journey uses localized answers and retains the watermark
   await expect(page.getByRole('heading', { name: 'మీ సమాధానాలను పరిశీలించండి' })).toBeVisible()
   await expect(page.getByLabel('వార్షిక ఆదాయం అంకెలలో')).toHaveValue('85000')
   await expect(page.getByLabel('వార్షిక ఆదాయం అక్షరాలలో')).toHaveValue('ఎనభై ఐదు వేల రూపాయలు')
-  await confirmAndDownload(page, 'te-IN')
+  if (existsSync(sourcePdf)) await confirmAndDownload(page, 'te-IN')
 })
 
-test('income validation rejects invalid currency and PDF generation refuses overflowing text', async ({ page }) => {
+test('income validation rejects invalid currency and checks overflow when PDF is available', async ({ page }) => {
   test.setTimeout(180_000)
-  test.skip(!existsSync(sourcePdf), 'The verified local Telangana source PDF is not included in CI.')
-  await enterDemo(page)
+  await enterDemo(page, 'en-US', existsSync(sourcePdf) ? 'ok' : 'unavailable')
   await page.getByRole('button', { name: 'Type answers' }).click()
   await page.getByRole('button', { name: 'Skip optional question' }).click()
   await page.getByRole('button', { name: 'Skip optional question' }).click()
@@ -553,7 +505,7 @@ test('income validation rejects invalid currency and PDF generation refuses over
     const question = page.locator('.current-question h2')
     if (!await question.count()) break
     const prompt = (await question.innerText()).toLowerCase()
-    if (prompt.includes('land or buildings? answer yes or no')) {
+    if (prompt === 'is there income from land or buildings?') {
       await page.getByRole('group', { name: 'Your answer', exact: true }).getByRole('radio', { name: 'Yes' }).check()
       await page.getByRole('button', { name: 'Continue' }).click()
       continue
@@ -575,6 +527,7 @@ test('income validation rejects invalid currency and PDF generation refuses over
     await page.getByRole('button', { name: 'Continue' }).click()
   }
   await expect(page.getByRole('heading', { name: 'Review your answers' })).toBeVisible()
+  if (!existsSync(sourcePdf)) return
   await page.getByLabel('Declaring parent name').fill('Fictional applicant '.repeat(30))
   await page.getByRole('button', { name: 'Confirm reviewed fictional answers' }).click()
   const output = page.getByRole('region', { name: 'Watermarked original-form demonstration' })
