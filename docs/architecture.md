@@ -1,28 +1,45 @@
 # Architecture
 
+## Telangana income certificate preview
+
 ```mermaid
-flowchart LR
-  UI[Accessible multilingual React UI] --> Session[Application session engine]
-  Session --> Config[Conversation template configuration]
-  Session --> Validation[Typed field validation and income reconciliation]
-  Candidate[Trusted candidate providers] --> Session
-  Capture[Public fictional document capture] --> LocalOCR[Same-origin Tesseract worker]
-  LocalOCR --> Mapper[Typed document field mapper]
-  Mapper --> Review[Explicit bulk review]
-  Review --> Session
-  Posters[Local QR poster generator] --> Entry[Allowlisted QR service entry]
-  Entry --> Session
-  Entry --> Forms[Pending form information pages]
-  Lab[Developer OCR lab] --> LocalOCR
-  UI --> Recognition[Browser recognition adapter]
-  UI --> Synthesis[Browser synthesis adapter]
-  Session --> Review[Consolidated editable review]
-  Review --> Confirm[Single explicit demo confirmation]
-  Diagnostics[Developer speech and PDF diagnostics] --> ExistingPDF[Existing PDF inspection and fill modules]
-  TelanganaDemo[Consent-gated Telangana fiction route] --> Session
-  TelanganaDemo --> Synthetic[Generated fictional summary PDF]
-  Readiness[Developer readiness route] --> Calibration[Checksum-verified calibration-only PDF]
+flowchart TD
+  QR[Office poster QR] --> Entry[Telugu or English demo and consent]
+  Hosting[AWS Amplify Gen 3 static hosting] -->|Vite app and same-origin OCR assets| Entry
+  Entry --> Mode{How would you like to start?}
+  Mode --> Voice[Browser speech and tap controls]
+  Voice <-.-> Provider[Possible browser speech provider]
+  Mode --> Text[Typed answers]
+  Mode --> Photo[Phone camera or gallery]
+  Photo --> Owner[Document type and owner]
+  Owner --> OCR[In-browser Tesseract worker]
+  OCR --> Check[Review suggestions and resolve conflicts]
+  Check -->|Accepted fields| Session[In-memory session]
+  Voice --> Session
+  Text --> Session
+  Session --> Missing{More questions?}
+  Missing -->|Yes| Ask[Ask for missing details by voice or text]
+  Ask --> Session
+  Missing -->|No| Review[Review details and reconciled income]
+  Review -->|Edit| Session
+  Review -->|Confirm and acknowledge| Generate[Prepare draft]
+  Generate --> Fetch[Request blank form from official site]
+  Fetch -->|Blocked or unavailable| Local[Select original blank PDF locally]
+  Fetch -->|Received| Verify{Matches registered source?}
+  Local --> Verify
+  Verify -->|No| Local
+  Verify -->|Yes| Render[Local overlay and watermark]
+  Render --> Output[Preview and download unsigned draft]
 ```
+
+The public route is `/telangana-income-certificate-demo`. Amplify serves the static build and SPA fallback. No application backend, database or cloud OCR service participates. Only the browser speech service may process spoken answers externally. Requesting the blank PDF contacts its host without sending form answers. A download can remain on the device after the session ends.
+
+### Application decisions
+
+- `TelanganaIncomeCertificateDemo.tsx` manages consent, language, owner selection policy, review and PDF checks. Only a parent document enables field suggestions. A beneficiary or uncertain selection cannot fill the parent’s details. Names are entered separately. Gender and DOB have unresolved ownership on the source form. Review them explicitly or omit them.
+- `conversation-demo.ts` supplies short citizen questions separately from the engineering inventory. `ConversationalApplication.tsx` speaks an introduction once, reads choices and uses a spoken date example. The numeric format hint belongs to text input. After playback, recognition waits 650 ms and reports listening on start. Selecting a radio answer cancels the current speech turn so a late transcript cannot replace it.
+- Five annual income sources feed a derived total and Telugu words. Review and correction precede confirmation. Before rendering, verify the blank PDF checksum, single page, 612 × 792 point dimensions, zero rotation and absence of AcroForm fields. Overflow requires correction. The original is excluded from the hosted build.
+- The current inventory has **22 candidate field IDs and 23 rectangles** including two ward/village segments and a proposed total. All placements remain pending. The historical count of 21 predates the total. Ration-card type, other-income description, declaration and signatures are omitted. The watermarked draft is for testing only.
 
 ## Public application session
 
@@ -36,7 +53,7 @@ Each asynchronous operation is associated with a session, document and run gener
 
 ## QR service access
 
-`src/qr/qr-service-registry.ts` derives the three registered government entries from the shared form registry and adds the only available workflow, the fictional demo. `/start/:serviceId` accepts a service ID from that registry and only an optional supported `lang` value; unexpected parameters are rejected. Demo links lead to the existing entry choices, and government-service links show their information-only status and link to their existing information pages. The route has no external redirect behavior and does not request camera or microphone permissions.
+The QR registry allows the general demo and the dedicated Telangana demo. The latter links directly to its route with an optional supported language. Registered government service links remain informational. The QR contains no applicant data. Entry alone requests neither microphone nor camera access.
 
 `/service-posters` uses the MIT-licensed `qrcode` package to generate PNGs in the browser and the Apache-2.0 `jsqr` package in tests to decode actual rendered pixels. `VITE_POSTER_PUBLIC_ORIGIN` can be set at build time to a trusted HTTPS origin; otherwise the current origin is used. It is validated as an origin with no path, query, credentials or fragment. Poster routes contain only a registered service ID and supported language. Print CSS exposes only the A4 poster, not app navigation or editing controls.
 
@@ -54,7 +71,7 @@ After confirmation, the route creates a synthetic fictional summary PDF from rev
 
 ## Form and PDF boundaries
 
-The shared registry lists the three intended forms, but real guided routes remain gated and QR destinations remain information-only. The fictional demo is the only public application workflow. Telangana's 21 proposed coordinate mappings were not changed and are all `pending`; no coordinate is treated as independently verified. The calculated category total is not mapped to the source PDF, and actual government-PDF filling is disabled until every applicable human verification gate is satisfied.
+The developer summary and the public Telangana draft use different renderers. The public route verifies the original blank PDF at generation time. No route submits a government application.
 
 The browser is the trust boundary for session data. There is no backend, database, applicant persistence, remote document upload or applicant analytics. The public demo and developer OCR lab read selected fictional image files locally in the browser; OCR assets are same-origin. QR generation is browser-local and does not send its payload to a QR service. Generated PDFs exist in memory only and are exposed through revocable object URLs. Configure an SPA rewrite if hosting the client-side routes, subject to a separate deployment approval.
 
