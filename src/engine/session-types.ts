@@ -15,7 +15,7 @@ export interface FieldCondition {
 
 export interface ConversationFieldDefinition {
   id: string
-  documentField?: 'name' | 'dateOfBirth' | 'gender' | 'houseNumber' | 'district' | 'pinCode'
+  documentField?: 'name' | 'dateOfBirth' | 'gender' | 'houseNumber' | 'district' | 'pinCode' | 'mandal' | 'village' | 'rationCardNumber'
   label: LocalizedText
   question: LocalizedText
   help: LocalizedText
