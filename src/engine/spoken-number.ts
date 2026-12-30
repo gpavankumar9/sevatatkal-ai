@@ -21,7 +21,7 @@ const spokenNumbers: Readonly<Record<string, number>> = {
   'छियासी': 86, 'सत्तासी': 87, 'अठासी': 88, 'नवासी': 89, 'इक्यानवे': 91, 'तिरानवे': 93, 'चौरानवे': 94,
   'पचानवे': 95, 'छियानवे': 96, 'सत्तानवे': 97, 'अट्ठानवे': 98, 'निन्यानवे': 99,
   'सत्तर': 70, 'अस्सी': 80, 'नब्बे': 90, 'बानवे': 92, 'बानव': 92,
-  'సున్నా': 0, 'శూన్యం': 0, 'ఒకటి': 1, 'ఒక': 1, 'రెండు': 2, 'మూడు': 3, 'నాలుగు': 4, 'ఐదు': 5, 'ఆరు': 6,
+  'సున్నా': 0, 'సున్న': 0, 'జీరో': 0, 'శూన్యం': 0, 'ఒకటి': 1, 'ఒక': 1, 'రెండు': 2, 'మూడు': 3, 'నాలుగు': 4, 'ఐదు': 5, 'ఆరు': 6,
   'ఏడు': 7, 'ఎనిమిది': 8, 'తొమ్మిది': 9, 'పది': 10, 'పదకొండు': 11, 'పన్నెండు': 12, 'పదమూడు': 13,
   'పద్నాలుగు': 14, 'పదిహేను': 15, 'పదహారు': 16, 'పదిహేడు': 17, 'పద్దెనిమిది': 18, 'పంతొమ్మిది': 19, 'పందొమ్మిది': 19,
   'ఇరవై': 20, 'ముప్పై': 30, 'నలభై': 40, 'యాభై': 50, 'అరవై': 60, 'డెబ్బై': 70, 'ఎనభై': 80, 'తొంభై': 90,
@@ -31,7 +31,11 @@ const scales: Readonly<Record<string, 'hundred' | 'thousand' | 'lakh' | 'crore'>
   hundred: 'hundred',
   thousand: 'thousand',
   lakh: 'lakh',
+  lakhs: 'lakh',
   lac: 'lakh',
+  lacs: 'lakh',
+  లాక్: 'lakh',
+  లాక్స్: 'lakh',
   crore: 'crore',
   crores: 'crore',
   सौ: 'hundred',
@@ -54,7 +58,7 @@ const scales: Readonly<Record<string, 'hundred' | 'thousand' | 'lakh' | 'crore'>
 const digitValues: Readonly<Record<string, number>> = {
   zero: 0, oh: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
   'शून्य': 0, 'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4, 'पाँच': 5, 'पांच': 5, 'छह': 6, 'छः': 6, 'सात': 7, 'आठ': 8, 'नौ': 9,
-  'సున్నా': 0, 'శూన్యం': 0, 'ఒకటి': 1, 'ఒక': 1, 'రెండు': 2, 'మూడు': 3, 'నాలుగు': 4, 'ఐదు': 5, 'ఆరు': 6,
+  'సున్నా': 0, 'సున్న': 0, 'జీరో': 0, 'శూన్యం': 0, 'ఒకటి': 1, 'ఒక': 1, 'రెండు': 2, 'మూడు': 3, 'నాలుగు': 4, 'ఐదు': 5, 'ఆరు': 6,
   'ఏడు': 7, 'ఎనిమిది': 8, 'తొమ్మిది': 9,
 }
 
@@ -308,9 +312,31 @@ export function normalizePinCodeResult(input: string): PinCodeNormalization {
   if (/^\d{6}$/u.test(numericDigits) && /^[\d\s,،]+$/u.test(cleaned)) return { status: 'valid', value: numericDigits }
 
   const tokens = cleaned.split(/\s+/u).filter(Boolean)
-  if (tokens.length === 6) {
-    const digits = tokens.map(spokenDigitValue)
-    if (digits.every((digit) => digit !== undefined)) return { status: 'valid', value: digits.join('') }
+  // Speech engines often alternate written digits, digit groups and number words.
+  // Expand only explicit digit counts. Never infer a missing zero from a short PIN.
+  const repeatCounts: Readonly<Record<string, number>> = {
+    double: 2, triple: 3, 'డబుల్': 2, 'ట్రిపుల్': 3, 'डबल': 2, 'ट्रिपल': 3,
+  }
+  const parts: string[] = []
+  let digitSequence = tokens.length > 0
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index]!
+    const repeat = repeatCounts[token]
+    if (repeat !== undefined) {
+      const digit = spokenDigitValue(tokens[++index] ?? '')
+      if (digit === undefined) { digitSequence = false; break }
+      parts.push(String(digit).repeat(repeat))
+    } else if (/^\d{1,6}$/u.test(token)) {
+      parts.push(token)
+    } else {
+      const digit = spokenDigitValue(token)
+      if (digit === undefined) { digitSequence = false; break }
+      parts.push(String(digit))
+    }
+  }
+  if (digitSequence) {
+    const value = parts.join('')
+    return value.length === 6 ? { status: 'valid', value } : { status: 'invalid' }
   }
 
   const amount = parseNumberPhrase(cleaned)

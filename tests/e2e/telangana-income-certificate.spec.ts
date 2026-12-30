@@ -11,7 +11,8 @@ const jsQrBundle = createRequire(import.meta.url).resolve('jsqr')
 type MockSpeechWindow = Window & {
   __incomeDemoSpeech: {
     recognitionStarts: number
-    emit: (transcript: string) => void
+    emit: (transcript: string, alternatives?: string[]) => void
+    silence?: (kind: 'no-speech' | 'end') => void
   }
 }
 
@@ -104,7 +105,7 @@ function teluguAnswerForPrompt(prompt: string, scenario: 'all-positive' | 'zero'
   if (prompt === "పుట్టిన తేదీ ఏమిటి?") return "ఆగస్టు ఐదు పంతొమ్మిది వందల తొంభై"
   if (prompt === "తండ్రి లేదా తల్లి నివసించే ప్రాంతం లేదా దగ్గరలోని గుర్తింపు స్థలం ఏమిటి?") return "Fictional locality"
   if (prompt === "తండ్రి లేదా తల్లి ఏ జిల్లాలో నివసిస్తున్నారు?") return "Fictional district"
-  if (prompt === "పిన్ కోడ్ ఏమిటి?") return "123456"
+  if (prompt === "పిన్ కోడ్ ఏమిటి?") return "500058"
   if (prompt === "తండ్రి లేదా తల్లి ఏ మండలంలో నివసిస్తున్నారు?") return "Fictional mandal"
   if (prompt === "తండ్రి లేదా తల్లి నివసించే వార్డు లేదా గ్రామం ఏది?") return "Fictional village"
   if (prompt === "ఇంటి నంబర్ ఏమిటి?") return "12-3"
@@ -342,9 +343,9 @@ test('voice-only journey completes with browser recognition and no document scan
     const host = window as MockSpeechWindow
     host.__incomeDemoSpeech = {
       recognitionStarts: 0,
-      emit: (transcript) => {
+      emit: (transcript, alternatives = []) => {
         const recognition = (window as MockSpeechWindow & { __activeRecognition?: RecognitionMock }).__activeRecognition
-        const result = Object.assign([{ transcript }], { isFinal: true })
+        const result = Object.assign([transcript, ...alternatives].map((value) => ({ transcript: value })), { isFinal: true })
         recognition?.onresult?.({ results: [result] } as RecognitionResult)
       },
     }
@@ -402,7 +403,9 @@ test('voice-only journey completes with browser recognition and no document scan
     const answer = answerForPrompt(prompt, 'zero')
     if (answer === null) throw new Error(`Missing fictional voice answer for question: ${prompt}`)
     await expect.poll(() => page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.recognitionStarts), { timeout: 15_000 }).toBeGreaterThan(count)
-    await page.evaluate((transcript) => (window as MockSpeechWindow).__incomeDemoSpeech.emit(transcript), answer)
+    if (prompt === 'what is the pin code?') {
+      await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.emit('50058', ['five lakhs fifty eight']))
+    } else await page.evaluate((transcript) => (window as MockSpeechWindow).__incomeDemoSpeech.emit(transcript), answer)
     await expect.poll(async () => {
       const current = page.locator('.current-question h2')
       return await current.count() === 0 || (await current.innerText()).toLowerCase() !== prompt
@@ -410,6 +413,7 @@ test('voice-only journey completes with browser recognition and no document scan
   }
   await expect(page.getByRole('heading', { name: 'Review your answers' })).toBeVisible()
   await expect(page.getByLabel('Annual income in figures')).toHaveValue('0')
+  await expect(page.getByLabel('PIN code', { exact: true })).toHaveValue('500058')
   await downloadAnswerCopy(page, false)
 })
 
@@ -425,14 +429,20 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
     const host = window as MockSpeechWindow
     host.__incomeDemoSpeech = {
       recognitionStarts: 0,
-      emit: (transcript) => {
+      emit: (transcript, alternatives = []) => {
         const recognition = (window as MockSpeechWindow & { __activeRecognition?: RecognitionMock }).__activeRecognition
-        const result = Object.assign([{ transcript }], { isFinal: true })
+        const result = Object.assign([transcript, ...alternatives].map((value) => ({ transcript: value })), { isFinal: true })
         recognition?.onresult?.({ results: [result] } as RecognitionResult)
+      },
+      silence: (kind) => {
+        const recognition = (window as MockSpeechWindow & { __activeRecognition?: MockRecognition }).__activeRecognition
+        if (kind === 'end') recognition?.onend?.()
+        else recognition?.onerror?.({ error: 'no-speech' } as Event & { error: string })
       },
     }
     class MockRecognition {
       lang = ''
+      maxAlternatives = 1
       onstart: (() => void) | null = null
       onresult: ((event: RecognitionResult) => void) | null = null
       onerror: ((event: Event & { error: string }) => void) | null = null
@@ -442,6 +452,7 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
       }
       start() {
         host.__incomeDemoSpeech.recognitionStarts++
+        document.documentElement.dataset.maxAlternatives = String(this.maxAlternatives)
         document.documentElement.dataset.recognitionLanguage = this.lang
         this.onstart?.()
       }
@@ -484,13 +495,16 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
   await expect(page.locator('.current-question h2')).toHaveText('లింగం ఏమిటి?')
   await expect(page.getByRole('radio', { name: 'మహిళ' })).toBeVisible()
   await expect(page.getByRole('radio', { name: 'పురుషుడు' })).toBeVisible()
+  let lastRecognitionStart = 0
   for (let count = 0; count < 40; count++) {
     const question = page.locator('.current-question h2')
     if (!await question.count()) break
     const prompt = await question.innerText()
     const answer = teluguAnswerForPrompt(prompt)
     if (answer === null) throw new Error(`Missing fictional Telugu voice answer for question: ${prompt}`)
-    await expect.poll(() => page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.recognitionStarts), { timeout: 15_000 }).toBeGreaterThan(count)
+    const starts = () => page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.recognitionStarts)
+    await expect.poll(starts, { timeout: 15_000 }).toBeGreaterThan(lastRecognitionStart)
+    lastRecognitionStart = await starts()
     await expect.poll(() => page.locator('html').getAttribute('data-recognition-language')).toBe('te-IN')
     const spoken = await page.locator('html').getAttribute('data-last-question-speech')
     expect(spoken).toContain(prompt)
@@ -499,7 +513,37 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
     expect(spoken).not.toMatch(/DD-MM-YYYY|ప్రకటన చేసే|కల్పిత విలువ/)
     if (count === 0) expect(spoken).toContain('నమస్కారం')
     else expect(spoken).not.toContain('నమస్కారం')
-    await page.evaluate((transcript) => (window as MockSpeechWindow).__incomeDemoSpeech.emit(transcript), answer)
+    if (count === 0) {
+      // Android may end a recognition attempt before the citizen begins speaking.
+      await page.waitForTimeout(1200)
+      await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.silence?.('end'))
+      await expect.poll(starts).toBeGreaterThan(lastRecognitionStart)
+      lastRecognitionStart = await starts()
+      await page.waitForTimeout(1200)
+      await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.silence?.('no-speech'))
+      await expect.poll(starts).toBeGreaterThan(lastRecognitionStart)
+      lastRecognitionStart = await starts()
+      await expect(page.locator('.conversation-status')).toContainText('ఇంకా వింటున్నాను', { timeout: 8000 })
+      // An invalid voice answer can be corrected by tapping a choice.
+      await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.emit('అస్పష్టమైన సమాధానం'))
+      await expect(page.locator('.current-question h2')).toHaveText(prompt)
+      await page.getByRole('radio', { name: answer }).check()
+      await page.getByRole('button', { name: 'కొనసాగించండి', exact: true }).click()
+    } else if (prompt === 'పిన్ కోడ్ ఏమిటి?') {
+      await expect(page.locator('html')).toHaveAttribute('data-max-alternatives', '5')
+      // A dropped zero remains incomplete. Manually correcting it resumes voice.
+      await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.emit('ఐదు 00 5 8'))
+      await expect(page.locator('#conversation-answer')).toHaveValue('ఐదు 00 5 8')
+      await page.locator('#conversation-answer').fill(answer)
+      await page.getByRole('button', { name: 'కొనసాగించండి', exact: true }).click()
+    } else if (prompt === 'పుట్టిన తేదీ ఏమిటి?') {
+      // Explicitly type just this answer while retaining voice mode.
+      await page.getByRole('button', { name: 'ఈ సమాధానాన్ని టైప్ చేయండి' }).click()
+      await page.locator('#conversation-answer').fill(answer)
+      await page.getByRole('button', { name: 'కొనసాగించండి', exact: true }).click()
+    } else {
+      await page.evaluate((transcript) => (window as MockSpeechWindow).__incomeDemoSpeech.emit(transcript), answer)
+    }
     await expect.poll(async () => {
       const current = page.locator('.current-question h2')
       return await current.count() === 0 || (await current.innerText()) !== prompt
@@ -507,6 +551,7 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
   }
   await expect(page.getByRole('heading', { name: 'మీ సమాధానాలను పరిశీలించండి' })).toBeVisible()
   await expect(page.getByLabel('వార్షిక ఆదాయం అంకెలలో')).toHaveValue('85000')
+  await expect(page.getByLabel('పిన్ కోడ్', { exact: true })).toHaveValue('500058')
   await expect(page.getByLabel('వార్షిక ఆదాయం అక్షరాలలో')).toHaveValue('ఎనభై ఐదు వేల రూపాయలు')
   if (existsSync(sourcePdf)) await confirmAndDownload(page, 'te-IN')
   else await downloadAnswerCopy(page, true)

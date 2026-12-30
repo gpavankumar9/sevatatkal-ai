@@ -19,6 +19,7 @@ export interface BrowserRecognitionInstance {
   lang: string
   interimResults: boolean
   continuous: boolean
+  maxAlternatives?: number
   onstart: (() => void) | null
   onresult: ((event: RecognitionResultEvent) => void) | null
   onerror: ((event: RecognitionErrorEvent) => void) | null
@@ -70,6 +71,8 @@ export class BrowserRecognitionAdapter {
     recognition.lang = language
     recognition.interimResults = true
     recognition.continuous = false
+    // Ask the browser for alternatives; support varies by speech service.
+    recognition.maxAlternatives = 5
     this.recognition = recognition
     recognition.onstart = () => {
       if (this.generation !== generation || this.recognition !== recognition) return
