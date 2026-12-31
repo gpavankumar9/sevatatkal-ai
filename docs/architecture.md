@@ -95,7 +95,7 @@ After capture, the visitor identifies the document owner. Only a parent-associat
 
 ### Telangana ration-card layout
 
-Parent-associated card OCR may suggest explicitly labeled ration-card number, village, mandal, district, house number and postal code at the end of a residential address. The user must review before accepting; a family-head name may be suggested as a parent name only with explicit confirmation of the relationship; shop number is not assigned. For the Telangana ration layout only, district edge separators are removed; mixed-script fragments are resolved only when an identical clean Latin district reading occurs in another labeled district entry. Original OCR evidence is retained, distinct valid districts remain conflicts, and unsupported fragments stay unaccepted. No card images or personal identifiers are stored in the repository.
+Parent-associated card OCR may suggest explicitly labeled ration-card number, village, mandal, district, house number and postal code at the end of a residential address. The user must review before accepting; a family-head name may be suggested as a parent name only with explicit confirmation of the relationship; shop number is not assigned. For the Telangana ration layout only, edge separators are removed from district, mandal and village values; separator-only candidates are omitted from review. Mixed-script fragments are resolved only when an identical clean Latin reading occurs under the same labeled field. Original OCR evidence is retained, distinct valid readings remain conflicts, and unsupported fragments stay unaccepted. No card images or personal identifiers are stored in the repository.
 
 ### Mobile voice feedback (Increment 5F)
 
