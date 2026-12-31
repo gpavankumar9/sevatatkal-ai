@@ -5,6 +5,7 @@
 **Category:** Social Good  
 **Live preview:** [SevaTatkal AI](https://preview-3yyb--sevatatkal-ai.amplify.app)  
 **Source:** [GitHub](https://github.com/gpavankumar9/sevatatkal-ai)  
+**Demo video:** [Watch the 2:41 public demo](https://youtu.be/Niabl_6Zv4Q)  
 **Fastest entry:** [Telugu income certificate preview](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN)
 
 ### Judge quick start
@@ -57,7 +58,7 @@ Category: Social Good (`#social-good`). Built for the AWS Amplify your Ideas Com
 - [Live application](https://preview-3yyb--sevatatkal-ai.amplify.app)
 - [Public source code and README (MIT)](https://github.com/gpavankumar9/sevatatkal-ai)
 - [Architecture and failure handling](https://github.com/gpavankumar9/sevatatkal-ai/blob/main/docs/architecture.md)
-- Demo video: **[insert public video URL after upload]**
+- [Public demo video (2:41, English captions)](https://youtu.be/Niabl_6Zv4Q)
 
 **Scan. Speak. Apply.** Paperwork should never become a barrier to receiving a service.
 
@@ -65,7 +66,7 @@ Category: Social Good (`#social-good`). Built for the AWS Amplify your Ideas Com
 
 - [Increment 5H](increment-5h-place-ocr-final-acceptance.md) records the exact tested application commit, deployment, unit/E2E/OCR/PDF/HTTPS checks, and owner acceptance checklist. [Hosted-template instructions](increment-5c-hosted-template.md) explain explicit approval, hashing and fail-closed behavior.
 - [Amplify skill evidence](amplify-skill-evidence.md) describes the original skill-guided Gen 3 design; the 5H record documents the actual later hosted deployment.
-- The approved demo story is retained; the final public upload must meet the competition's video disclosure and rights requirements. Use mock-data footage only. Do not imply automatic WhatsApp delivery, government approval, or submission integration.
+- The [approved public demo](https://youtu.be/Niabl_6Zv4Q) was published on 31 December 2026. YouTube Studio confirmed Public visibility and published English captions; the description begins with `#AWSAmplifyCompetition`. The video is 2:41, and its closing card and narration script name the competition. Illustrative scenes and AI narration are disclosed; the phone journey uses mock data. YouTube's automated checks do not independently establish all material reuse rights. No government affiliation or automatic submission/WhatsApp integration is claimed.
 - Current boundary: post-5H owner physical acceptance is outstanding in the committed record; repeated-digit recognition and OCR speed are deferred, and CSP was absent. No new performance or impact claims are made.
 
 ### Suggested final owner check (before submitting)
@@ -85,7 +86,7 @@ The standard Vitest configuration previously discovered 163 tests and omitted 58
 See the [competition rules](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae/amplify-your-ideas?tab=rules) and [Builder Center project publishing guide](https://builder.aws.com/content/3JVlS5EVmqlZEcNMWMNeJhln9Sp/introducing-hackathons-on-aws-builder-center). Before publishing:
 
 - Confirm the public Amplify site, repository with MIT license, and skill installation/use evidence are reachable without login.
-- Finalize the article with the measured running cost and public video URL. The draft above exceeds 500 words; publish the article in Builder Center and link it in the project (include the article body in the project too where practical).
+- Finalize the article with the measured running cost; the public video URL has been inserted. The draft above exceeds 500 words; publish the article in Builder Center and link it in the project (include the article body in the project too where practical).
 - Make the final video shorter than three minutes, verbally identify the competition, begin its public video description with `#AWSAmplifyCompetition`, and publish it on an accepted public video platform. Verify rights and redact any real identifiers or third-party material without permission.
 - Set the project category tag to `#social-good`, fill the repository and live-demo links, include the article/demo links, preview the project and publish it before the deadline. A saved draft is not a submission.
 - Keep the URL working throughout judging. No real identity cards, unapproved government PDFs, raw voice recordings, AWS credentials or billing account identifiers belong in the public repository.
