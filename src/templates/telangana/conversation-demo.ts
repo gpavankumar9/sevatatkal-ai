@@ -229,7 +229,7 @@ export function createTelanganaConversationDemoTemplate(completeTemplate: Comple
 const citizenQuestions: Readonly<Record<string, ConversationFieldDefinition['question']>> = {
   'opening-blank-1': { 'en-US': "What is the parent's name?", 'te-IN': "తండ్రి లేదా తల్లి పేరు ఏమిటి?" },
   'opening-blank-2': { 'en-US': "What is the name of the person the certificate is for?", 'te-IN': "ఈ ధ్రువపత్రం అవసరమైన వ్యక్తి పేరు ఏమిటి?" },
-  'gender': { 'en-US': "What gender should be entered?", 'te-IN': "లింగం ఏమిటి?" },
+  'gender': { 'en-US': "What is your gender?", 'te-IN': "మీ లింగం ఏమిటి?" },
   'date-of-birth': { 'en-US': "What is the date of birth?", 'te-IN': "పుట్టిన తేదీ ఏమిటి?" },
   'locality-landmark': { 'en-US': "What is the parent's locality or nearby landmark?", 'te-IN': "తండ్రి లేదా తల్లి నివసించే ప్రాంతం లేదా దగ్గరలోని గుర్తింపు స్థలం ఏమిటి?" },
   'district': { 'en-US': "Which district does the parent live in?", 'te-IN': "తండ్రి లేదా తల్లి ఏ జిల్లాలో నివసిస్తున్నారు?" },

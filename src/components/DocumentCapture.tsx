@@ -17,6 +17,16 @@ import { mapDocumentText, toValueCandidate, validateMappedDocumentValue, type Do
 import { defaultOcrLanguagesForInterface, type OcrLanguage, type OcrProgress, type OcrResult } from '../ocr/ocr-types'
 import './document-capture.css'
 
+function CardPhotoPreview({ file, rotation, label }: { file: File; rotation: ImageRotation; label: string }) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    const next = URL.createObjectURL(file)
+    setUrl(next)
+    return () => URL.revokeObjectURL(next)
+  }, [file])
+  return <div className="public-document-preview">{url && <img src={url} alt={label} style={{ transform: `rotate(${rotation}deg)` }} />}</div>
+}
+
 const languageOptions: { code: OcrLanguage; label: string }[] = [
   { code: 'eng', label: 'English' },
   { code: 'hin', label: 'Hindi' },
@@ -451,7 +461,6 @@ export function DocumentCapture({
   const manualLanguagesRef = useRef(false)
   type CardSide = 'front' | 'back'
   const requestedSide = useRef<CardSide>('front')
-  const [activeSide, setActiveSide] = useState<CardSide>('front')
   const [cardSides, setCardSides] = useState<Partial<Record<CardSide, { file: File; rotation: ImageRotation }>>>({})
   const [file, setFile] = useState<File | null>(null)
   const [documentSubject, setDocumentSubject] = useState<DocumentSubject | null>(null)
@@ -588,8 +597,7 @@ export function DocumentCapture({
       setPreviewUrl(url)
       setFile(selected)
       if (citizen) {
-        if (!manualLanguagesRef.current) setLanguages(defaultOcrLanguagesForInterface(language))
-        setActiveSide(side)
+        if (!manualLanguagesRef.current) setLanguages(['eng', 'tel'])
         setCardSides((previous) => ({ ...previous, [side]: { file: selected, rotation: 0 } }))
       }
       setImageInfo({ type: inspected.type, size: selected.size, width: inspected.width, height: inspected.height })
@@ -650,7 +658,6 @@ export function DocumentCapture({
       await inspectImageFile(frontFile, DEFAULT_MAX_DECODED_PIXELS)
       if (!isCurrent(operation, documentId, sessionId)) return
       setCardSides({ front: { file: frontFile, rotation: 0 }, back: { file: backFile, rotation: 0 } })
-      setActiveSide('back')
       setFile(backFile)
       setPreviewUrl(URL.createObjectURL(backFile))
       setImageInfo({ ...inspected, size: backFile.size })
@@ -665,23 +672,6 @@ export function DocumentCapture({
         setStage('idle')
         setStatus(messageFor(error, text))
       }
-    }
-  }
-
-  async function previewSide(side: CardSide) {
-    const selected = cardSides[side]
-    if (!selected || busy) return
-    try {
-      const operation = operationRef.current
-      const inspected = await inspectImageFile(selected.file, DEFAULT_MAX_DECODED_PIXELS)
-      if (operation !== operationRef.current) return
-      setActiveSide(side)
-      setFile(selected.file)
-      setPreviewUrl(URL.createObjectURL(selected.file))
-      setRotation(selected.rotation)
-      setImageInfo({ ...inspected, size: selected.file.size })
-    } catch (error) {
-      setStatus(messageFor(error, text))
     }
   }
 
@@ -764,39 +754,60 @@ export function DocumentCapture({
               ? field.documentField : undefined,
           })) }
         : template
-      const inputs = citizen ? (['front', 'back'] as const).flatMap((side) => cardSides[side] ? [cardSides[side]!] : []) : [{ file: file!, rotation }]
+      const inputs = citizen ? (['front', 'back'] as const).flatMap((side) => cardSides[side] ? [{ ...cardSides[side]!, side }] : []) : [{ file: file!, rotation, side: null }]
       const recognizedSides: OcrResult[] = []
+      const incompleteSides: CardSide[] = []
       for (const input of inputs) {
         try {
-        const prepared = await prepareImageForOcr(input.file, { left: 0, top: 0, width: 100, height: 100 }, input.rotation, DEFAULT_MAX_DECODED_PIXELS)
-        if (!current()) return
-        const modelLoadingDurationMs = await provider.initialize(languages, reportProgress, 'best-int')
-        if (!current()) return
-        let recognized = await provider.recognize(prepared.canvas, languages, prepared.diagnostics, modelLoadingDurationMs, reportProgress, 'auto', 'best-int')
-        if (!current()) return
-        // Mobile photos often contain a dark margin or patterned background. Only retry when
-        // the first pass found no usable card fields; never silently replace a valid candidate.
-        const usefulCount = (ocr: OcrResult) => mapDocumentText(ocr.extractedText, { ...template }, {
-          documentId, runId, engineConfidence: ocr.engineConfidence,
-        }).candidates.filter((candidate) => candidate.fieldId && candidate.normalizedValue !== null).length
-        if (citizen && usefulCount(recognized) === 0) {
-          for (const crop of [{ left: 0, top: 0, width: 100, height: 100 }, { left: 12, top: 12, width: 76, height: 76 }]) {
-            const enhanced = await prepareImageForOcr(input.file, crop, input.rotation, DEFAULT_MAX_DECODED_PIXELS, { preprocessing: 'contrast', upscaleFactor: 2 })
-            if (!current()) return
+          const prepared = await prepareImageForOcr(input.file, { left: 0, top: 0, width: 100, height: 100 }, input.rotation, DEFAULT_MAX_DECODED_PIXELS)
+          if (!current()) return
+          const modelLoadingDurationMs = await provider.initialize(languages, reportProgress, 'best-int')
+          if (!current()) return
+          let recognized = await provider.recognize(prepared.canvas, languages, prepared.diagnostics, modelLoadingDurationMs, reportProgress, 'auto', 'best-int')
+          if (!current()) return
+          const expected = input.side === 'front' ? ['rationCardNumber', 'familyHeadName'] : ['village', 'mandal', 'district', 'houseNumber', 'pinCode']
+          const found = (ocr: OcrResult) => new Set(mapDocumentText(ocr.extractedText, template, {
+            documentId, runId, engineConfidence: ocr.engineConfidence,
+          }).candidates.filter((candidate) => candidate.normalizedValue !== null && expected.includes(candidate.sourceField)).map((candidate) => candidate.sourceField))
+          if (citizen && found(recognized).size < expected.length) {
+            // Keep the whole card first: cropping a photograph can cut off labels or the PIN.
+            // Try Latin text separately on bilingual cards and merge only passes adding fields.
             const english = languages.includes('eng') ? ['eng'] as const : languages
-            const loading = await provider.initialize(english, reportProgress, 'best-int')
-            if (!current()) return
-            const retry = await provider.recognize(enhanced.canvas, english, enhanced.diagnostics, loading, reportProgress, 'sparse-text', 'best-int')
-            if (!current()) return
-            if (usefulCount(retry) > usefulCount(recognized) || recognized.status !== 'success' && retry.status === 'success') recognized = retry
-            if (usefulCount(recognized) > 0) break
+            const attempts = [
+              { mode: 'auto', crop: { left: 0, top: 0, width: 100, height: 100 }, preprocessing: 'none', upscaleFactor: 1 },
+              { mode: 'auto', crop: { left: 0, top: 0, width: 100, height: 100 }, preprocessing: 'contrast', upscaleFactor: 2 },
+              { mode: 'sparse-text', crop: { left: 0, top: 0, width: 100, height: 100 }, preprocessing: 'contrast', upscaleFactor: 2 },
+              { mode: 'sparse-text', crop: { left: 8, top: 8, width: 84, height: 84 }, preprocessing: 'contrast', upscaleFactor: 2 },
+            ] as const
+            for (const attempt of attempts) {
+              if (attempt.preprocessing === 'none' && languages.length === english.length) continue
+              try {
+                const enhanced = await prepareImageForOcr(input.file, attempt.crop, input.rotation, DEFAULT_MAX_DECODED_PIXELS, { preprocessing: attempt.preprocessing, upscaleFactor: attempt.upscaleFactor })
+                if (!current()) return
+                const loading = await provider.initialize(english, reportProgress, 'best-int')
+                if (!current()) return
+                const retry = await provider.recognize(enhanced.canvas, english, enhanced.diagnostics, loading, reportProgress, attempt.mode, 'best-int')
+                if (!current()) return
+                const previousFields = found(recognized)
+                const retryFields = found(retry)
+                if (retry.status === 'success' && [...retryFields].some((field) => !previousFields.has(field))) {
+                  recognized = recognized.status === 'success'
+                    ? { ...recognized, extractedText: recognized.extractedText + '\n\n' + retry.extractedText, engineConfidence: null, textBounds: null }
+                    : retry
+                }
+                if (found(recognized).size === expected.length) break
+              } catch (error) {
+                if (!current()) return
+                setLastErrorCategory(diagnosticCategory(error))
+              }
+            }
           }
-        }
-        recognizedSides.push(recognized)
+          if (input.side && found(recognized).size < expected.length) incompleteSides.push(input.side)
+          recognizedSides.push(recognized)
         } catch (error) {
           if (!current()) return
+          if (input.side) incompleteSides.push(input.side)
           if (!citizen || inputs.length === 1) throw error
-          // Retain earlier successful OCR if the other photo fails.
           setLastErrorCategory(diagnosticCategory(error))
         }
       }
@@ -835,7 +846,7 @@ export function DocumentCapture({
         ])))
         setEditedByUser({})
         const supportedFields = mapped.candidates.filter((candidate) => candidate.fieldId !== null).length
-        setStatus(supportedFields > 0 ? (citizen && successful.length < inputs.length ? (te ? 'ఒక ఫోటో చదవలేకపోయాము. లభించిన వివరాలను నిర్ధారించండి లేదా మళ్లీ ఫోటో తీయండి.' : 'One photo could not be read. Review the available details or retake the photo.') : text.recognitionComplete) : text.textNoFields)
+        setStatus(supportedFields > 0 ? (citizen && incompleteSides.length ? (te ? 'కొన్ని వివరాలు చదవలేకపోయాము. లభించిన వివరాలను నిర్ధారించండి. అవసరమైతే మళ్లీ ఫోటో తీయండి లేదా మిగిలిన వివరాలు చెప్పండి.' : 'Some card details could not be read. Confirm the available details, retake the photo if needed, or answer the remaining questions.') : text.recognitionComplete) : text.textNoFields)
       } else {
         setStatus(text.noText)
       }
@@ -1024,7 +1035,6 @@ export function DocumentCapture({
               <small>{cardSides[side] ? (te ? 'ఫోటో సిద్ధంగా ఉంది' : 'Photo ready') : (te ? 'ఫోటో అవసరం లేదు, ఐచ్ఛికం' : 'Optional photo')}</small>
               <button type="button" className="button button-primary" disabled={busy || stage === 'validating'} onClick={() => openPhoneCamera(side)}>{side === 'front' ? (te ? 'ముందు ఫోటో తీయండి' : 'Capture front') : (te ? 'వెనుక ఫోటో తీయండి' : 'Capture back')}</button>
               <button type="button" className="button button-secondary" disabled={busy || stage === 'validating'} onClick={() => { requestedSide.current = side; uploadRef.current?.click() }}>{side === 'front' ? (te ? 'ముందు చిత్రం ఎంచుకోండి' : 'Choose front image') : (te ? 'వెనుక చిత్రం ఎంచుకోండి' : 'Choose back image')}</button>
-              {cardSides[side] && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void previewSide(side)}>{te ? 'ఫోటో చూడండి' : 'View photo'}</button>}
             </div>)}
           </div>
           <button type="button" className="button button-secondary" disabled={busy || stage === 'validating'} onClick={() => void selectBothSamples()}>{te ? 'నమూనా తెరవండి' : 'Open sample'}</button>
@@ -1120,7 +1130,33 @@ export function DocumentCapture({
         {!citizen && status !== text.noDocument && <p className="public-document-status">{status}</p>}
       </section>
 
-      {(!citizen || previewUrl) && <section className="diagnostic-card" aria-labelledby="public-document-preview-title">
+      {citizen && Object.keys(cardSides).length > 0 && <section className="diagnostic-card" aria-labelledby="card-photos-title">
+        <h2 id="card-photos-title">{text.preview}</h2>
+        <div className="public-document-card-sides">
+          {(['front', 'back'] as const).map((side) => {
+            const photo = cardSides[side]
+            const label = side === 'front' ? (te ? 'ముందు వైపు' : 'Front side') : (te ? 'వెనుక వైపు' : 'Back side')
+            return photo && <div key={side} className="public-document-card-side">
+              <strong>{label}</strong>
+              <CardPhotoPreview file={photo.file} rotation={photo.rotation} label={label} />
+              <label>{text.rotate}
+                <select aria-label={label + ' — ' + text.rotate} value={photo.rotation} disabled={busy || stage === 'validating'} onChange={(event) => {
+                  const nextRotation = Number(event.target.value) as ImageRotation
+                  setCardSides((current) => current[side] ? { ...current, [side]: { ...current[side]!, rotation: nextRotation } } : current)
+                  setResult(null)
+                  setMapping(null)
+                  setSelection({})
+                  setLastErrorCategory(null)
+                  setStatus(text.readySelected)
+                }}>
+                  <option value={0}>0°</option><option value={90}>90°</option><option value={180}>180°</option><option value={270}>270°</option>
+                </select>
+              </label>
+            </div>
+          })}
+        </div>
+      </section>}
+      {!citizen && <section className="diagnostic-card" aria-labelledby="public-document-preview-title">
         <h2 id="public-document-preview-title">{text.preview}</h2>
         {previewUrl ? (
           <>
@@ -1133,7 +1169,6 @@ export function DocumentCapture({
               <select aria-label={text.rotate} value={rotation} disabled={busy} onChange={(event) => {
                 const nextRotation = Number(event.target.value) as ImageRotation
                 setRotation(nextRotation)
-                if (citizen) setCardSides((current) => current[activeSide] ? { ...current, [activeSide]: { ...current[activeSide]!, rotation: nextRotation } } : current)
                 setResult(null)
                 setMapping(null)
                 setSelection({})

@@ -12,13 +12,16 @@ describe('PIN speech recovery', () => {
     'ఐదు 000 ఐదు 8',
     '5,0,0,0,5,8',
     '5 triple zero five eight',
+    'five three zeros five eight',
+    'ఐదు మూడు సున్నాలు ఐదు ఎనిమిది',
+    '5 3 జీరోలు 5 8',
     'ఐదు ట్రిపుల్ జీరో ఐదు ఎనిమిది',
     '౫౦౦౦౫౮',
   ])('normalizes %s without inventing digits', (phrase) => {
     expect(normalizePinCode(phrase)).toBe('500058')
   })
 
-  it.each(['50058', '5,58', 'ఐదు 00 5 8', 'five double zero five eight', 'ఐదు 0 5 8', '5000058'])('rejects incomplete or oversized %s', (phrase) => {
+  it.each(['50058', '5,58', 'ఐదు 00 5 8', 'five double zero five eight', 'ఐదు 0 5 8', '5000058', 'five three zero five eight'])('rejects incomplete or oversized %s', (phrase) => {
     expect(normalizePinCode(phrase)).toBeNull()
   })
 
