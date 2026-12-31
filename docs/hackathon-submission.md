@@ -38,13 +38,34 @@ Our aha moment came from real mobile testing. A successful lab test did not mean
 
 The dedicated Telugu income-certificate journey demonstrates the concept end to end using mock information. The generic conversation demonstration also supports Hindi and English. We envision adapting the same form/session pattern to other government services, bank account opening, withdrawal slips, and any setting where people must transfer known information onto paper, across languages and countries. Each new domain needs verified source forms, mappings, privacy checks and accessibility testing.
 
+### Designing for confidence, not just convenience
+
+For a citizen, the practical benefit of this design is fewer repeated questions, an opportunity to correct a misheard answer, and a draft they can inspect before approaching the service counter. We use mock information in the demonstration and do not claim measured time savings, government endorsement, or automatic submission. The actual service-specific implementation is the Telangana income-certificate preview. Other forms and broader multilingual coverage are opportunities for future verified integrations rather than promises of completed workflows.
+
+### A builder tip and what I would do differently
+
+The most useful lesson was to test the entire journey from a real QR scan on a physical phone before declaring the feature complete. Unit tests and browser emulation are important but cannot reproduce every microphone behavior, camera image or user interruption. Separate speech capture from field validation, keep original OCR evidence, and ask the user to resolve conflicts rather than silently guessing. For static web applications, I would start by considering whether processing can remain in the browser before adding a managed inference service or database. The [AWS Agent Toolkit skill evidence](https://github.com/gpavankumar9/sevatatkal-ai/blob/main/docs/amplify-skill-evidence.md) and [architecture decisions](https://github.com/gpavankumar9/sevatatkal-ai/blob/main/docs/architecture-decisions.md) explain the choices made while building this project. Next time I would begin mobile acceptance earlier, test more varied card layouts and measure completion time and correction effort with consenting users before making impact claims.
+
+### Running cost and deployment
+
+The prototype was designed for the Amplify free tier with a target hosting cost of USD 0 within eligible allowances. There are no metered application OCR or speech API integrations, no applicant database, and no application backend; browser OCR uses local device resources and downloads language assets from the hosting origin. Actual hosting charges depend on traffic, applicable allowances and account usage. **Before publishing, replace this note with the actual AWS billing or usage result and the period measured: [owner-confirmed cost and dates].** The [cost analysis](https://github.com/gpavankumar9/sevatatkal-ai/blob/main/docs/cost-analysis.md) records the design assumptions; it is not an invoice.
+
+### Try the project
+
+Category: Social Good (`#social-good`). Built for the AWS Amplify your Ideas Competition.
+
+- [Live application](https://preview-3yyb--sevatatkal-ai.amplify.app)
+- [Public source code and README (MIT)](https://github.com/gpavankumar9/sevatatkal-ai)
+- [Architecture and failure handling](https://github.com/gpavankumar9/sevatatkal-ai/blob/main/docs/architecture.md)
+- Demo video: **[insert public video URL after upload]**
+
 **Scan. Speak. Apply.** Paperwork should never become a barrier to receiving a service.
 
 ### Evidence for submission
 
 - [Increment 5H](increment-5h-place-ocr-final-acceptance.md) records the exact tested application commit, deployment, unit/E2E/OCR/PDF/HTTPS checks, and owner acceptance checklist. [Hosted-template instructions](increment-5c-hosted-template.md) explain explicit approval, hashing and fail-closed behavior.
 - [Amplify skill evidence](amplify-skill-evidence.md) describes the original skill-guided Gen 3 design; the 5H record documents the actual later hosted deployment.
-- The approved demo video is supplied separately through the hackathon submission. Preserve it unchanged; use mock-data footage only. Do not imply automatic WhatsApp delivery, government approval, or submission integration.
+- The approved demo story is retained; the final public upload must meet the competition's video disclosure and rights requirements. Use mock-data footage only. Do not imply automatic WhatsApp delivery, government approval, or submission integration.
 - Current boundary: post-5H owner physical acceptance is outstanding in the committed record; repeated-digit recognition and OCR speed are deferred, and CSP was absent. No new performance or impact claims are made.
 
 ### Suggested final owner check (before submitting)
@@ -52,9 +73,19 @@ The dedicated Telugu income-certificate journey demonstrates the concept end to 
 1. In a fresh mobile browser, open the public stable URL; use the supported sample rather than any real document.
 2. Confirm the village and mandal independently on the latest scan build; review district, house number and PIN. Continue to remaining voice questions; use text if recognition misses a digit.
 3. Download and visibly inspect the original-layout watermarked PDF. Save only redacted/mock-data evidence, and record the exact deployment and result. This is not evidence of an approved government application.
-4. Open the approved video separately and verify sample identifiers, captions and audio are suitable for public sharing; submit the live URL, public GitHub URL, article and unchanged video.
+4. Open the approved video separately and verify sample identifiers, captions and audio are suitable for public sharing; submit the live URL, public GitHub URL, article and compliant final video.
 5. Do not deploy production or introduce new services just before the submission.
 
 ### Submission documentation review (31 December 2026)
 
 The standard Vitest configuration previously discovered 163 tests and omitted 58 source-located tests. It now includes both directories. A local test snapshot was checked against the repository's source/test blob hashes and the unified `npm test` run passed **221/221 tests across 22 files**. Installed dependencies were reused; this was not a fresh-clone installation test. The three unused/missing image/SVG source assets were not needed by the unit suite. The current preview's Telugu entry, consent gating, start-mode selection and scan controls were inspected in a live browser. This documentation/test-discovery update does not change the deployed app, and the prior E2E/OCR/PDF/HTTPS evidence is not represented as a fresh test run.
+
+### Official submission checklist
+
+See the [competition rules](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae/amplify-your-ideas?tab=rules) and [Builder Center project publishing guide](https://builder.aws.com/content/3JVlS5EVmqlZEcNMWMNeJhln9Sp/introducing-hackathons-on-aws-builder-center). Before publishing:
+
+- Confirm the public Amplify site, repository with MIT license, and skill installation/use evidence are reachable without login.
+- Finalize the article with the measured running cost and public video URL. The draft above exceeds 500 words; publish the article in Builder Center and link it in the project (include the article body in the project too where practical).
+- Make the final video shorter than three minutes, verbally identify the competition, begin its public video description with `#AWSAmplifyCompetition`, and publish it on an accepted public video platform. Verify rights and redact any real identifiers or third-party material without permission.
+- Set the project category tag to `#social-good`, fill the repository and live-demo links, include the article/demo links, preview the project and publish it before the deadline. A saved draft is not a submission.
+- Keep the URL working throughout judging. No real identity cards, unapproved government PDFs, raw voice recordings, AWS credentials or billing account identifiers belong in the public repository.
