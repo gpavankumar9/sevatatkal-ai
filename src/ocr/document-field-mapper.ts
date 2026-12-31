@@ -68,6 +68,35 @@ function comparable(value: string): string {
   return value.normalize('NFKC').trim().toLocaleLowerCase()
 }
 
+// Remove only edge separators from a labeled district OCR value. Keep internal
+// spelling and punctuation, and never infer a district from a PIN or address.
+function stripDistrictEdgeNoise(value: string): string {
+  return value.trim().replace(/^[\s|:;–—-]+|[\s|:;–—-]+$/gu, '')
+}
+
+function isLatinDistrict(value: string): boolean {
+  return /^[\p{Script=Latin}\p{M} .'-]+$/u.test(value) && plausibleCardPlace(value)
+}
+
+function districtOcrValue(raw: string, anchors: ReadonlyMap<string, string>): string | null {
+  const clean = stripDistrictEdgeNoise(raw)
+  if (isLatinDistrict(clean) || (/^[\p{Script=Telugu}\p{M} .'-]+$/u.test(clean) && plausibleCardPlace(clean))) return clean.normalize('NFC')
+
+  // Mixed-script border debris can surround a Latin name. Resolve only if the
+  // same full Latin name was independently found in another labeled district
+  // occurrence, with at most one isolated Telugu grapheme on either edge.
+  const match = clean.match(/[\p{Script=Latin}\p{M}][\p{Script=Latin}\p{M} .'-]*/u)
+  if (!match || match.index === undefined) return null
+  const latin = stripDistrictEdgeNoise(match[0])
+  const prefix = stripDistrictEdgeNoise(clean.slice(0, match.index))
+  const suffix = stripDistrictEdgeNoise(clean.slice(match.index + match[0].length))
+  const isolatedGlyph = (value: string) => !value || (
+    /^[\p{Script=Telugu}\p{M}]+$/u.test(value)
+    && [...new Intl.Segmenter('te', { granularity: 'grapheme' }).segment(value)].length === 1
+  )
+  return isolatedGlyph(prefix) && isolatedGlyph(suffix) ? anchors.get(comparable(latin)) ?? null : null
+}
+
 function targetFields(template: ConversationTemplate, sourceField: DocumentSourceField): readonly ConversationFieldDefinition[] {
   if (sourceField === 'address') return template.fields.filter((field) => field.documentField === 'houseNumber')
   return template.fields.filter((field) => field.documentField === sourceField)
@@ -100,6 +129,16 @@ export function mapDocumentText(
     return fields
   })
 
+  const rationLayout = template.templateId === 'telangana-income-certificate-demo'
+  const districtAnchors = new Map<string, string>()
+  if (rationLayout) {
+    for (const occurrence of rawOccurrences) {
+      if (occurrence.field !== 'district') continue
+      const clean = stripDistrictEdgeNoise(occurrence.originalValue)
+      if (isLatinDistrict(clean)) districtAnchors.set(comparable(clean), clean.normalize('NFC'))
+    }
+  }
+
   const unsupportedFields: { sourceField: DocumentSourceField; originalValue: string }[] = []
   const grouped = new Map<string, {
     target: ConversationFieldDefinition
@@ -113,7 +152,9 @@ export function mapDocumentText(
       continue
     }
     for (const target of targets) {
-      const normalizedValue = fieldValue(occurrence.field, occurrence.originalValue, template.dateFormat)
+      const normalizedValue = rationLayout && occurrence.field === 'district'
+        ? districtOcrValue(occurrence.originalValue, districtAnchors)
+        : fieldValue(occurrence.field, occurrence.originalValue, template.dateFormat)
       const key = `${target.id}\u0000${comparable(normalizedValue ?? occurrence.originalValue)}`
       const group = grouped.get(key)
       if (group) group.occurrences.push({ originalValue: occurrence.originalValue, normalizedValue })

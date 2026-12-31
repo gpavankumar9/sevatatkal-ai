@@ -118,3 +118,35 @@ describe('noisy card photo regression', () => {
     expect(values('Village :\nMandal : 4\nDistrict : | 9')).toEqual({})
   })
 })
+
+describe('owner district OCR regression', () => {
+  it('consolidates the three observed district variants while keeping their raw evidence', () => {
+    const mapped = mapDocumentText('District : Rangareddy |\nDistrict : గ Rangareddy - త్త\nDistrict : గ Rangareddy -', template, source)
+    expect(mapped.candidates).toHaveLength(1)
+    expect(mapped.candidates[0]).toMatchObject({
+      fieldId: 'district', normalizedValue: 'Rangareddy', originalValue: 'Rangareddy |',
+      duplicateOriginalValues: ['గ Rangareddy - త్త', 'గ Rangareddy -'], validationStatus: 'valid',
+    })
+    expect(mapped).toMatchObject({ duplicateCount: 2, conflictCount: 0, invalidCount: 0 })
+    const candidate = mapped.candidates[0]!
+    const field = template.fields.find((item) => item.id === 'district')!
+    const approved = toValueCandidate(candidate, field, candidate.normalizedValue!, null, false)
+    const session = acceptValueCandidates(createApplicationSession(template, 'te-IN'), [approved])
+    expect(session.fieldStates.district).toMatchObject({ value: 'Rangareddy', answered: true, provenance: 'ocr' })
+  })
+  it('preserves Telugu names and internal punctuation, and retains distinct districts as conflicts', () => {
+    expect(values('District : రంగారెడ్డి |')).toEqual({ district: 'రంగారెడ్డి' })
+    expect(values('District : Example-Name —')).toEqual({ district: 'Example-Name' })
+    const mapped = mapDocumentText('District : Rangareddy |\nDistrict : Hyderabad', template, source)
+    expect(mapped.conflictCount).toBe(1)
+    expect(mapped.candidates.every((candidate) => candidate.validationStatus === 'ambiguous')).toBe(true)
+  })
+  it('does not infer an uncorroborated mixed-script value or discard a meaningful Telugu word', () => {
+    expect(values('District : గ Rangareddy - త్త')).toEqual({})
+    const mapped = mapDocumentText('District : Rangareddy |\nDistrict : కొత్త Rangareddy', template, source)
+    expect(mapped.candidates).toHaveLength(2)
+    expect(mapped.invalidCount).toBe(1)
+    expect(mapped.candidates.some((candidate) => candidate.originalValue === 'కొత్త Rangareddy' && candidate.validationStatus === 'invalid')).toBe(true)
+    expect(values('Mandal : Example Mandal\nVillage : Example Village\nDistrict : | 9')).toEqual({ mandal: 'Example Mandal', 'ward-village': 'Example Village' })
+  })
+})
