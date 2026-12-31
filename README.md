@@ -7,6 +7,8 @@ An independent Social Good prototype that helps people complete paper forms on t
 
 **[Try the live Amplify preview](https://preview-3yyb--sevatatkal-ai.amplify.app)** · **[Telugu income certificate journey](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN)** · **[Service QR posters](https://preview-3yyb--sevatatkal-ai.amplify.app/service-posters)**
 
+**[Watch the 2:41 public hackathon demo](https://youtu.be/Niabl_6Zv4Q)**
+
 [Judge walkthrough and article](docs/hackathon-submission.md) · [Architecture and failure modes](docs/architecture.md) · [Latest validation and deployment](docs/increment-5h-place-ocr-final-acceptance.md) · [Privacy and security](docs/privacy-and-security.md)
 
 ## Try it in a few minutes
