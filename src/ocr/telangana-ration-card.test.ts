@@ -150,3 +150,44 @@ describe('owner district OCR regression', () => {
     expect(values('Mandal : Example Mandal\nVillage : Example Village\nDistrict : | 9')).toEqual({ mandal: 'Example Mandal', 'ward-village': 'Example Village' })
   })
 })
+
+describe('owner mandal and village OCR regression', () => {
+  it('cleans the observed trailing comma and ignores separator-only alternatives before review', () => {
+    const mapped = mapDocumentText('Mandal : Amangal ,\nMandal : ,\nVillage : Amangal ,\nVillage : |\nDistrict : Rangareddy |', template, source)
+    expect(mapped.candidates).toHaveLength(3)
+    expect(mapped).toMatchObject({ conflictCount: 0, invalidCount: 0 })
+    expect(mapped.candidates).toEqual(expect.arrayContaining([
+      expect.objectContaining({ fieldId: 'mandal', originalValue: 'Amangal ,', normalizedValue: 'Amangal', validationStatus: 'valid' }),
+      expect.objectContaining({ fieldId: 'ward-village', originalValue: 'Amangal ,', normalizedValue: 'Amangal', validationStatus: 'valid' }),
+      expect.objectContaining({ fieldId: 'district', normalizedValue: 'Rangareddy', validationStatus: 'valid' }),
+    ]))
+    const approved = mapped.candidates.map((candidate) => {
+      const field = template.fields.find((item) => item.id === candidate.fieldId)!
+      return toValueCandidate(candidate, field, candidate.normalizedValue!, null, false)
+    })
+    const session = acceptValueCandidates(createApplicationSession(template, 'te-IN'), approved)
+    for (const candidate of approved) {
+      expect(session.fieldStates[candidate.fieldId]).toMatchObject({ value: candidate.value, answered: true, provenance: 'ocr' })
+      expect(session.currentQuestionId).not.toBe(candidate.fieldId)
+    }
+  })
+  it('recovers separate location names from a split column or split row with edge noise', () => {
+    expect(values('Village :\nMandal :\nDistrict :\nExample-Town ,\nExample Region |\nExample District —')).toEqual({
+      'ward-village': 'Example-Town', mandal: 'Example Region', district: 'Example District',
+    })
+    expect(values('Village :\nఆమనగల్ ,\nMandal : Example Region ,')).toEqual({
+      'ward-village': 'ఆమనగల్', mandal: 'Example Region',
+    })
+  })
+  it('keeps corroboration within the same label and does not invent an absent village', () => {
+    expect(values('Mandal : Amangal ,\nVillage : ,')).toEqual({ mandal: 'Amangal' })
+    expect(values('Mandal : Amangal ,\nVillage : గ Amangal -')).toEqual({ mandal: 'Amangal' })
+    expect(values('Village : Example Town ,\nVillage : గ Example Town - త్త')).toEqual({ 'ward-village': 'Example Town' })
+  })
+  it('does not hide distinct candidates or accept an internal separator or callout digits', () => {
+    const mapped = mapDocumentText('Mandal : Example Region ,\nMandal : Other Region |\nVillage : Example, Town\nDistrict : | 9', template, source)
+    expect(mapped.conflictCount).toBe(1)
+    expect(mapped.invalidCount).toBe(2)
+    expect(mapped.candidates.filter((candidate) => candidate.fieldId === 'mandal').every((candidate) => candidate.validationStatus === 'ambiguous')).toBe(true)
+  })
+})

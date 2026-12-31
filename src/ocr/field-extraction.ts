@@ -72,6 +72,10 @@ const backLabels = [
   ['Residential Address', 'residentialAddress'],
 ] as const
 const backLabelPattern = new RegExp(`(?:^|[\\s/])(?:${backLabels.map(([label]) => labelPattern(label)).join('|')})(?=\\s|[:：;=]|$)`, 'iu')
+// Clean only separators at the boundary of an OCR location, never its spelling.
+export function stripCardPlaceEdgeNoise(value: string): string {
+  return value.trim().replace(/^[\s|,:;：，–—-]+|[\s|,:;：，–—-]+$/gu, '')
+}
 export function plausibleCardPlace(value: string): boolean {
   const clean = value.trim()
   // Reject OCR callout digits, pipes, labels swallowed from adjacent rows and QR debris.
@@ -94,7 +98,7 @@ function prepareRationRows(text: string): string[] {
     const labels = ['Village', 'Mandal', 'District']
     if (!labels.every((label, offset) => labelOnly(lines[index + offset]!, label))) continue
     const values = lines.slice(index + 3, index + 6).map((line) => line.trim())
-    if (!values.every((value) => plausibleCardPlace(value)
+    if (!values.every((value) => plausibleCardPlace(stripCardPlaceEdgeNoise(value))
       && !backLabels.some(([label]) => labelOnly(value, label)))) continue
     lines.splice(index, 6, ...labels.map((label, offset) => `${label}: ${values[offset]}`))
   }
@@ -112,7 +116,7 @@ function prepareRationRows(text: string): string[] {
       .replace(/^(?:[⑴-⑽①-⑩]|\(?[1-9]\)?)?\s*[:：;=]\s*/u, '')
     if (!value && /[:：;=]/u.test(suffix) && lines[index + 1] && !rationRow.test(lines[index + 1]!) && !lines[index + 1]!.includes(':')) {
       const next = lines[index + 1]!.trim()
-      if (label === 'Residential Address' ? explicitHousePrefix.test(next) : plausibleCardPlace(next)) value = next
+      if (label === 'Residential Address' ? explicitHousePrefix.test(next) : plausibleCardPlace(stripCardPlaceEdgeNoise(next))) value = next
     }
     return `${label}: ${value}`
   })
