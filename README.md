@@ -5,7 +5,7 @@ Simplifying paperwork. Empowering every citizen.
 
 An independent Social Good prototype that helps people complete paper forms on their own phones. Imagine an older citizen at a service centre who can speak Telugu but finds a blank form hard to complete. Instead of copying every detail by hand, she scans a service QR, answers simple questions, optionally scans a supporting ration card, reviews the answers, and downloads a filled draft in the original form layout.
 
-**[Try the live Amplify preview](https://preview-3yyb--sevatatkal-ai.amplify.app)** · **[Telugu income certificate journey](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN)** · **[Service QR posters](https://preview-3yyb--sevatatkal-ai.amplify.app/service-posters)**
+**[Try the live Amplify preview](https://preview-3yyb--sevatatkal-ai.amplify.app)** · **[Telugu income certificate journey](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN)** · **[Application QR Codes](https://preview-3yyb--sevatatkal-ai.amplify.app/service-posters)**
 
 **[Watch the 2:41 public hackathon demo](https://youtu.be/Niabl_6Zv4Q)**
 
@@ -13,7 +13,7 @@ An independent Social Good prototype that helps people complete paper forms on t
 
 ## Try it in a few minutes
 
-1. Open the Telugu demo link above, or choose the active Telangana preview in Service posters and scan its QR with your phone.
+1. From the homepage choose **Start an application → Telangana Income Certificate → Start Telangana demo**. Alternatively open the Telugu demo link above, or choose **Application QR Codes** and scan the QR with your phone (or start directly). **How it works** and **Help** explain the same journey and recovery options.
 2. Choose the language and accept the demo-data notice. Use invented information only.
 3. Choose voice or text, or scan a supporting document. For OCR, open the built-in sample ration card (both sides), identify it as the parent-associated document, extract and review candidates. No real identity document is needed.
 4. Accept only correct values, confirm the family-head relationship if applicable, then answer the remaining questions. Typing works if microphone access or the browser's speech service is unavailable.
@@ -73,7 +73,7 @@ The ordinary local build excludes the approved blank government PDF. Without a v
 | `docs/` | Architecture, privacy, decisions, validation history and roadmap |
 | `amplify.jsonc` | Gen 3 static build/output and SPA fallback |
 
-`/apply/demo` is the general demo; `/telangana-income-certificate-demo` the dedicated preview; `/service-posters` the QR poster generator; `/forms` the service registry. Developer diagnostics are separate and disabled in hosted builds.
+`/apply/demo` is the general demo; `/telangana-income-certificate-demo` the dedicated preview; `/service-posters` the Application QR Codes page; `/forms` the service registry and working Telangana demo entry; `/help` the localized help and troubleshooting guide. Developer diagnostics are separate and disabled in hosted builds.
 
 ## Reliability and privacy
 

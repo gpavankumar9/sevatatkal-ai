@@ -4,6 +4,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { StatusMessage } from '../components/ExperienceComponents'
 import type { InterfaceLanguage } from '../i18n'
 import { qrCopy } from './qr-copy'
+import { navigationCopy } from '../navigation-copy'
 import {
   buildServiceStartUrl,
   getTrustedPosterOrigin,
@@ -118,6 +119,7 @@ export function ServicePostersPage({ language }: { language: InterfaceLanguage }
           {generationError && <StatusMessage kind="error">{`${copy.qrError} ${generationError}`}</StatusMessage>}
           {isLocalDestination && <StatusMessage kind="error">{copy.localWarning}</StatusMessage>}
           <div className="poster-action-list">
+            {service.availability === 'available' && <a className="button button-primary" href={`${service.destinationRoute}?lang=${posterLanguage}`}>{navigationCopy[language].start}</a>}
             <button type="button" className="button button-secondary" disabled={!destination} onClick={() => void copyDestination()}>{copy.copy}</button>
             <a className="button button-secondary" href={qrImage ?? undefined} download={`sevatatkal-${service.id}-${posterLanguage}.png`} aria-disabled={!qrImage} onClick={(event) => { if (!qrImage) event.preventDefault() }}>{copy.download}</a>
             <button type="button" className="button button-primary" onClick={() => window.print()}>{copy.print}</button>

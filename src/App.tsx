@@ -10,6 +10,7 @@ import { DiagnosticSession } from './diagnostics/DiagnosticSession'
 import { sessionCopy } from './engine/session-copy'
 import './diagnostics/readiness.css'
 import { ServicePostersPage, StartServiceEntry } from './qr/ServicePosters'
+import { navigationCopy, telanganaPreviewPath, telanganaTemplateId } from './navigation-copy'
 import { initialQrLanguage } from './qr/qr-service-registry'
 
 const TelanganaMappingLab = lazy(() => import('./diagnostics/TelanganaMappingLab'))
@@ -45,14 +46,14 @@ function AppLayout() {
       <main id="main-content">
         <Routes>
           <Route path="/" element={<Home language={language} />} />
-          <Route path="/forms" element={<FormLibrary />} />
-          <Route path="/forms/:id" element={<FormDetail />} />
+          <Route path="/forms" element={<FormLibrary language={language} />} />
+          <Route path="/forms/:id" element={<FormDetail language={language} />} />
           <Route path="/service-posters" element={<ServicePostersPage language={language} />} />
           <Route path="/start/:id" element={<StartServiceEntry language={language} />} />
           <Route path="/apply/:id" element={<ApplicationRoute conversationLanguage={language} registerLanguageUpdater={registerLanguageUpdater} />} />
           <Route path="/review" element={<ReviewPage />} />
           <Route path="/complete" element={<CompletePage />} />
-          <Route path="/help" element={<HelpPage />} />
+          <Route path="/help" element={<HelpPage language={language} />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/dev/readiness" element={diagnosticsEnabled ? <ReadinessPage /> : <NotFound />} />
@@ -70,6 +71,11 @@ function AppLayout() {
 
 function Home({ language }: { language: InterfaceLanguage }) {
   const copy = i18n[language]
+  const guide = navigationCopy[language]
+  const location = useLocation()
+  useEffect(() => {
+    if (location.hash === '#how-it-works') document.getElementById('how-it-works')?.scrollIntoView()
+  }, [location.hash, location.key])
   return (
     <>
       <section className="hero-section">
@@ -93,12 +99,15 @@ function Home({ language }: { language: InterfaceLanguage }) {
       </section>
 
       <section className="how-section" id="how-it-works" aria-labelledby="how-heading">
-        <p className="section-kicker">How it works</p>
-        <h2 id="how-heading">From question to review, one step at a time</h2>
+        <p className="section-kicker">{copy.how}</p>
+        <h2 id="how-heading">{guide.howTitle}</h2>
         <div className="steps">
-          <article><span>1</span><h3>Choose a form</h3><p>Explore the form library and check what is currently available.</p></article>
-          <article><span>2</span><h3>Answer comfortably</h3><p>Use your voice or type. Every answer remains editable.</p></article>
-          <article><span>3</span><h3>Review your answers</h3><p>Check every draft value. This prototype does not create or submit a government application.</p></article>
+          {guide.steps.map(([title, description], index) => <article key={title}><span aria-hidden="true">{index + 1}</span><h3>{title}</h3><p>{description}</p></article>)}
+        </div>
+        <div className="guide-actions">
+          <Link className="button button-primary" to={telanganaPreviewPath}>{guide.start}</Link>
+          <Link className="button button-secondary" to="/service-posters">{guide.qr}</Link>
+          <Link className="button button-secondary" to="/help">{copy.help}</Link>
         </div>
       </section>
 
@@ -115,39 +124,47 @@ function Home({ language }: { language: InterfaceLanguage }) {
   )
 }
 
-function FormLibrary() {
+function FormLibrary({ language }: { language: InterfaceLanguage }) {
+  const copy = navigationCopy[language]
   return (
     <div className="page-container">
-      <header className="page-heading"><p className="section-kicker">Form library</p><h1>Find an application</h1><p>Each form is listed only after basic scope and source information is available.</p></header>
+      <header className="page-heading"><h1>{copy.libraryTitle}</h1><p>{copy.libraryIntro}</p></header>
       <div className="form-grid">
-        {formTemplateRegistry.map((template) => (
-          <FormCard key={template.templateId} title={template.display?.applicationName ?? template.source.name} region={template.display?.region ?? template.country} language={template.documentLanguage === 'te-IN' ? 'Telugu' : template.documentLanguage === 'hi-IN' ? 'Hindi' : 'English'} description={template.display?.description ?? ''} availability={template.display?.availability ?? 'pending'} to={`/forms/${template.templateId}`} />
-        ))}
+        {formTemplateRegistry.map((template) => {
+          const available = template.templateId === telanganaTemplateId
+          return <FormCard key={template.templateId} title={available ? copy.telanganaName : template.display?.applicationName ?? template.source.name} region={template.display?.region ?? template.country} language={available ? 'తెలుగు / English' : languageName[template.documentLanguage]} description={available ? copy.telanganaDescription : template.display?.description ?? ''} availability={available ? 'preview' : 'pending'} availableLabel={copy.available} pendingLabel={copy.pending} viewLabel={copy.view} to={`/forms/${template.templateId}`} />
+        })}
       </div>
     </div>
   )
 }
 
-function FormDetail() {
+function FormDetail({ language }: { language: InterfaceLanguage }) {
   const { id } = useParams()
   const template = formTemplateRegistry.find((item) => item.templateId === id)
   if (!template) return <NotFound />
+  const copy = navigationCopy[language]
+  const available = template.templateId === telanganaTemplateId
+  const title = available ? copy.telanganaName : template.display?.applicationName
   return (
     <div className="page-container detail-layout">
-      <nav className="breadcrumbs" aria-label="Breadcrumb"><Link to="/forms">Form library</Link><span aria-hidden="true">/</span><span>{template.display?.applicationName}</span></nav>
+      <nav className="breadcrumbs" aria-label="Breadcrumb"><Link to="/forms">{copy.libraryTitle}</Link><span aria-hidden="true">/</span><span>{title}</span></nav>
       <article className="detail-main">
         <p className="section-kicker">{template.display?.region}</p>
-        <h1>{template.display?.applicationName}</h1>
-        <p className="detail-lead">{template.display?.description}</p>
-        <section><h2>What this application covers</h2><p>{template.templateId === 'us-massachusetts-snap' ? 'Selected applicant, household, housing, accessibility and communication fields for an unsigned initial application draft. The remaining 23-page application still requires review.' : 'A future guided preparation workflow for the verified scope of this form.'}</p></section>
-        <section><h2>Official source</h2><a className="external-link" href={template.source.url} target="_blank" rel="noreferrer">View the official PDF <span aria-hidden="true">↗</span></a></section>
-        <StatusMessage>{template.templateId === 'in-bihar-pension' ? 'The older Bihar form has not been verified for current acceptance. Confirm its current status before use.' : 'The PDF inspection and field mapping are pending. No confirmed government field mappings are available yet.'}</StatusMessage>
+        <h1>{title}</h1>
+        <p className="detail-lead">{available ? copy.telanganaDescription : template.display?.description}</p>
+        <section><h2>{copy.coverage}</h2><p>{available ? copy.telanganaCoverage : copy.pendingCoverage}</p></section>
+        <section><h2>{copy.official}</h2><a className="external-link" href={template.source.url} target="_blank" rel="noreferrer">{copy.viewPdf} <span aria-hidden="true">↗</span></a></section>
+        <StatusMessage>{available ? copy.previewNotice : copy.pendingNotice}</StatusMessage>
       </article>
       <aside className="detail-aside">
-        <h2>Application details</h2>
-        <dl><div><dt>Document language</dt><dd>{languageName[template.documentLanguage]}</dd></div><div><dt>Template</dt><dd>{template.templateId}</dd></div><div><dt>Authority</dt><dd>{template.authority}</dd></div></dl>
-        <button className="button button-primary" type="button" disabled>Start application unavailable</button>
-        <small>Guided completion is unavailable until the source, semantics and PDF mappings are verified.</small>
+        <h2>{copy.details}</h2>
+        <dl><div><dt>{copy.documentLanguage}</dt><dd>{languageName[template.documentLanguage]}</dd></div><div><dt>{copy.authority}</dt><dd>{template.authority}</dd></div></dl>
+        {available ? <>
+          <Link className="button button-primary" to={telanganaPreviewPath}>{copy.start}</Link>
+          <Link className="button button-secondary" to="/service-posters">{copy.qr}</Link>
+        </> : <button className="button button-primary" type="button" disabled>{copy.pending}</button>}
+        {!available && <small>{copy.pendingCoverage}</small>}
       </aside>
     </div>
   )
@@ -173,7 +190,22 @@ function ApplicationRoute({ conversationLanguage, registerLanguageUpdater }: {
 
 function ReviewPage() { return <div className="page-container simple-page"><h1>Answer review</h1><StatusMessage>Start the sample experience to create answers you can review.</StatusMessage><Link className="button button-primary" to="/apply/demo">Try sample experience</Link></div> }
 function CompletePage() { return <div className="page-container simple-page"><p className="section-kicker">Sample complete</p><h1>Your answers were reviewed</h1><p>This prototype has not generated or submitted a government application.</p><Link className="button button-primary" to="/forms">Explore forms</Link></div> }
-function HelpPage() { return <div className="page-container simple-page"><h1>Help</h1><p>Choose a form, use voice or text, and review every answer. Microphone access is optional.</p><StatusMessage>For real government assistance, use the official source linked from each form.</StatusMessage></div> }
+function HelpPage({ language }: { language: InterfaceLanguage }) {
+  const copy = navigationCopy[language]
+  return <div className="page-container simple-page help-page">
+    <h1>{i18n[language].help}</h1>
+    <p>{copy.helpIntro}</p>
+    <div className="guide-actions">
+      <Link className="button button-primary" to={telanganaPreviewPath}>{copy.start}</Link>
+      <Link className="button button-secondary" to="/service-posters">{copy.qr}</Link>
+      <Link className="button button-secondary" to="/apply/demo">{i18n[language].sample}</Link>
+    </div>
+    <div className="help-questions">
+      {copy.faq.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}
+    </div>
+    <StatusMessage>{copy.previewNotice}</StatusMessage>
+  </div>
+}
 function AboutPage() { return <div className="page-container simple-page"><h1>About SevaTatkal AI</h1><p>SevaTatkal AI is an independent Social Good prototype with a long-term direction: accessible public services through QR, voice and document intelligence. The fictional public demo supports optional browser-local OCR, voice and text guidance. Service entry links and printable QR posters are available; QR scanning is performed by the user's device, not this site.</p><p>It is not affiliated with any government authority and cannot approve or expedite applications.</p></div> }
 function PrivacyPage() { return <div className="page-container simple-page"><h1>Privacy</h1><p>This prototype uses fictional information only. Applicant answers, images and OCR text remain in transient browser memory. OCR runs in the browser and does not send images or extracted text to an OCR service. At PDF generation, the Telangana preview requests the official source without sending answers; the source server receives a network request. If retrieval fails, it checks the PDF you select locally; that file is not uploaded or bundled. No government application is submitted. Do not use real identity documents. Browser speech recognition has separate privacy considerations and may process audio with an external provider.</p></div> }
 function NotFound() { return <div className="page-container simple-page"><h1>Page unavailable</h1><p>This route is not part of the current prototype.</p><Link className="button button-primary" to="/">Return home</Link></div> }

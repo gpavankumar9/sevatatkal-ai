@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 
 export function ProgressIndicator({ current, total, label }: { current: number; total: number; label: string }) {
   return (
@@ -15,13 +16,16 @@ export function StatusMessage({ kind = 'info', children }: { kind?: 'info' | 'su
   return <div className={`status-message status-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</div>
 }
 
-export function FormCard({ title, region, language, description, availability, to }: {
+export function FormCard({ title, region, language, description, availability, to, availableLabel, pendingLabel, viewLabel }: {
   title: string
   region: string
   language: string
   description: string
   availability: 'preview' | 'pending'
   to: string
+  availableLabel: string
+  pendingLabel: string
+  viewLabel: string
 }) {
   return (
     <article className="form-card">
@@ -30,8 +34,8 @@ export function FormCard({ title, region, language, description, availability, t
         <p className="card-country">{region}</p>
         <h2>{title}</h2>
         <p>{description}</p>
-        <div className="form-meta"><span>{language}</span><span>{availability === 'preview' ? 'Sample preview available' : 'Inspection pending'}</span></div>
-        <a className="card-link" href={to}>View application <span aria-hidden="true">→</span></a>
+        <div className="form-meta"><span>{language}</span><span>{availability === 'preview' ? availableLabel : pendingLabel}</span></div>
+        <Link className="card-link" to={to}>{viewLabel} <span aria-hidden="true">→</span></Link>
       </div>
     </article>
   )
