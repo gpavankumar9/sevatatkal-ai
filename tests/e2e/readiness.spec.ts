@@ -10,7 +10,7 @@ test('home and form library are accessible', async ({ page }) => {
   await expect(page.getByText(/Try the Telangana Income Certificate demo in English or Telugu/)).toBeVisible()
   await page.getByRole('link', { name: 'Find an application' }).first().click()
   await expect(page.getByRole('heading', { name: 'Find an application' })).toBeVisible()
-  await expect(page.getByText('Telangana Income Certificate')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Telangana Income Certificate' })).toBeVisible()
   const accessibility = await new AxeBuilder({ page }).analyze()
   expect(accessibility.violations).toEqual([])
 })

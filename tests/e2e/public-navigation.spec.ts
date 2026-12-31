@@ -51,3 +51,52 @@ test('help explains limits and recovery; pending services stay closed', async ({
   await page.goto('/forms/us-massachusetts-snap')
   await expect(page.getByRole('button', { name: 'Coming soon' })).toBeDisabled()
 })
+
+test('all public navigation destinations are localized in English, Telugu, and Hindi', async ({ page }) => {
+  const languages = [
+    {
+      value: 'en-US',
+      home: 'Simplifying paperwork. Empowering every citizen.',
+      library: 'Find an application',
+      qr: 'Application QR Codes',
+      howLink: 'How it works',
+      howHeading: 'Scan. Speak. Review. Download.',
+      help: 'Help',
+    },
+    {
+      value: 'te-IN',
+      home: 'పత్రాల పని సులభం.',
+      library: 'దరఖాస్తును కనుగొనండి',
+      qr: 'దరఖాస్తు క్యూఆర్ కోడ్‌లు',
+      howLink: 'ఎలా పనిచేస్తుంది',
+      howHeading: 'స్కాన్ చేయండి. మాట్లాడండి. పరిశీలించండి. డౌన్‌లోడ్ చేయండి.',
+      help: 'సహాయం',
+    },
+    {
+      value: 'hi-IN',
+      home: 'कागज़ी काम आसान हुआ।',
+      library: 'आवेदन खोजें',
+      qr: 'आवेदन के QR कोड',
+      howLink: 'यह कैसे काम करता है',
+      howHeading: 'स्कैन करें। बोलें। जाँचें। डाउनलोड करें।',
+      help: 'मदद',
+    },
+  ] as const
+
+  for (const language of languages) {
+    await page.goto('/')
+    await page.getByLabel('Interface language').selectOption(language.value)
+    await expect(page.locator('html')).toHaveAttribute('lang', language.value)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(language.home)
+
+    const navigation = page.getByRole('navigation', { name: 'Primary navigation' })
+    await navigation.getByRole('link', { name: language.library }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(language.library)
+    await navigation.getByRole('link', { name: language.qr }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(language.qr)
+    await navigation.getByRole('link', { name: language.howLink }).click()
+    await expect(page.locator('#how-heading')).toHaveText(language.howHeading)
+    await navigation.getByRole('link', { name: language.help }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(language.help)
+  }
+})
