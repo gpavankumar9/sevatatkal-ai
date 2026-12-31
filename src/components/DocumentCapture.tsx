@@ -1036,6 +1036,12 @@ export function DocumentCapture({
       <section className="diagnostic-card" aria-labelledby="public-document-input-title">
         <h2 id="public-document-input-title">{text.selectDocument}</h2>
         {citizen && <div className="public-document-samples">
+          <section className="public-document-card-guide" aria-labelledby="ration-card-guide-title">
+            <h3 id="ration-card-guide-title">{te ? 'ఈ రకమైన రేషన్ కార్డును స్కాన్ చేయండి' : 'Scan this type of ration card'}</h3>
+            <p>{te ? 'కింద చూపిన తెలంగాణ ఆహార భద్రత కార్డు ముందు, వెనుక వైపులను చూడండి. పాత కార్డులు లేదా ఇతర నమూనాలు సరిగ్గా చదవబడకపోవచ్చు.' : 'Compare your card with the Telangana Food Security Card shown below. Older cards or other layouts may not scan correctly.'}</p>
+            <img src="/guides/telangana-ration-card-reference.webp" alt={te ? 'తెలంగాణ రేషన్ కార్డు ముందు, వెనుక వైపుల నమూనా — వ్యక్తిగత వివరాలు దాచబడ్డాయి' : 'Telangana ration card front and back reference, with personal details obscured'} width={840} height={860} decoding="async" />
+            <small>{te ? 'కార్డు రకాన్ని గుర్తించడానికి మాత్రమే. వివరాలను పరీక్షించడానికి కింద ఉన్న నమూనాను తెరవండి.' : 'Reference only. To try OCR with sample data, use Open sample below.'}</small>
+          </section>
           <p>{te ? 'ముందు వైపు, వెనుక వైపు ఫోటోలు తీయండి. ఒక వైపు మాత్రమే ఉన్నా కొనసాగవచ్చు.' : 'Capture the front and back. You can continue with just one side.'}</p>
           <div className="public-document-card-sides">
             {(['front', 'back'] as const).map((side) => <div key={side} className="public-document-card-side">

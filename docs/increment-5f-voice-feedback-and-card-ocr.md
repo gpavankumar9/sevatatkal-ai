@@ -24,3 +24,6 @@ Targeted Vitest files (explicitly include source-located tests): `src/engine/spo
 
 ## Release gate
 Run lint, standard unit suite and explicit source-located tests, full browser E2E, actual OCR evaluation, local original PDF validation, hosted-original PDF download E2E and production smoke. Resolve failures rather than relaxing assertions. Deploy only the existing Amplify preview after all required tests pass and owner authorizes. Preserve existing template reuse approval flags and verified original checksum.
+
+### Supported ration card visual guide
+The scanning screen displays a redacted, reference-only illustration of the newer Telangana Food Security Card front and back before camera controls. It helps citizens identify the demonstrated layout; older or other layouts have not been validated. The reference is not an OCR input and does not prefill any fields. The separate Open sample button continues to exercise the existing synthetic test inputs. The Telugu mobile E2E asserts that the guide loads while extraction remains disabled until a document is chosen.
