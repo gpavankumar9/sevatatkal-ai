@@ -1,5 +1,7 @@
 # SevaTatkal AI | Telangana income certificate walkthrough
 
+> Historical Increment 5B walkthrough. For the current hosted-template preview and judge instructions, see [Hackathon submission](hackathon-submission.md) and [Increment 5H](increment-5h-place-ocr-final-acceptance.md).
+
 ## What the demo shows
 
 A visitor at a service counter scans a poster, chooses Telugu or English and prepares an income certificate draft on their phone. People who prefer speaking can answer one question at a time. A document photo can save typing, and every suggestion remains editable. The visitor checks the income total and reviews the draft before downloading it. No account is needed.

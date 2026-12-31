@@ -23,15 +23,20 @@ flowchart TD
   Missing -->|No| Review[Review details and reconciled income]
   Review -->|Edit| Session
   Review -->|Confirm| Generate[Prepare draft]
-  Generate --> Fetch[Request configured blank form]
-  Fetch -->|Blocked or unavailable| Copy[Create watermarked answer copy]
-  Fetch -->|Received| Verify{Matches registered source?}
-  Verify -->|No| Copy
+  Generate --> Hosted{Approved hosted-template build?}
+  Hosted -->|Yes| FetchHosted[Fetch same-origin approved blank PDF]
+  Hosted -->|No| FetchOfficial[Fetch configured source]
+  FetchHosted --> VerifyHosted{SHA and structure valid?}
+  VerifyHosted -->|No or unavailable| Retry[Keep answers and offer retry]
+  Retry --> Generate
+  VerifyHosted -->|Yes| Render[Local overlay and watermark]
+  FetchOfficial --> VerifyOfficial{SHA and structure valid?}
+  VerifyOfficial -->|Yes| Render
+  VerifyOfficial -->|No or unavailable| Copy[Create watermarked answer copy]
   Copy --> Output
-  Copy -->|Optional local blank form| Check{Verified?}
-  Check -->|No| Keep[Keep answer copy available]
-  Check -->|Yes and user regenerates| Render
-  Verify -->|Yes| Render[Local overlay and watermark]
+  Copy -->|Optional local blank form| VerifyLocal{Verified?}
+  VerifyLocal -->|No| Copy
+  VerifyLocal -->|Yes and user regenerates| Render
   Render --> Output[Preview and download unsigned draft]
 ```
 
@@ -74,7 +79,7 @@ After confirmation, the route creates a synthetic fictional summary PDF from rev
 
 ## Form and PDF boundaries
 
-The public route uses the overlay renderer only with a verified blank form. After a failed verification or a download failure (including a 4.5 second fetch timeout), it uses the multilingual summary renderer for a printable answer copy. The copy has a distinct filename and watermark. The user can open or download it without a file picker. Editing answers or resetting revokes the preview URL.
+The public route uses the overlay renderer only with a verified blank form. In the default non-hosted mode, failed retrieval or verification (including a 4.5 second fetch timeout) produces a multilingual printable answer copy. Hosted mode instead retains the reviewed answers and offers a retry. The copy has a distinct filename and watermark. The user can open or download it without a file picker. Editing answers or resetting revokes the preview URL.
 
 The default build requests the original from the official host. If redistribution has been approved, a release can separately stage the exact blank PDF at `/forms/approved/telangana-income.pdf` on the same origin and build with `VITE_TELANGANA_USE_HOSTED_FORM=true`. The postbuild step requires explicit reuse approval and stages only the checksum- and geometry-verified blank source in the build output. Hosted mode fails with a retry instead of silently generating an answer copy if the asset is missing or altered. See [hosted-template release instructions](increment-5c-hosted-template.md). The browser applies source verification in either mode. No blank PDF is committed here. No route submits a government application.
 
@@ -89,9 +94,9 @@ The browser requests up to five recognition alternatives. Complete PINs may use 
 
 ### Income-certificate supporting-document path (Phase 4)
 
-The citizen flow shows one supported demonstration document, a clearly marked ration-card mockup with sample values and no official seal or identification number. Open it in the browser, download it for printing or photograph it on another screen with the native camera picker. The file is actually processed by Tesseract, not prefilled from a fixture's expected values. Generic OCR practice cards remain in the separate developer/general demo, not the service journey. Aadhaar and previous income applications are future document adapters; layouts of actual ration cards have not been validated.
+The citizen flow shows one supported demonstration document, a clearly marked ration-card mockup with sample values and no official seal or identification number. Open it in the browser, download it for printing or photograph it on another screen with the native camera picker. Front and back capture slots are independent; a redacted reference guide shows the intended card layout. The file is actually processed by Tesseract, not prefilled from a fixture's expected values. Generic OCR practice cards remain in the separate developer/general demo, not the service journey. Aadhaar and previous income applications are future document adapters; layouts of actual ration cards have not been validated.
 
-After capture, the visitor identifies the document owner. Only a parent-associated card can propose house number, district and PIN. Other detected text (including names and identity data) cannot be mapped through this adapter. The visitor can edit, exclude or confirm the suggestions; the same transactional acceptance engine preserves existing answers unless replacement is explicitly selected. Choosing voice starts the remaining conversation directly; text remains available. The preview remains restricted to sample values and does not certify document authenticity. Physical Android camera quality and speech recognition still require owner acceptance.
+After capture, the visitor identifies the document owner. Only a parent-associated card can propose explicitly labeled ration number, village, mandal, district, house number and PIN. A family-head name needs separate relationship confirmation; the beneficiary name and other unmapped identifiers are not inferred. The visitor can edit, exclude or confirm the suggestions; the same transactional acceptance engine preserves existing answers unless replacement is explicitly selected. Choosing voice starts the remaining conversation directly; text remains available. The preview remains restricted to sample values and does not certify document authenticity. Physical Android camera quality and speech recognition still require owner acceptance.
 
 ### Telangana ration-card layout
 
@@ -100,3 +105,23 @@ Parent-associated card OCR may suggest explicitly labeled ration-card number, vi
 ### Mobile voice feedback (Increment 5F)
 
 Explicit repeat-count phrases preserve any digit in PIN and ration-card identifiers. Bounded alternatives from recognition segments can supply explicit digits; missing digits are never guessed. The question playback controller speaks corrective guidance and resumes the same voice question after playback. A localized, accessible microphone indicator reflects recognition start/end with red/off and pulsing green/listening states. Physical recognition accuracy and OCR timing remain device-dependent.
+
+## Reliability and failure-mode design (submission snapshot)
+
+The public preview is the approved hosted-template build documented in [Increment 5H](increment-5h-place-ocr-final-acceptance.md). The recovery paths below describe the implemented design, not a guarantee that browser speech or OCR always recognizes a value.
+
+| Failure or ambiguity | Containment and citizen recovery | Verification entry point |
+| --- | --- | --- |
+| Unknown QR service or unsupported language | Allowlisted service/language, no applicant information or external redirect. | `tests/unit/qr-service-registry.test.ts`, `tests/e2e/qr-posters.spec.ts` |
+| Microphone permission denied, speech unavailable, or no result | Retain question; bounded retries/reminder and text entry; avoid listening during synthesized speech. Concurrent screen recording can interfere with device audio capture. | `tests/unit/browser-speech.test.ts`, `tests/unit/question-playback.test.ts`, `tests/e2e/telangana-income-certificate.spec.ts` |
+| Incomplete PIN/card number or repeated digit misrecognition | Preserve observed segments, speak corrective guidance, accept explicit repeat counts or keyboard correction; never invent missing digits. | `src/engine/spoken-pin-recovery.test.ts`, `tests/unit/spoken-number.test.ts` |
+| Unsupported image, excessive dimensions, failed OCR or one unread side | Reject invalid files before decoding; permit cancellation, replacement and continuing without scan; process the two sides independently. | `tests/unit/image-preparation.test.ts`, `tests/unit/browser-ocr-provider.test.ts`, `src/ocr/ration-card-image.test.ts` |
+| Incorrect, conflicting or noisy OCR | Treat OCR as candidates, conservatively normalize recognized label values, require explicit acceptance; omit unresolved values and ask remaining questions. Never infer village from mandal or PIN. | `src/ocr/telangana-ration-card.test.ts`, `tests/unit/document-field-mapper.test.ts` |
+| Late callback after cancel or a new question/photo | Invalidate stale run/session; retain current answers and prevent late recognition or OCR from overwriting them. | `tests/unit/application-session.test.ts`, `tests/unit/browser-speech.test.ts`, public journey E2E |
+| Missing, invalid, mismatched or overflowing form values | Review, correct and reconcile calculated income; unresolved/protected fields are excluded according to the template. | `tests/unit/application-session.test.ts`, `tests/unit/pdf-text-fitting.test.ts` |
+| Blank source unavailable or altered | Verify SHA-256 and geometry. Hosted mode fails closed with retry; default non-hosted mode can produce a distinct answer copy. | `tests/e2e/telangana-income-certificate.spec.ts`, `scripts/verify-amplify-https.mjs`, `scripts/verify-telangana-local.mjs` |
+| Edit after confirmation or reset | Invalidate generated snapshot and revoke object URLs; clear session on reset. | `tests/unit/application-session.test.ts`, public journey E2E |
+
+### Operational boundaries
+
+Amplify Gen 3 serves static assets, SPA routes and the approved blank template via HTTPS; OCR models are same-origin assets, not cloud inference. No applicant upload, database, backend API, IAM credentials in the client or government submission integration is required by this design. Browser speech may use an external provider. HSTS and nosniff were verified in the deployed checks; CSP was absent. Do not equate these checks with a security audit. Production readiness requires a separate privacy/security review, accessibility and mapping verification and physical-device acceptance. Speech and OCR quality, network/device performance and remaining form mappings are known limits. The approved template is an unsigned, watermarked demonstration draft only.
