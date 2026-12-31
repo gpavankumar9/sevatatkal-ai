@@ -96,3 +96,25 @@ describe('Telangana ration card layout', () => {
   })
 
 })
+
+describe('noisy card photo regression', () => {
+  it('rejects a merged Telugu label, QR noise and callout digit instead of preselecting them', () => {
+    const mapped = mapDocumentText('Village : మండలంO. / wan | | 1\nMandal : 4\nDistrict : | 9', template, source)
+    expect(mapped.candidates).toHaveLength(3)
+    expect(mapped.candidates.every((item) => item.validationStatus === 'invalid' && item.normalizedValue === null)).toBe(true)
+  })
+  it('handles whitespace inside the printed house number and preserves all five back fields', () => {
+    expect(values('గ్రామం / Village : Example Town\nమండలం / Mandal : Example Region\nజిల్లా / D1strict 9 : Example District\nH. N0 — 2 - 90,\nExample Town, Example Region,\nExample District, 500058')).toEqual({
+      'ward-village': 'Example Town', mandal: 'Example Region', district: 'Example District',
+      'house-number': '2-90', 'pin-code': '500058',
+    })
+  })
+  it('deduplicates a trailing pipe from the same head-of-family value while keeping raw evidence', () => {
+    const mapped = mapDocumentText('Head of the Family : Example Person |\nHead of the Family : Example Person', template, source)
+    expect(mapped.candidates).toHaveLength(1)
+    expect(mapped.candidates[0]).toMatchObject({ normalizedValue: 'Example Person', originalValue: 'Example Person |', validationStatus: 'valid' })
+  })
+  it('does not assign a nearby label or a number to an empty location label', () => {
+    expect(values('Village :\nMandal : 4\nDistrict : | 9')).toEqual({})
+  })
+})

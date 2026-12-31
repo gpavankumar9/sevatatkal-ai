@@ -3,7 +3,7 @@ import { validateConversationFieldValue } from '../engine/application-session'
 import { normalizeDateInput, type RegionalDateFormat } from '../engine/date-normalization'
 import { normalizePinCode } from '../engine/spoken-number'
 import type { ConversationFieldDefinition, ConversationTemplate, OcrCandidateEvidence, ValueCandidate } from '../engine/session-types'
-import { extractHouseNumber, extractLabeledFields, type DocumentSourceField } from './field-extraction'
+import { extractHouseNumber, extractLabeledFields, plausibleCardPlace, type DocumentSourceField } from './field-extraction'
 
 export interface MappedDocumentCandidate {
   id: string
@@ -53,8 +53,10 @@ function fieldValue(sourceField: DocumentSourceField, originalValue: string, dat
     return /^\d{12}$/u.test(normalized) ? normalized : null
   }
   if (sourceField === 'familyHeadName') {
-    return /^[\p{L}\p{M}][\p{L}\p{M} .'-]{1,90}$/u.test(value) ? value.normalize('NFC') : null
+    const cleaned = value.replace(/\s*\|+\s*$/u, '').trim()
+    return /^[\p{L}\p{M}][\p{L}\p{M} .'-]{1,90}$/u.test(cleaned) ? cleaned.normalize('NFC') : null
   }
+  if (['district', 'mandal', 'village'].includes(sourceField)) return plausibleCardPlace(value) ? value.normalize('NFC') : null
   if (sourceField === 'houseNumber') {
     const normalized = normalizeIndianDigits(value)
     return /^[A-Za-z0-9]+(?:[-/][A-Za-z0-9]+)*$/u.test(normalized) ? normalized : null
@@ -93,7 +95,7 @@ export function mapDocumentText(
       : []
     if (occurrence.field === 'residentialAddress') {
       const pin = normalizeIndianDigits(occurrence.originalValue).match(/(?:,\s*|\s)(\d{6})[.,;]?$/u)?.[1]
-      if (pin && houseNumber && /\d/u.test(houseNumber)) fields.push({ ...occurrence, field: 'pinCode', originalValue: pin })
+      if (pin && /[\p{L}]/u.test(occurrence.originalValue)) fields.push({ ...occurrence, field: 'pinCode', originalValue: pin })
     }
     return fields
   })

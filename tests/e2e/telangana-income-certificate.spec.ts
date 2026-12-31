@@ -503,6 +503,7 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
     await expect.poll(starts, { timeout: 15_000 }).toBeGreaterThan(lastRecognitionStart)
     lastRecognitionStart = await starts()
     await expect.poll(() => page.locator('html').getAttribute('data-recognition-language')).toBe('te-IN')
+    await expect(page.locator('.citizen-mic-indicator')).toHaveAttribute('data-listening', 'true')
     const spoken = await page.locator('html').getAttribute('data-last-question-speech')
     expect(spoken).toContain(prompt)
     if (prompt === 'పుట్టిన తేదీ ఏమిటి?') expect(spoken).toContain('ఆగస్టు ఐదు')
@@ -524,6 +525,10 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
       // An invalid voice answer can be corrected by tapping a choice.
       await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.emit('అస్పష్టమైన సమాధానం'))
       await expect(page.locator('.current-question h2')).toHaveText(prompt)
+      await expect(page.locator('.citizen-mic-indicator')).toHaveAttribute('data-listening', 'false')
+      await expect(page.locator('html')).not.toHaveAttribute('data-last-question-speech', spoken!)
+      await expect.poll(starts).toBeGreaterThan(lastRecognitionStart)
+      lastRecognitionStart = await starts()
       await page.getByRole('radio', { name: answer }).check()
       await page.getByRole('button', { name: 'కొనసాగించండి', exact: true }).click()
     } else if (prompt === 'పిన్ కోడ్ ఏమిటి?') {
@@ -533,12 +538,23 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
       await expect(page.locator('.current-question h2')).toHaveText(prompt)
       await expect(page.locator('.conversation-status')).toContainText('6లో 3 అంకెలు')
       await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.silence?.('end'))
+      await expect(page.locator('html')).toHaveAttribute('data-last-question-speech', /6లో 3 అంకెలు విన్నాను/ )
       await expect.poll(starts).toBeGreaterThan(lastRecognitionStart)
+      await expect(page.locator('.citizen-mic-indicator')).toHaveAttribute('data-listening', 'true')
       await expect(page.locator('.conversation-status')).toContainText('మిగిలిన అంకెలు చెప్పండి.')
       // Consume the restarted recognizer as well. Otherwise the next question
       // sees this PIN restart as its own start and sends a transcript too early.
       lastRecognitionStart = await starts()
       await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.emit('0 5 8'))
+    } else if (prompt === 'రేషన్ కార్డు నంబర్ ఏమిటి?') {
+      await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.emit('మూడు ఐదులు 123'))
+      await expect(page.locator('.conversation-status')).toContainText('12లో 6 అంకెలు')
+      await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.silence?.('end'))
+      await expect(page.locator('html')).toHaveAttribute('data-last-question-speech', /12లో 6 అంకెలు విన్నాను/)
+      await expect.poll(starts).toBeGreaterThan(lastRecognitionStart)
+      lastRecognitionStart = await starts()
+      await expect(page.locator('.citizen-mic-indicator')).toHaveAttribute('data-listening', 'true')
+      await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.emit('456789'))
     } else if (prompt === 'పుట్టిన తేదీ ఏమిటి?') {
       // Explicitly type just this answer while retaining voice mode.
       await page.getByRole('button', { name: 'ఈ సమాధానాన్ని టైప్ చేయండి' }).click()
@@ -555,6 +571,7 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
   await expect(page.getByRole('heading', { name: 'మీ సమాధానాలను పరిశీలించండి' })).toBeVisible()
   await expect(page.getByLabel('వార్షిక ఆదాయం అంకెలలో')).toHaveValue('85000')
   await expect(page.getByLabel('పిన్ కోడ్', { exact: true })).toHaveValue('500058')
+  await expect(page.getByLabel('రేషన్ కార్డు నంబర్', { exact: true })).toHaveValue('555123456789')
   await expect(page.getByLabel('వార్షిక ఆదాయం అక్షరాలలో')).toHaveValue('ఎనభై ఐదు వేల రూపాయలు')
   if (existsSync(sourcePdf)) await confirmAndDownload(page, 'te-IN')
   else await downloadAnswerCopy(page, true)
@@ -668,6 +685,12 @@ test('Telugu service screen presents two-sided ration card sample and extracts s
   await page.getByRole('button', { name: 'సహాయక పత్రాన్ని స్కాన్ చేయండి' }).click()
   await expect(page.getByRole('heading', { name: 'సహాయక పత్రాన్ని స్కాన్ చేయండి' })).toBeVisible()
   await expect(page.locator('.public-document-primary-sample')).toHaveCount(0)
+  const guide = page.locator('.public-document-card-guide')
+  await expect(guide.getByRole('heading', { name: 'ఈ రకమైన రేషన్ కార్డును స్కాన్ చేయండి' })).toBeVisible()
+  await expect(guide.getByRole('img')).toBeVisible()
+  await expect.poll(() => guide.getByRole('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  await expect(page.locator('.public-document-preview img')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'వివరాలను వెలికితీసి సమీక్షించండి' })).toBeDisabled()
   await page.getByRole('button', { name: 'నమూనా తెరవండి' }).click()
   await expect(page.locator('.public-document-preview img')).toHaveCount(2)
   await page.getByRole('radio', { name: /తండ్రి లేదా తల్లిది/ }).check()
@@ -723,4 +746,43 @@ test('hosted original PDF rejects missing and wrong assets, then retries without
   expect(items).toContain('85,000')
   expect(items).toContain('Fictional declaring parent')
   expect(items).toContain('DEMONSTRATION DRAFT — NOT FOR SUBMISSION')
+})
+
+test('camera-like back-side image reads separate address columns and a spaced house number', async ({ page }) => {
+  test.setTimeout(180_000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enterPublicDemo(page, 'en-US', 'unavailable')
+  await page.getByRole('button', { name: 'Scan supporting document' }).click()
+  // Fictional holdout; no owner images or personal identifiers are stored.
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1500; canvas.height = 920
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#19232b'; ctx.fillRect(0, 0, 1500, 920)
+    ctx.fillStyle = '#fff8e9'; ctx.fillRect(210, 130, 1080, 660)
+    ctx.strokeStyle = '#17664d'; ctx.lineWidth = 9; ctx.strokeRect(220, 140, 1060, 640)
+    ctx.fillStyle = '#193529'; ctx.font = 'bold 26px Arial'; ctx.fillText('PRACTICE ADDRESS — NOT AN ID', 250, 190)
+    ctx.fillStyle = '#171717'; ctx.font = 'bold 34px Arial'
+    const rows = [['Village', 'Example Town'], ['Mandal', 'Example Region'], ['District', 'Example District'], ['Residential Address', 'H.NO - 2 - 90,'], ['', 'Example Town,'], ['', 'Example District, 500058']]
+    rows.forEach(([label, value], index) => {
+      const y = 260 + index * 74
+      if (label) { ctx.fillText(label, 250, y); ctx.fillText(':', 615, y) }
+      ctx.fillText(value!, 650, y)
+    })
+    // A separate high-contrast non-text decoration to exercise segmentation.
+    ctx.fillStyle = '#333'; ctx.fillRect(1170, 205, 45, 45); ctx.fillRect(1230, 250, 24, 24)
+    return canvas.toDataURL('image/png').split(',')[1]!
+  })
+  const chooserPromise = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Choose back image' }).click()
+  await (await chooserPromise).setFiles({ name: 'practice-back.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') })
+  await page.getByRole('radio', { name: /The parent/ }).check()
+  await page.getByRole('button', { name: 'Extract and review fields' }).click()
+  await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 150_000 })
+  const fields = page.locator('.public-document-field-group')
+  const expected = [['Ward or village', 'Example Town'], ['Mandal', 'Example Region'], ['District', 'Example District'], ['House number', '2-90'], ['PIN code', '500058']]
+  for (const [label, value] of expected) {
+    const group = fields.filter({ has: page.locator('legend', { hasText: new RegExp('^' + label + '$', 'i') }) })
+    await expect(group.locator('input:not([type=checkbox]):not([type=radio])')).toHaveValue(value!)
+  }
 })

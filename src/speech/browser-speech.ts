@@ -97,9 +97,15 @@ export class BrowserRecognitionAdapter {
         else interimParts.push(transcript)
       }
       const finalTranscript = finalParts.join(' ').trim()
+      // Keep ordered repeated digits exactly as recognized. Alternatives from
+      // multiple final segments can contain a digit the primary transcript missed.
+      // Bound the cross-product; the session rejects conflicting valid identifiers.
+      const alternatives = finalAlternativeSets.reduce<string[]>((prefixes, segment) =>
+        prefixes.flatMap((prefix) => segment.map((value) => [prefix, value].filter(Boolean).join(' '))).slice(0, 25), [''])
+        .filter(Boolean)
       callbacks.onResult({
         transcript: continuous ? [finalTranscript, ...interimParts].filter(Boolean).join(' ').trim() : finalTranscript || interimParts.join(' ').trim(),
-        alternatives: finalAlternativeSets.length === 1 ? finalAlternativeSets[0] ?? [] : [],
+        alternatives,
         isFinal: finalTranscript.length > 0 && (!continuous || interimParts.length === 0),
       })
     }

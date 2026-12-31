@@ -345,3 +345,23 @@
 .public-document-card-side { display: grid; align-content: start; gap: .65rem; padding: 1rem; border: 1px solid #cbd8d3; border-radius: .75rem; }
 .public-document-card-side .button { width: 100%; white-space: normal; }
 #public-document-input-title { scroll-margin-top: 12rem; }
+
+.public-document-card-guide {
+  display: grid;
+  gap: .6rem;
+  padding: 1rem;
+  background: #f2f6f3;
+  border: 1px solid #cbd8d3;
+  border-radius: .75rem;
+}
+.public-document-card-guide h3,
+.public-document-card-guide p { margin: 0; }
+.public-document-card-guide img {
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+  justify-self: center;
+  border-radius: .5rem;
+  display: block;
+}
+.public-document-card-guide small { line-height: 1.5; }

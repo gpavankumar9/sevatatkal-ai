@@ -72,6 +72,14 @@ const backLabels = [
   ['Residential Address', 'residentialAddress'],
 ] as const
 const backLabelPattern = new RegExp(`(?:^|[\\s/])(?:${backLabels.map(([label]) => labelPattern(label)).join('|')})(?=\\s|[:：;=]|$)`, 'iu')
+export function plausibleCardPlace(value: string): boolean {
+  const clean = value.trim()
+  // Reject OCR callout digits, pipes, labels swallowed from adjacent rows and QR debris.
+  return /^[\p{L}\p{M}][\p{L}\p{M} .'-]{1,79}$/u.test(clean)
+    && (clean.match(/\p{L}/gu)?.length ?? 0) >= 2
+    && !/^(?:Village|Mandal|District|Residential|Address|గ్రామం|గ్రామము|మండలం|మండలము|జిల్లా|చిరునామా)(?:\s|[.:/]|$)/iu.test(clean)
+}
+const explicitHousePrefix = /^(?:H\s*\.?\s*N[O0]\.?|HOUSE\s*(?:NO\.?|NUMBER))\s*[-:–—]?\s*/iu
 function prepareRationRows(text: string): string[] {
   const lines = text.split(/\r?\n/u)
   // Some page segmentation modes read the three labels first and the adjacent
@@ -86,7 +94,7 @@ function prepareRationRows(text: string): string[] {
     const labels = ['Village', 'Mandal', 'District']
     if (!labels.every((label, offset) => labelOnly(lines[index + offset]!, label))) continue
     const values = lines.slice(index + 3, index + 6).map((line) => line.trim())
-    if (!values.every((value) => /^[\p{L}\p{M}][\p{L}\p{M} .'-]{1,79}$/u.test(value)
+    if (!values.every((value) => plausibleCardPlace(value)
       && !backLabels.some(([label]) => labelOnly(value, label)))) continue
     lines.splice(index, 6, ...labels.map((label, offset) => `${label}: ${values[offset]}`))
   }
@@ -102,8 +110,9 @@ function prepareRationRows(text: string): string[] {
     if (label === 'Residential Address' && !/[:：;=]/u.test(suffix)) return line
     let value = suffix
       .replace(/^(?:[⑴-⑽①-⑩]|\(?[1-9]\)?)?\s*[:：;=]\s*/u, '')
-    if (!value && lines[index + 1] && !rationRow.test(lines[index + 1]!) && !lines[index + 1]!.includes(':')) {
-      value = lines[index + 1]!.trim()
+    if (!value && /[:：;=]/u.test(suffix) && lines[index + 1] && !rationRow.test(lines[index + 1]!) && !lines[index + 1]!.includes(':')) {
+      const next = lines[index + 1]!.trim()
+      if (label === 'Residential Address' ? explicitHousePrefix.test(next) : plausibleCardPlace(next)) value = next
     }
     return `${label}: ${value}`
   })
@@ -114,7 +123,7 @@ export function extractLabeledFields(text: string, rationLayout = false): Extrac
   const lines = rationLayout ? prepareRationRows(text) : text.split(/\r?\n/u)
   for (const [lineIndex, line] of lines.entries()) {
     const matches = [...line.matchAll(labelExpression)]
-    if (rationLayout && !matches.length && /^\s*H\.?\s*N[O0]\.?\s*[-:]\s*\d/iu.test(line)) {
+    if (rationLayout && !matches.length && explicitHousePrefix.test(line.trim()) && /\d/u.test(line.trim().replace(explicitHousePrefix, ''))) {
       let value = line.trim()
       for (const continuation of lines.slice(lineIndex + 1, lineIndex + 6)) {
         if (/\d{6}[.,;]?$/u.test(value)) break
@@ -167,7 +176,7 @@ export function extractLabeledFields(text: string, rationLayout = false): Extrac
 }
 
 export function extractHouseNumber(address: string): string | null {
-  const normalized = normalizeIndianDigits(address.trim()).replace(/^(?:H\.?\s*N[O0]\.?|HOUSE\s*(?:NO\.?|NUMBER))\s*[-:]?\s*/iu, '')
+  const normalized = normalizeIndianDigits(address.trim()).replace(explicitHousePrefix, '').replace(/(?<=[A-Za-z0-9])\s*[-–—/]\s*(?=[A-Za-z0-9])/gu, (separator) => separator.includes('/') ? '/' : '-')
   const match = normalized.match(/^([A-Za-z0-9]+(?:[-/][A-Za-z0-9]+)*)\b/u)
   return match?.[1] ?? null
 }

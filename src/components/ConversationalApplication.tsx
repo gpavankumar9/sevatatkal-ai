@@ -73,6 +73,11 @@ function voiceAnswerFeedback(
   return `${copy.heard}: “${transcript}”. ${copy.understood}: “${formatAnswerValue(value, field, session)}”.`
 }
 
+function localizedCorrection(message: string | null | undefined, fallback: string, field: ConversationTemplate['fields'][number], language: InterfaceLanguage): string {
+  if (message && (language !== 'te-IN' || /[\u0C00-\u0C7F]/u.test(message))) return message
+  return [fallback, localizedText(field.help, language)].filter(Boolean).join(' ')
+}
+
 interface ReviewGroup {
   id: string
   label: LocalizedText
@@ -162,6 +167,7 @@ export function ConversationalApplication({
   const silenceTimeoutRef = useRef<number | null>(null)
   const listeningWindowRef = useRef(0)
   const identifierPrefixRef = useRef('')
+  const correctionRef = useRef<{ text: string; questionId: string; language: InterfaceLanguage; resumeAttempt: number | null } | null>(null)
   const silenceRepromptRef = useRef<{ questionId: string; language: string } | null>(null)
   const transitionTimeoutRef = useRef<number | null>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -227,11 +233,14 @@ export function ConversationalApplication({
     }
     playbackInProgressRef.current = false
     setQuestionPlaybackPhase('idle')
+    correctionRef.current = null
     return questionPlayback.stop()
   }, [questionPlayback, recordSpeechDiagnostic])
 
-  const queueQuestionPlayback = useCallback(() => {
-    setManualAnswer(false)
+  const queueQuestionPlayback = useCallback((correction?: { text: string; questionId: string; language: InterfaceLanguage; resumeAttempt: number | null }) => {
+    correctionRef.current = correction ?? null
+    setManualAnswer(correction?.resumeAttempt === null)
+    setListening(false)
     playbackInProgressRef.current = true
     setQuestionPlaybackPhase('pending')
     setVoiceRequest((current) => current + 1)
@@ -317,6 +326,15 @@ export function ConversationalApplication({
         identifierPrefixRef.current = segment && combined.length < length ? combined : ''
       }
       if (retry && activeRef.current && modeRef.current === 'voice') {
+        if (citizenJourney && identifier && lastFinal) {
+          const length = field.documentField === 'pinCode' ? 6 : 12
+          const count = identifierPrefixRef.current.length
+          queueQuestionPlayback({ questionId, language, resumeAttempt: noSpeechAttempt + 1,
+            text: !count ? (language === 'te-IN' ? 'మొత్తం నంబర్ మళ్లీ చెప్పండి లేదా టైప్ చేయండి.' : 'Repeat the full number or type it.') : language === 'te-IN'
+              ? `${length}లో ${count} అంకెలు విన్నాను. మిగిలిన అంకెలు చెప్పండి లేదా మొత్తం నంబర్ మళ్లీ చెప్పండి.`
+              : `Heard ${count} of ${length} digits. Say the remaining digits or repeat the full number.` })
+          return
+        }
         setStatus(partial ? (language === 'te-IN' ? 'మిగిలిన అంకెలు చెప్పండి లేదా మొత్తం నంబర్ మళ్లీ చెప్పండి.' : 'Say the remaining digits or repeat the full number.') : sessionCopy[language].statusNoSpeechRetry)
         recognitionPendingRef.current = true
         setRecognitionPreparing(true)
@@ -333,7 +351,12 @@ export function ConversationalApplication({
         queueQuestionPlayback()
         return
       }
-      if (citizenJourney) { setManualAnswer(true); setStatus(partial ? (field.documentField === 'pinCode' ? sessionCopy[language].pinInvalid : language === 'te-IN' ? 'రేషన్ కార్డు నంబర్ మొత్తం చెప్పండి లేదా టైప్ చేయండి.' : 'Say the complete ration card number or type it.') : sessionCopy[language].statusNoSpeech) }
+      if (citizenJourney) {
+        const message = partial ? (field.documentField === 'pinCode' ? sessionCopy[language].pinInvalid : language === 'te-IN' ? 'రేషన్ కార్డు పన్నెండు అంకెలు చెప్పండి లేదా టైప్ చేయండి.' : 'Say or type all twelve ration card digits.') : sessionCopy[language].statusNoSpeech
+        setManualAnswer(true)
+        setStatus(message)
+        if (activeRef.current && modeRef.current === 'voice') queueQuestionPlayback({ text: message, questionId, language, resumeAttempt: null })
+      }
       else { setMode('text'); setStatus(sessionCopy[language].statusNoSpeech) }
     }
     const recognitionLanguage = field.documentField === 'pinCode' && pinEnglishRecognition ? 'en-US' : language
@@ -356,6 +379,7 @@ export function ConversationalApplication({
         const stopListening = () => {
           if (turnRef.current !== turn) return
           clearRecognitionTimeout()
+          setListening(false)
           if (citizenJourney) {
             // Some mobile engines never send an end event after stop.
             recognitionTimeoutRef.current = window.setTimeout(() => {
@@ -414,6 +438,21 @@ export function ConversationalApplication({
               setStatus(count && count < length
                 ? (language === 'te-IN' ? `${length}లో ${count} అంకెలు విన్నాను. మిగిలిన అంకెలు చెప్పండి లేదా మొత్తం నంబర్ మళ్లీ చెప్పండి.` : `Heard ${count} of ${length} digits. Say the remaining digits or repeat the full number.`)
                 : (language === 'te-IN' ? 'మొత్తం నంబర్ మళ్లీ చెప్పండి లేదా టైప్ చేయండి.' : 'Repeat the full number or type it.'))
+              // Give the citizen time to finish a digit group. Do not wait the
+              // entire 30-second window after the engine has returned a short final.
+              silenceTimeoutRef.current = window.setTimeout(() => {
+                if (turnRef.current !== turn || sessionRef.current.currentQuestionId !== questionId) return
+                setListening(false)
+                silenceTimeoutRef.current = window.setTimeout(() => {
+                  if (turnRef.current !== turn) return
+                  recognition.cancel()
+                  recoverFromSilence()
+                }, 2000)
+                if (recognition.stop()) {
+                  recognition.cancel()
+                  recoverFromSilence()
+                }
+              }, 3500)
               return
             }
           }
@@ -430,8 +469,7 @@ export function ConversationalApplication({
         setSession(next)
         const answerState = next.fieldStates[questionId]
         if (answerState?.validation.status === 'invalid' || answerState?.validation.status === 'ambiguous') {
-          const validationMessage = answerState.validation.message
-            ?? (answerState.validation.status === 'ambiguous' ? sessionCopy[language].validationAmbiguous : sessionCopy[language].validationInvalid)
+          const validationMessage = localizedCorrection(answerState.validation.message, answerState.validation.status === 'ambiguous' ? sessionCopy[language].validationAmbiguous : sessionCopy[language].validationInvalid, field, language)
           setMetrics((current) => ({ ...current, errorsOrConflictsDetected: current.errorsOrConflictsDetected + 1 }))
           setTextDraft(answer)
           if (citizenJourney) setManualAnswer(true)
@@ -442,6 +480,9 @@ export function ConversationalApplication({
           setPlaybackFailed(false)
           setAnswerFeedback(`${sessionCopy[language].heard}: “${answer}”. ${validationMessage}`)
           setStatus(validationMessage)
+          if (citizenJourney && activeRef.current && modeRef.current === 'voice') {
+            queueQuestionPlayback({ text: validationMessage, questionId, language, resumeAttempt: 0 })
+          }
           return
         }
         setTextDraft('')
@@ -537,6 +578,9 @@ export function ConversationalApplication({
       return
     }
     playbackInProgressRef.current = true
+    const pendingCorrection = correctionRef.current
+    const correction = pendingCorrection?.questionId === questionId && pendingCorrection.language === language ? pendingCorrection : null
+    correctionRef.current = null
     const introduce = citizenJourney && !voiceIntroductionRef.current
     const introduction = language === 'te-IN'
       ? 'నమస్కారం! ఆదాయ ధ్రువపత్రం కోసం నేను అడిగే ప్రశ్నలకు తెలుగులో సమాధానం చెప్పండి.'
@@ -550,7 +594,7 @@ export function ConversationalApplication({
     const cancelPlayback = questionPlayback.start({
       questionId: field.questionId,
       audioSource: citizenJourney ? undefined : field.audio?.[language],
-      text: spokenQuestion,
+      text: correction?.text ?? spokenQuestion,
       language,
       isCurrent: () => turnRef.current === turn && activeRef.current && modeRef.current === 'voice'
         && sessionRef.current.currentQuestionId === questionId,
@@ -564,7 +608,7 @@ export function ConversationalApplication({
           playbackInProgressRef.current = true
           setQuestionPlaybackPhase('playing')
           setPlaybackFailed(false)
-          setStatus(sessionCopy[language].statusSpeaking)
+          setStatus(correction?.text ?? sessionCopy[language].statusSpeaking)
         },
         onRetry: () => {
           if (turnRef.current === turn) setStatus(sessionCopy[language].statusPlaybackRetrying)
@@ -575,12 +619,18 @@ export function ConversationalApplication({
           if (introduce) voiceIntroductionRef.current = true
           playbackInProgressRef.current = false
           setQuestionPlaybackPhase('idle')
+          if (correction?.resumeAttempt === null) {
+            setManualAnswer(true)
+            setRecognitionPreparing(false)
+            setStatus(correction.text)
+            return
+          }
           setRecognitionPreparing(true)
           setStatus(sessionCopy[language].statusPreparing)
           clearTransitionTimeout()
           recognitionPendingRef.current = true
           transitionTimeoutRef.current = window.setTimeout(() => {
-            startRecognition(questionId, language, turn, 0, true)
+            startRecognition(questionId, language, turn, correction?.resumeAttempt ?? 0, true)
           }, 650)
         },
         onNoRecording: () => {
@@ -799,6 +849,10 @@ export function ConversationalApplication({
     if (next.fieldStates[questionId]?.validation.status === 'valid') setPlaybackFailed(false)
     if (citizenJourney && active && mode === 'voice' && next.phase === 'collecting'
       && validation?.status === 'valid') queueQuestionPlayback()
+    if (citizenJourney && active && mode === 'voice' && (validation?.status === 'invalid' || validation?.status === 'ambiguous')) {
+      queueQuestionPlayback({ text: localizedCorrection(validation.message, validation.status === 'invalid' ? copy.validationInvalid : copy.validationAmbiguous, next.template.fields.find((field) => field.id === questionId)!, session.conversationLanguage),
+        questionId, language: session.conversationLanguage, resumeAttempt: null })
+    }
     if (validation?.status === 'invalid') setStatus(validation.message ?? copy.validationInvalid)
     else if (validation?.status === 'ambiguous') setStatus(validation.message ?? copy.validationAmbiguous)
     else if (next.pendingClarification === 'income-discrepancy') setStatus(copy.incomeMismatch)
@@ -1108,6 +1162,12 @@ export function ConversationalApplication({
                 {citizenJourney && mode === 'voice' && <p className="citizen-voice-guide">{session.conversationLanguage === 'te-IN' ? 'తెలుగులో సమాధానం చెప్పండి. చివరలో వివరాలను సరిచూసుకోవచ్చు.' : 'Answer in English. You can review your answers at the end.'}</p>}
                 <h2 lang={session.conversationLanguage}>{localizedText(currentField.question, session.conversationLanguage)}</h2>
                 {(!citizenJourney || (mode === 'voice' && !playbackFailed && !currentField.choices && localizedText(currentField.help, session.conversationLanguage))) && <p lang={session.conversationLanguage}>{localizedText(currentField.help, session.conversationLanguage)}</p>}
+                {citizenJourney && mode === 'voice' && <div className="citizen-mic-indicator" role="status" aria-live="polite" data-listening={active && listening && questionPlaybackPhase === 'idle'}>
+                  <span className="citizen-mic-dot" aria-hidden="true" />
+                  {active && listening && questionPlaybackPhase === 'idle'
+                    ? session.conversationLanguage === 'te-IN' ? 'మైక్ ఆన్‌లో ఉంది — మాట్లాడండి' : 'Mic on — speak now'
+                    : session.conversationLanguage === 'te-IN' ? 'మైక్ ఆఫ్‌లో ఉంది — వేచి ఉండండి' : 'Mic off — wait'}
+                </div>}
                 <div className="conversation-controls">
                   {!active && <button type="button" className="button button-primary" onClick={startConversation}>{copy.startConversation}</button>}
                   {active && <button type="button" className="button button-secondary" onClick={pauseConversation}>{copy.pause}</button>}
@@ -1134,7 +1194,7 @@ export function ConversationalApplication({
                     {copy.pinEnglishRecognition}
                   </label>
                 )}
-                {citizenJourney && mode === 'voice' && currentField.documentField === 'pinCode' && <p>{session.conversationLanguage === 'te-IN' ? 'వరుసగా సున్నాలు ఉంటే “మూడు సున్నాలు” అని కూడా చెప్పవచ్చు. ఆరు అంకెలను రెండు భాగాలుగా కూడా చెప్పవచ్చు.' : 'For repeated zeros, you can say “three zeros”. You can also say the six digits in two groups.'}</p>}
+                {citizenJourney && mode === 'voice' && (currentField.documentField === 'pinCode' || currentField.documentField === 'rationCardNumber') && <p>{session.conversationLanguage === 'te-IN' ? 'ఒకే అంకె వరుసగా వస్తే “మూడు సున్నాలు” లేదా “మూడు ఐదులు” అని చెప్పవచ్చు. నంబరును భాగాలుగా కూడా చెప్పవచ్చు.' : 'For repeated digits, say “three zeros” or “three fives”. You can also say the number in groups.'}</p>}
                 {!capabilities.supported && <p>{copy.statusUnsupportedSynthesis}</p>}
                 {!citizenJourney && capabilities.matchingVoice && <p>{languageNames[session.conversationLanguage]} · {capabilities.voiceName}</p>}
                 <details className="speech-diagnostics">
