@@ -58,6 +58,20 @@ async function installSpeechMocks(page: Page) {
   })
 }
 
+test('public homepage and help lead to the available Telangana demo', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.hero-actions').getByRole('link', { name: 'Start an application' }).click()
+  await page.locator('.form-card').filter({ hasText: 'Telangana Income Certificate' }).getByRole('link').click()
+  await page.getByRole('link', { name: 'Start Telangana demo' }).click()
+  await expect(page.getByRole('button', { name: 'Continue to demonstration' })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Help' }).click()
+  await page.getByText('Why is the microphone not working?', { exact: true }).click()
+  await expect(page.getByText(/Stop any screen recorder/)).toBeVisible()
+  await page.getByRole('link', { name: 'View application QR code' }).click()
+  await expect(page.getByRole('heading', { name: 'Application QR Codes' })).toBeVisible()
+  await expect(page.locator('.poster-destination a')).toHaveAttribute('href', /telangana-income-certificate-demo\?lang=en-US$/)
+})
+
 test('production routes load directly and every developer diagnostic stays closed', async ({ page }) => {
   const demo = await page.goto('/apply/demo')
   expect(demo?.status()).toBe(200)

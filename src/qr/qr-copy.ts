@@ -41,8 +41,8 @@ export const qrCopy = {
   'en-US': {
     posters: {
       kicker: 'For public service locations and community partners',
-      title: 'Create a service poster',
-      intro: 'Choose a service and preferred language. The QR code is generated in this browser and contains only the service route and language.',
+      title: 'Application QR Codes',
+      intro: 'Scan the QR code with your phone camera, or start directly on this device. Choose a language to download or print a poster for a service center.',
       service: 'Service',
       language: 'Preferred language',
       destination: 'Human-readable destination',
@@ -78,8 +78,8 @@ export const qrCopy = {
   'te-IN': {
     posters: {
       kicker: 'ప్రజా సేవా కేంద్రాలు మరియు సమాజ భాగస్వాముల కోసం',
-      title: 'సేవా పోస్టర్‌ను రూపొందించండి',
-      intro: 'సేవ మరియు ప్రాధాన్య భాషను ఎంచుకోండి. QR కోడ్ ఈ బ్రౌజర్‌లో రూపొందుతుంది; ఇందులో సేవ మార్గం మరియు భాష మాత్రమే ఉంటాయి.',
+      title: 'దరఖాస్తు క్యూఆర్ కోడ్‌లు',
+      intro: 'ఫోన్ కెమెరాతో క్యూఆర్ కోడ్ స్కాన్ చేయండి లేదా ఈ పరికరంలోనే డెమో ప్రారంభించండి. భాష ఎంచుకుని పోస్టర్ డౌన్‌లోడ్ లేదా ప్రింట్ చేయండి.',
       service: 'సేవ',
       language: 'ప్రాధాన్య భాష',
       destination: 'చదవగల గమ్యస్థానం',
@@ -115,8 +115,8 @@ export const qrCopy = {
   'hi-IN': {
     posters: {
       kicker: 'सार्वजनिक सेवा केंद्रों और सामुदायिक भागीदारों के लिए',
-      title: 'सेवा पोस्टर बनाएँ',
-      intro: 'सेवा और पसंदीदा भाषा चुनें। QR कोड इसी ब्राउज़र में बनेगा और इसमें केवल सेवा मार्ग और भाषा होगी।',
+      title: 'आवेदन के QR कोड',
+      intro: 'फोन कैमरे से QR कोड स्कैन करें या इसी डिवाइस पर डेमो शुरू करें। भाषा चुनकर पोस्टर डाउनलोड या प्रिंट करें।',
       service: 'सेवा',
       language: 'पसंदीदा भाषा',
       destination: 'पढ़ने योग्य गंतव्य',

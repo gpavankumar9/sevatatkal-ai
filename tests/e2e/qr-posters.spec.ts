@@ -64,7 +64,7 @@ test('poster generates a decodable QR, copies and downloads it, and prints only 
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.setViewportSize({ width: 1280, height: 1100 })
   await page.goto('/service-posters')
-  await expect(page.getByRole('heading', { name: 'Create a service poster' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Application QR Codes' })).toBeVisible()
   const services = page.locator('.poster-controls select').first()
   await expect(services).toHaveValue('telangana-income-certificate-demo')
   await expect(services.locator('option:enabled')).toHaveCount(1)
