@@ -12,14 +12,24 @@ The owner-supplied PDF was rendered locally: one original-layout Telugu page, re
 - No changes to the voice, OCR engine/model selection, PDF generation, source template, privacy settings, routes or AWS infrastructure.
 - After user confirmation, the existing OCR session mapping retains the district and skips the answered question.
 
-## Editing-environment checks
-Verified mapper, extraction and test source blob hashes against main `e0422fd6d6070b0bf894b998794c5cc27d0d199a`. Targeted ration-card test file: 18 passed (including three new regressions). All 54 available source-located unit tests in the partial editing snapshot passed with a temporary include-only Vitest config. Changed-file lint and TypeScript build check passed. The partial snapshot lacks the full repository test/lint configuration; running the default commands picked up Playwright specs and installed dependencies, respectively, so these are not full-suite passes. Full repository lint, build, unit, E2E, OCR evaluation, local PDF validation and hosted production smoke are required before merge and preview deployment.
+## Validation and deployment evidence (31 December 2026)
+- PR #10 was reviewed at `0d15222028f49917f9f7b8caf7fbfc9d75a7dc02` and squash-merged to `main` as `5132ca3026e747e46c8ca65b810cbaeea82fe5d4`. GitHub reported no PR status checks; the deployed source tree matches the fully tested PR tree.
+- Lint and production build passed. Lint reported the existing `react(set-state-in-effect)` warning in `DocumentCapture.tsx`; Vite reported the existing large rendering chunk.
+- Unit tests: 163 passed. All source-located unit tests: 54 passed using a temporary Vitest include configuration.
+- Full Playwright E2E: 85 passed; the hosted-only case was skipped in the ordinary dev-mode run and passed separately with hosted mode enabled. Local production smoke: 5 passed.
+- OCR evaluation: 3 passed. No OCR performance optimization or repeated-digit speech change was included.
+- PDF inspection and local Telangana validation passed. The approved source and hosted build asset have SHA-256 `8cf8af22caa17bebebd1b1b634b8dd79d1e1726bcac0b4a86ede0ffbbfc8b522`; the source is one 612 × 792 point page, rotation 0, with no AcroForm fields.
+- The remote Telugu QR/voice journey generated and downloaded the hosted-template draft. Preview production smoke passed 5/5. The HTTPS verifier passed the public routes, required headers, private-file 404s, and hosted PDF HTTP 200 with the same SHA-256.
+- The first prebuilt upload did not complete and created no deployment; the existing preview remained active. The verified source build was then deployed to the existing Amplify Gen 3 `preview` environment as `vsim2diejk` on 31 December 2026. Status: `SUCCEEDED`. [Preview](https://preview-3yyb--sevatatkal-ai.amplify.app) | [Deployment](https://vsim2diejk--sevatatkal-ai.amplify.app) | [Monitor](https://ap-southeast-2.console.aws.amazon.com/amplifygen3/apps/sevatatkal-ai/deployments/preview/vsim2diejk).
+- The three temporary hosted-build variables were removed after deployment; the preview has no variables set, matching its prior state. Production has no active deployment. No AWS resources were added.
 
-## Final owner retest
+## Final owner acceptance (pending)
+Automated validation and preview deployment are complete. Final physical owner acceptance of the Increment 5G district correction remains pending; keep this as a preview-only MVP until the owner completes the retest.
+
 1. Use the existing preview service QR, select Telugu, scan both sides of the supported card.
 2. Inspect the district candidate, expected `Rangareddy` for the supplied example, without pipes or extra glyphs; confirm alongside the other correctly read fields. Confirm family-head relationship only if correct.
 3. Continue by voice: confirmed district and other accepted fields should not be requested again. Complete remaining questions, review and download the same watermarked original-template draft.
-4. Capture redacted district-review and final PDF screenshots locally; optionally record OCR elapsed seconds. No need to repeat the full manual acceptance suite if the full automated regression gate passes.
-5. Freeze the Telugu MVP if this passes. Document repeated-digit recognition and OCR speed as future work, and defer additional language features until the hackathon submission is prepared.
+4. Inspect the downloaded PDF for the original layout and demonstration watermark. Capture redacted district-review and PDF screenshots locally; OCR elapsed seconds are optional.
+5. If this passes, freeze the Telugu MVP. Keep repeated-digit recognition and further OCR performance optimization deferred; defer additional language features until the hackathon submission is prepared.
 
-No new infrastructure, government submission, signatures or production deployment are authorized by this change.
+No government submission or signature was made. Only the existing preview was deployed; production remains undeployed.
