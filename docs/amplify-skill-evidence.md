@@ -1,6 +1,6 @@
 # AWS Amplify skill usage evidence
 
-Evidence captured during Increment 3A preparation; no AWS application or deployment was created.
+Historical evidence captured during Increment 3A preparation; no AWS application or deployment was created at that stage. Later preview deployments are documented below and in the [latest Increment 5H deployment record](increment-5h-place-ocr-final-acceptance.md).
 
 ## Installation and discovery
 

@@ -1,72 +1,86 @@
 # SevaTatkal AI
 
-**Scan. Speak. Apply.**
+**Scan. Speak. Apply.**  
+Simplifying paperwork. Empowering every citizen.
 
-**Simplifying paperwork. Empowering every citizen.**
+An independent Social Good prototype that helps people complete paper forms on their own phones. Imagine an older citizen at a service centre who can speak Telugu but finds a blank form hard to complete. Instead of copying every detail by hand, she scans a service QR, answers simple questions, optionally scans a supporting ration card, reviews the answers, and downloads a filled draft in the original form layout.
 
-SevaTatkal AI is an independent Social Good prototype, positioned around accessible public services through QR, voice and document intelligence. Its fictional demos offer optional browser-local OCR, voice and text, plus QR entry links and printable service posters generated in the browser. OCR suggestions enter the shared session only after an explicit review; no real government application is enabled.
+**[Try the live Amplify preview](https://preview-3yyb--sevatatkal-ai.amplify.app)** · **[Telugu income certificate journey](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN)** · **[Service QR posters](https://preview-3yyb--sevatatkal-ai.amplify.app/service-posters)**
 
-The project is not affiliated with any government authority. It does not determine eligibility, submit government applications, or promise expedited approval. The enterprise-style design system is retained.
+[Judge walkthrough and article](docs/hackathon-submission.md) · [Architecture and failure modes](docs/architecture.md) · [Latest validation and deployment](docs/increment-5h-place-ocr-final-acceptance.md) · [Privacy and security](docs/privacy-and-security.md)
 
-## Try the Telangana income certificate demo
+## Try it in a few minutes
 
-Open [the Telugu preview](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN) or scan the Telangana demo QR from [Service posters](https://preview-3yyb--sevatatkal-ai.amplify.app/service-posters). Use invented details only. Choose voice, camera or typing. Review the entries together, then generate an unsigned, watermarked draft. If the blank form cannot be verified, download a printable copy of your answers without selecting a file. Only the optional original layout needs a verified blank form. Neither output can be submitted.
+1. Open the Telugu demo link above, or choose the active Telangana preview in Service posters and scan its QR with your phone.
+2. Choose the language and accept the demo-data notice. Use invented information only.
+3. Choose voice or text, or scan a supporting document. For OCR, open the built-in sample ration card (both sides), identify it as the parent-associated document, extract and review candidates. No real identity document is needed.
+4. Accept only correct values, confirm the family-head relationship if applicable, then answer the remaining questions. Typing works if microphone access or the browser's speech service is unavailable.
+5. Review and confirm. Generate and download the unsigned, watermarked draft. The deployed preview uses the approved original blank Telangana application template; no blank-file upload is required.
 
-[Architecture and data flow](docs/architecture.md) · [Hackathon walkthrough and evidence checklist](docs/submission-5b.md) · [Roadmap](docs/product-roadmap.md)
+The live journey is a demonstration, not a government submission, eligibility decision or government-endorsed service. The built-in samples use mock values. The system does not detect real identity documents automatically. Do not enter sensitive personal information or submit the watermarked output.
 
-## Forms and languages
+## What is different?
 
-The registry covers Telangana Income Certificate, Bihar Social Security Pension and Massachusetts SNAP for Seniors. **All real-form guided workflows remain unavailable** pending source, requirement, mapping and visual verification. `/apply/demo` is the public fictional sample. `/telangana-income-certificate-demo` is a fictional-only, watermarked preview using pending candidate placements, not a government application. `/dev/telangana-demo` produces a separate synthetic fictional summary PDF. Source-PDF calibration remains in `/dev/readiness`.
+- QR entry at the point of service, not a separate app installation or an account.
+- One shared form session for voice, text and optional document OCR. Reviewed document values skip answered questions; missing or conflicting values remain for the citizen to answer.
+- Browser-local OCR, explicit document-owner and value confirmation, deterministic validation, income reconciliation, and local PDF rendering against a checksum-verified template.
+- Resilient speech recovery: visual microphone state, bounded retries, spoken corrective guidance, manual correction without abandoning voice, and no guessed missing digits.
+- AWS Amplify Gen 3 serves the SPA, same-origin OCR assets and approved blank template over HTTPS. No application backend, applicant database or cloud OCR/inference service is required. Browser speech may use an external provider.
 
-The sample conversation supports English (`en-US`), Telugu (`te-IN`) and Hindi (`hi-IN`). Conversation language is separate from document output language; the fictional demo's output language is fixed to English. Its age value is calculated from date of birth and shown read-only.
+## Scope and languages
+
+The Telangana income certificate (Telugu/English conversation) is the implemented service-specific preview. The generic demonstration supports Telugu, Hindi and English conversation; the Bihar Social Security Pension and Massachusetts SNAP for Seniors registry entries are information-only/coming soon. Do not interpret these as three complete government-form workflows. Conversation language and document language are distinct; the Telangana source is Telugu, and the generic demo output is English.
+
+The approach can extend to bank account opening, withdrawal forms and other paper-based workflows, languages and countries by verifying new templates, field mappings and speech support. Those are future possibilities, not delivered integrations.
 
 ## Local setup
 
-```powershell
-npm install
+Prerequisites: Node.js 22.12+ and npm. From a clone of this repository:
+
+```sh
+npm ci
 npm run dev
+```
+
+Open the URL printed by Vite. No AWS credentials are needed to run the ordinary local demo. For browser test setup and validation:
+
+```sh
+npx playwright install chromium
 npm run lint
+npm test
 npm run build
-npm run test
 npm run test:e2e
 npm run evaluate:ocr
+npm run test:e2e:production
 npm run inspect-pdfs
 npm run test:telangana-local
 ```
 
-Government PDFs belong in ignored `local-forms/`; do not commit them. The Telangana local check skips when its source PDF is absent.
+On Linux, install Playwright system dependencies if needed. OCR evaluation is opt-in and can take several minutes. The local Telangana source check skips when the ignored blank PDF is absent; do not interpret a skip as successful source verification. The standard unit command discovers both `tests/unit/**/*.test.ts` and `src/**/*.test.ts`.
 
-The poster picker offers one active Telangana preview. Bihar and Massachusetts are marked as coming soon. Existing direct links still work. Posters use the current trusted app origin by default. Localhost posters display a warning and will not work from another device. For future HTTPS hosting, set `VITE_POSTER_PUBLIC_ORIGIN` to the trusted deployment origin (scheme and host only) before building; arbitrary destinations, paths and redirect parameters are rejected. No deployment or cloud resource is created by this feature.
+The ordinary local build excludes the approved blank government PDF. Without a verified source it can generate a clearly distinct, watermarked answer copy. To reproduce the hosted original-template mode, follow [approved-template release instructions](docs/increment-5c-hosted-template.md); explicit reuse approval and the matching local source are required. Hosted mode fails closed with a retry rather than silently switching formats. Do not commit government PDFs.
 
-## Conversation and privacy
+## Repository guide
 
-- Start voice explicitly; questions play before recognition starts. The browser voice is used first; when that language's voice is unavailable or playback fails, an owner-provided local recording may be used. No approved recordings are shipped, so the fallback remains unavailable until assets are reviewed and added.
-- Text entry is always available. Browser recognition and speech playback are detected independently; recognition may use an external provider and is not claimed to be local.
-- Answers, provenance, validation and review state stay in transient in-memory session state. Refresh or ending the session does not restore applicant data.
-- The fictional demo accepts fictional JPEG/PNG samples for browser-local OCR. Review and explicitly accept all selected values before they can answer demo questions; conflicting, invalid and unmapped values are not accepted automatically.
-- QR URLs contain only a registered service ID and optional allowlisted language. QR generation, PNG download and poster printing run in the browser. Entry links never request camera or microphone access; the fictional demo presents those options after the user continues.
-- This prototype has no backend persistence, applicant analytics, or government submission. Use fictional information only.
-- Final confirmation is a prototype review, not a legal signature or government submission. The Telangana diagnostic PDF is a synthetic summary, not a government form; editing invalidates confirmation and removes its preview/download.
+| Area | Purpose |
+| --- | --- |
+| `src/engine/` | Configured session, value normalization, question selection and validation |
+| `src/ocr/` | Browser OCR, image preparation, ration-card extraction and candidate mapping |
+| `src/pdf/` | Verified source and local draft rendering |
+| `tests/` | Unit, browser, production smoke and OCR evaluation |
+| `docs/` | Architecture, privacy, decisions, validation history and roadmap |
+| `amplify.jsonc` | Gen 3 static build/output and SPA fallback |
 
-## Routes and diagnostics
+`/apply/demo` is the general demo; `/telangana-income-certificate-demo` the dedicated preview; `/service-posters` the QR poster generator; `/forms` the service registry. Developer diagnostics are separate and disabled in hosted builds.
 
-- `/` - product homepage
-- `/forms` and `/forms/:id` - form library and availability
-- `/apply/demo` - fictional sample with optional document scan, voice or text; other IDs are gated or unavailable
-- `/start/:serviceId` - allowlisted QR entry; government services remain information-only
-- `/telangana-income-certificate-demo` - QR-accessible fictional-only Telangana preview
-- `/service-posters` - local QR generation and printable A4 service posters
-- `/review`, `/complete`, `/help`, `/about`, `/privacy`
-- `/dev/readiness` - developer speech/PDF diagnostics and Telangana mapping lab
-- `/dev/telangana-demo` - consent-gated fictional OCR/conversation/income/review journey with a synthetic fictional PDF summary
-- `/dev/document-intelligence` - developer-only browser-local OCR lab with fictional samples
+## Reliability and privacy
 
-The developer diagnostics remain separate from public session data. The public demo and developer OCR lab process JPEG/PNG images with a local browser worker and retain images and recognized text only in page memory. OCR assets are prepared from installed packages by `predev` and `prebuild`; generated `public/ocr/` files are ignored by Git. See [Document Intelligence](docs/document-intelligence.md), the [Increment 2A validation guide](docs/increment-2a-validation.md), [OCR accuracy evaluation](docs/ocr-evaluation.md), [Increment 2B validation](docs/increment-2b-validation.md), [QR service access](docs/qr-service-access.md), [Increment 2C.1 validation](docs/increment-2c1-validation.md), [local audio recording inventory](docs/audio-recording-inventory.md), and [Increment 2C.2.3 validation](docs/increment-2c2-3-validation.md). Run `npm run evaluate:ocr` for the opt-in, real-browser fixture/configuration benchmark; it takes several minutes and runs local OCR only.
+Answers and OCR candidates stay in the transient application session. Images are processed using a same-origin browser worker, not uploaded to an OCR service. Browser speech recognition can use an external provider. Reset/refresh clears session state; a downloaded PDF can remain on the device. QR links contain only allowlisted service/language parameters. The application does not store applicant data in a backend or analytics service.
 
-## Telangana readiness
+A rejected or unread OCR value is not a confirmed answer. A late callback cannot replace the current session. Edits invalidate the generated draft. Missing or altered hosted PDF assets are rejected. See the [failure-mode matrix](docs/architecture.md#reliability-and-failure-mode-design-submission-snapshot).
 
-The public preview asks for fictional data only and never submits an application. Scanning is optional; OCR and explicit document-owner selection precede review, and names are not inferred. At generation the browser attempts to retrieve and verify the configured official PDF by checksum and structure. If retrieval times out, CORS blocks the request or verification fails, the browser generates a separate watermarked answer copy. The user can still choose a blank original locally for verification. The source is not bundled because redistribution permission is unconfirmed. Candidate placements, omissions and the watermark remain visible, and the demo relies on consent because it cannot detect real documents. The opening-name roles, multiline ward/village region, ration-card semantics, other-income description, total-income placement, required/conditional fields, declaration/signature boundaries and Telugu output still require human review. See [the reviewer checklist](docs/forms/telangana-income-certificate.md).
+## Evidence and known limits
 
-## Roadmap
+The latest documented application release is PR #11 / `dbbbfc24`, preview deployment `7uk3mv4fyv` (31 December 2026). [Deployment and regression evidence](docs/increment-5h-place-ocr-final-acceptance.md): 163 standard + 58 source-located unit tests, 85 ordinary E2E passes plus one separately passed hosted test, 3 OCR evaluations, 5 local and 5 deployed smoke tests, HTTPS and original-PDF SHA verification. Automated speech uses mocks; these counts are not physical-device success rates. The owner separately exercised the Telugu voice and scan journeys and generated the original-layout PDF on an Android phone; final physical acceptance of the latest locality cleanup is pending. Repeated spoken digits can still be dropped by device recognition; explicit repeat-count phrasing or typing is available. OCR latency and accuracy vary by device. CSP was absent, and template placements, accessibility and field semantics still require review before any real-world launch. No government submission or production deployment.
 
-The static preview runs on AWS Amplify Gen 3. See [the product roadmap](docs/product-roadmap.md) for the release gates and remaining accessibility, mapping and device tests.
+[Architecture decisions](docs/architecture-decisions.md) · [Cost analysis](docs/cost-analysis.md) · [Roadmap](docs/product-roadmap.md) · [Historical Increment 5B walkthrough](docs/submission-5b.md)
