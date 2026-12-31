@@ -313,15 +313,20 @@ export function explicitIdentifierDigits(input: string): string | null {
   const repeatCounts: Readonly<Record<string, number>> = {
     double: 2, triple: 3, 'డబుల్': 2, 'ట్రిపుల్': 3, 'डबल': 2, 'ट्रिपल': 3,
   }
+  const pluralDigits: Readonly<Record<string, number>> = {
+    zeros: 0, zeroes: 0, ones: 1, twos: 2, threes: 3, fours: 4, fives: 5, sixes: 6, sevens: 7, eights: 8, nines: 9,
+    'సున్నాలు': 0, 'జీరోలు': 0, 'శూన్యాలు': 0, 'ఒకట్లు': 1, 'రెండులు': 2, 'మూడులు': 3, 'నాలుగులు': 4,
+    'ఐదులు': 5, 'ఆరులు': 6, 'ఏడులు': 7, 'ఎనిమిదులు': 8, 'తొమ్మిదులు': 9,
+  }
   const parts: string[] = []
   let digitSequence = tokens.length > 0
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index]!
     const following = tokens[index + 1]
-    const explicitZeroCount = following && ['zeros', 'zeroes', 'సున్నాలు', 'జీరోలు', 'శూన్యాలు'].includes(following)
-      ? spokenDigitValue(token) : undefined
-    if (explicitZeroCount !== undefined && explicitZeroCount >= 2 && explicitZeroCount <= 6) {
-      parts.push('0'.repeat(explicitZeroCount))
+    const repeatedDigit = following ? pluralDigits[following] ?? (/^\d['’]?s$/u.test(following) ? Number(following[0]) : undefined) : undefined
+    const explicitCount = repeatedDigit !== undefined ? spokenDigitValue(token) : undefined
+    if (explicitCount !== undefined && explicitCount >= 2 && explicitCount <= 9) {
+      parts.push(String(repeatedDigit).repeat(explicitCount))
       index++
       continue
     }

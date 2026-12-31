@@ -40,3 +40,18 @@ describe('spoken identifiers', () => {
     expect(normalizeRationCardIdentifier('000000001')).toBeNull()
   })
 })
+
+describe('repeated digits are not limited to zeros', () => {
+  it.each(['five five five one two three', 'triple five one two three', 'three fives 1 2 3', '3 5s 123', 'మూడు ఐదులు ఒకటి రెండు మూడు', 'ఐదు ఐదు ఐదు ఒకటి రెండు మూడు'])('preserves %s', (phrase) => {
+    expect(normalizePinCode(phrase)).toBe('555123')
+  })
+  it.each(['one three twos nine eight', '1 triple 2 9 8', '1 మూడు రెండులు 9 8'])('handles other digits: %s', (phrase) => {
+    expect(normalizePinCode(phrase)).toBe('122298')
+  })
+  it('never fills a repeated digit the browser failed to report', () => {
+    expect(normalizePinCode('five five one two three')).toBeNull()
+    expect(normalizePinCode('three five 123')).toBeNull()
+    expect(normalizeRationCardIdentifier('triple five 123456789')).toBe('555123456789')
+    expect(normalizeRationCardIdentifier('55 123456789')).toBeNull()
+  })
+})

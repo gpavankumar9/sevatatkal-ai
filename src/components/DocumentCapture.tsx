@@ -15,6 +15,7 @@ import {
 import { BrowserOcrProvider, OcrProviderFailure } from '../ocr/browser-ocr-provider'
 import { mapDocumentText, toValueCandidate, validateMappedDocumentValue, type DocumentMappingResult, type MappedDocumentCandidate } from '../ocr/document-field-mapper'
 import { defaultOcrLanguagesForInterface, type OcrLanguage, type OcrProgress, type OcrResult } from '../ocr/ocr-types'
+import { cardTextRows, prepareRationCardCanvas } from '../ocr/ration-card-image'
 import './document-capture.css'
 
 function CardPhotoPreview({ file, rotation, label }: { file: File; rotation: ImageRotation; label: string }) {
@@ -761,45 +762,52 @@ export function DocumentCapture({
         try {
           const prepared = await prepareImageForOcr(input.file, { left: 0, top: 0, width: 100, height: 100 }, input.rotation, DEFAULT_MAX_DECODED_PIXELS)
           if (!current()) return
-          const modelLoadingDurationMs = await provider.initialize(languages, reportProgress, 'best-int')
+          // Bilingual ration cards print Latin values; run the cheaper English model
+          // first when selected, and reuse it for both sides. Other documents retain their original pipeline.
+          const primaryLanguages = citizen && languages.includes('eng') ? ['eng'] as const : languages
+          const canvas = citizen ? prepareRationCardCanvas(prepared.canvas) : prepared.canvas
+          const diagnostics = { ...prepared.diagnostics, outputWidth: canvas.width, outputHeight: canvas.height }
+          const modelLoadingDurationMs = await provider.initialize(primaryLanguages, reportProgress, 'best-int')
           if (!current()) return
-          let recognized = await provider.recognize(prepared.canvas, languages, prepared.diagnostics, modelLoadingDurationMs, reportProgress, 'auto', 'best-int')
+          let recognized = await provider.recognize(canvas, primaryLanguages, diagnostics, modelLoadingDurationMs, reportProgress, input.side === 'back' ? 'sparse-text' : 'auto', 'best-int')
           if (!current()) return
           const expected = input.side === 'front' ? ['rationCardNumber', 'familyHeadName'] : ['village', 'mandal', 'district', 'houseNumber', 'pinCode']
           const found = (ocr: OcrResult) => new Set(mapDocumentText(ocr.extractedText, template, {
             documentId, runId, engineConfidence: ocr.engineConfidence,
-          }).candidates.filter((candidate) => candidate.normalizedValue !== null && expected.includes(candidate.sourceField)).map((candidate) => candidate.sourceField))
+          }).candidates.filter((candidate) => candidate.validationStatus === 'valid' && expected.includes(candidate.sourceField)).map((candidate) => candidate.sourceField))
+          // Sparse OCR can read the label and value columns separately. Use
+          // actual word positions to recover horizontal rows, not inferred values.
+          const recoverRows = (ocr: OcrResult): OcrResult => {
+            if (input.side !== 'back' || ocr.status !== 'success' || found(ocr).size === expected.length || !ocr.textBounds?.length) return ocr
+            const rows = cardTextRows(ocr.textBounds)
+            const reconstructed = { ...ocr, extractedText: rows }
+            return [...found(reconstructed)].some((field) => !found(ocr).has(field))
+              ? { ...ocr, extractedText: ocr.extractedText + '\n[OCR rows]\n' + rows, engineConfidence: null, textBounds: null }
+              : ocr
+          }
+          recognized = recoverRows(recognized)
           if (citizen && found(recognized).size < expected.length) {
-            // Keep the whole card first: cropping a photograph can cut off labels or the PIN.
-            // Try Latin text separately on bilingual cards and merge only passes adding fields.
-            const english = languages.includes('eng') ? ['eng'] as const : languages
-            const attempts = [
-              { mode: 'auto', crop: { left: 0, top: 0, width: 100, height: 100 }, preprocessing: 'none', upscaleFactor: 1 },
-              { mode: 'auto', crop: { left: 0, top: 0, width: 100, height: 100 }, preprocessing: 'contrast', upscaleFactor: 2 },
-              { mode: 'sparse-text', crop: { left: 0, top: 0, width: 100, height: 100 }, preprocessing: 'contrast', upscaleFactor: 2 },
-              { mode: 'sparse-text', crop: { left: 8, top: 8, width: 84, height: 84 }, preprocessing: 'contrast', upscaleFactor: 2 },
-            ] as const
-            for (const attempt of attempts) {
-              if (attempt.preprocessing === 'none' && languages.length === english.length) continue
-              try {
-                const enhanced = await prepareImageForOcr(input.file, attempt.crop, input.rotation, DEFAULT_MAX_DECODED_PIXELS, { preprocessing: attempt.preprocessing, upscaleFactor: attempt.upscaleFactor })
-                if (!current()) return
-                const loading = await provider.initialize(english, reportProgress, 'best-int')
-                if (!current()) return
-                const retry = await provider.recognize(enhanced.canvas, english, enhanced.diagnostics, loading, reportProgress, attempt.mode, 'best-int')
-                if (!current()) return
-                const previousFields = found(recognized)
-                const retryFields = found(retry)
-                if (retry.status === 'success' && [...retryFields].some((field) => !previousFields.has(field))) {
-                  recognized = recognized.status === 'success'
-                    ? { ...recognized, extractedText: recognized.extractedText + '\n\n' + retry.extractedText, engineConfidence: null, textBounds: null }
-                    : retry
-                }
-                if (found(recognized).size === expected.length) break
-              } catch (error) {
-                if (!current()) return
-                setLastErrorCategory(diagnosticCategory(error))
+            // One contrast-enhanced retry per side. No repeated 2x full-phone-image
+            // passes. When selected, the bilingual model is the fallback.
+            try {
+              const retryLanguages = languages
+              const enhanced = prepareRationCardCanvas(prepared.canvas, true)
+              const loading = await provider.initialize(retryLanguages, reportProgress, 'best-int')
+              if (!current()) return
+              let retry = await provider.recognize(enhanced, retryLanguages, {
+                ...diagnostics, outputWidth: enhanced.width, outputHeight: enhanced.height, preprocessing: 'contrast',
+              }, loading, reportProgress, input.side === 'back' ? 'single-block' : 'sparse-text', 'best-int')
+              if (!current()) return
+              retry = recoverRows(retry)
+              if (retry.status === 'success') {
+                // Retain conflicts for explicit review (not only newly found fields).
+                recognized = recognized.status === 'success'
+                  ? { ...recognized, extractedText: recognized.extractedText + '\n[OCR pass]\n' + retry.extractedText, engineConfidence: null, textBounds: null }
+                  : retry
               }
+            } catch (error) {
+              if (!current()) return
+              setLastErrorCategory(diagnosticCategory(error))
             }
           }
           if (input.side && found(recognized).size < expected.length) incompleteSides.push(input.side)
@@ -816,7 +824,7 @@ export function DocumentCapture({
       if (!first) throw new Error('No image available.')
       const recognized: OcrResult = successful.length > 1 ? {
         ...first, status: 'success', errorCategory: null,
-        extractedText: successful.map((item) => item.extractedText).join('\n\n'),
+        extractedText: successful.map((item) => item.extractedText).join('\n[OCR side]\n'),
         engineConfidence: null, textBounds: null,
       } : first
       if (!current()) return
@@ -842,7 +850,7 @@ export function DocumentCapture({
         setSelection(nextSelection)
         setEditedValues(Object.fromEntries(mapped.candidates.map((candidate) => [
           candidate.id,
-          candidate.originalValue,
+          citizen ? candidate.normalizedValue ?? candidate.originalValue : candidate.originalValue,
         ])))
         setEditedByUser({})
         const supportedFields = mapped.candidates.filter((candidate) => candidate.fieldId !== null).length
@@ -1192,7 +1200,7 @@ export function DocumentCapture({
         </div>
         <div className="public-document-status" aria-busy={busy}>
           <p role="status" aria-live="polite">{status}</p>
-          {busy && <p>{stage === 'models' ? text.progressModel : stage === 'recognition' ? text.progressRecognition : text.preparing}</p>}
+
           {busy && <progress aria-label={stage === 'models' ? text.progressModel : stage === 'recognition' ? text.progressRecognition : text.preparing} max={1} value={progress?.progress ?? 0} />}
         </div>
       </section>
@@ -1275,7 +1283,7 @@ export function DocumentCapture({
                       </label>
                       <small>{text.sourceValue}: <bdi dir="auto">{sourceValues}</bdi></small>
                       {familyHead && <small>{te ? 'పేరు తప్పైతే సరిచేయండి. నిర్ధారించకపోతే వాయిస్‌లో అడుగుతాము.' : 'Correct the name if needed. If not confirmed, we will ask for it by voice or text.'}</small>}
-                      {(candidate.validationStatus !== 'valid' || !allowed) && <small role="alert">{candidate.validationStatus === 'ambiguous' ? text.conflict : validation.warning ?? text.invalid}</small>}
+                      {(candidate.validationStatus !== 'valid' || !allowed) && <small role="alert">{candidate.validationStatus === 'ambiguous' ? text.conflict : te ? text.invalid : validation.warning ?? text.invalid}</small>}
                     </div>
                   )
                 })}
