@@ -317,6 +317,14 @@ export function explicitIdentifierDigits(input: string): string | null {
   let digitSequence = tokens.length > 0
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index]!
+    const following = tokens[index + 1]
+    const explicitZeroCount = following && ['zeros', 'zeroes', 'సున్నాలు', 'జీరోలు', 'శూన్యాలు'].includes(following)
+      ? spokenDigitValue(token) : undefined
+    if (explicitZeroCount !== undefined && explicitZeroCount >= 2 && explicitZeroCount <= 6) {
+      parts.push('0'.repeat(explicitZeroCount))
+      index++
+      continue
+    }
     const repeat = repeatCounts[token]
     if (repeat !== undefined) {
       const digit = spokenDigitValue(tokens[++index] ?? '')

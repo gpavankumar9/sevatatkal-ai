@@ -71,7 +71,7 @@ async function enterPublicDemo(page: Page, language: 'en-US' | 'te-IN' = 'en-US'
 function answerForPrompt(prompt: string, scenario: 'all-positive' | 'zero' = 'all-positive'): string | null {
   if (prompt === "what is the parent's name?") return "Fictional declaring parent"
   if (prompt === "what is the name of the person the certificate is for?") return "Fictional beneficiary"
-  if (prompt === "what gender should be entered?") return "Woman"
+  if (prompt === "what is your gender?") return "Woman"
   if (prompt === "what is the date of birth?") return "14-02-1992"
   if (prompt === "what is the parent's locality or nearby landmark?") return "Fictional locality"
   if (prompt === "which district does the parent live in?") return "Fictional district"
@@ -101,7 +101,7 @@ function answerForPrompt(prompt: string, scenario: 'all-positive' | 'zero' = 'al
 function teluguAnswerForPrompt(prompt: string, scenario: 'all-positive' | 'zero' = 'all-positive'): string | null {
   if (prompt === "తండ్రి లేదా తల్లి పేరు ఏమిటి?") return "Fictional declaring parent"
   if (prompt === "ఈ ధ్రువపత్రం అవసరమైన వ్యక్తి పేరు ఏమిటి?") return "Fictional beneficiary"
-  if (prompt === "లింగం ఏమిటి?") return "మహిళ"
+  if (prompt === "మీ లింగం ఏమిటి?") return "మహిళ"
   if (prompt === "పుట్టిన తేదీ ఏమిటి?") return "ఆగస్టు ఐదు పంతొమ్మిది వందల తొంభై"
   if (prompt === "తండ్రి లేదా తల్లి నివసించే ప్రాంతం లేదా దగ్గరలోని గుర్తింపు స్థలం ఏమిటి?") return "Fictional locality"
   if (prompt === "తండ్రి లేదా తల్లి ఏ జిల్లాలో నివసిస్తున్నారు?") return "Fictional district"
@@ -489,7 +489,7 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
   await enterPublicDemo(page, 'te-IN', existsSync(sourcePdf) ? 'ok' : 'unavailable')
   await page.getByRole('button', { name: 'వాయిస్ సంభాషణ ప్రారంభించండి' }).click()
   await expect(page.locator('.current-question h2')).toHaveAttribute('lang', 'te-IN')
-  await expect(page.locator('.current-question h2')).toHaveText('లింగం ఏమిటి?')
+  await expect(page.locator('.current-question h2')).toHaveText('మీ లింగం ఏమిటి?')
   await expect(page.getByRole('radio', { name: 'మహిళ' })).toBeVisible()
   await expect(page.getByRole('radio', { name: 'పురుషుడు' })).toBeVisible()
   let lastRecognitionStart = 0
@@ -506,7 +506,7 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
     const spoken = await page.locator('html').getAttribute('data-last-question-speech')
     expect(spoken).toContain(prompt)
     if (prompt === 'పుట్టిన తేదీ ఏమిటి?') expect(spoken).toContain('ఆగస్టు ఐదు')
-    if (prompt === 'లింగం ఏమిటి?') expect(spoken).toContain('మహిళ, పురుషుడు')
+    if (prompt === 'మీ లింగం ఏమిటి?') expect(spoken).toContain('మహిళ, పురుషుడు')
     expect(spoken).not.toMatch(/DD-MM-YYYY|ప్రకటన చేసే|కల్పిత విలువ/)
     if (count === 0) expect(spoken).toContain('నమస్కారం')
     else expect(spoken).not.toContain('నమస్కారం')
@@ -531,6 +531,7 @@ test('Telugu QR voice journey reaches review and checks PDF when available', asy
       // A browser ending midway through the PIN must not discard the first segment.
       await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.emit('ఐదు 00'))
       await expect(page.locator('.current-question h2')).toHaveText(prompt)
+      await expect(page.locator('.conversation-status')).toContainText('6లో 3 అంకెలు')
       await page.evaluate(() => (window as MockSpeechWindow).__incomeDemoSpeech.silence?.('end'))
       await expect.poll(starts).toBeGreaterThan(lastRecognitionStart)
       await expect(page.locator('.conversation-status')).toContainText('మిగిలిన అంకెలు చెప్పండి.')
@@ -607,7 +608,7 @@ test('citizen Telugu questions and choices are readable without an original PDF'
   await enterPublicDemo(page, 'te-IN', 'unavailable')
   await page.getByRole('button', { name: 'సమాధానాలను టైప్ చేయండి' }).click()
   const question = page.locator('.current-question h2')
-  await expect(question).toHaveText('లింగం ఏమిటి?')
+  await expect(question).toHaveText('మీ లింగం ఏమిటి?')
   await expect(page.getByRole('radio', { name: 'మహిళ' })).toBeVisible()
   await expect(page.getByRole('radio', { name: 'పురుషుడు' })).toBeVisible()
   await page.getByRole('radio', { name: 'మహిళ' }).check()
@@ -639,6 +640,11 @@ test('ration card sample goes through actual OCR and reviewed address values to 
     await chooser.setFiles({ name: 'ration-card-' + side + '.png', mimeType: 'image/png', buffer: await (await import('node:fs/promises')).readFile(file) })
     await expect(page.getByText('Photo ready', { exact: true })).toHaveCount(side === 'front' ? 1 : 2)
   }
+  await expect(page.getByRole('img', { name: 'Front side', exact: true })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Back side', exact: true })).toBeVisible()
+  await page.getByLabel('Front side — Rotate image').selectOption('90')
+  await expect(page.getByLabel('Back side — Rotate image')).toHaveValue('0')
+  await page.getByLabel('Front side — Rotate image').selectOption('0')
   await page.getByRole('radio', { name: /The parent/ }).check()
   await page.getByRole('button', { name: 'Extract and review fields' }).click()
   await expect(page.getByRole('heading', { name: 'Review extracted information' })).toBeVisible({ timeout: 180_000 })
@@ -663,7 +669,7 @@ test('Telugu service screen presents two-sided ration card sample and extracts s
   await expect(page.getByRole('heading', { name: 'సహాయక పత్రాన్ని స్కాన్ చేయండి' })).toBeVisible()
   await expect(page.locator('.public-document-primary-sample')).toHaveCount(0)
   await page.getByRole('button', { name: 'నమూనా తెరవండి' }).click()
-  await expect(page.locator('.public-document-preview img')).toBeVisible()
+  await expect(page.locator('.public-document-preview img')).toHaveCount(2)
   await page.getByRole('radio', { name: /తండ్రి లేదా తల్లిది/ }).check()
   await page.getByRole('button', { name: 'వివరాలను వెలికితీసి సమీక్షించండి' }).click()
   await expect(page.getByRole('heading', { name: 'వెలికితీసిన వివరాలను సమీక్షించండి' })).toBeVisible({ timeout: 180_000 })

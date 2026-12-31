@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mapDocumentText } from './document-field-mapper'
+import { acceptValueCandidates, createApplicationSession, submitSessionAnswer } from '../engine/application-session'
+import { mapDocumentText, toValueCandidate } from './document-field-mapper'
 import { createTelanganaIncomeJourneyTemplate } from '../templates/telangana/conversation-demo'
 import { telanganaIncomeTemplate } from '../templates/telangana/income-certificate'
 
@@ -35,6 +36,20 @@ describe('Telangana ration card layout', () => {
       'ward-village': 'Sample Village', mandal: 'Sample Mandal', district: 'Hyderabad', 'house-number': '17', 'pin-code': '500058',
     })
   })
+  it('recovers card-back rows with OCR-confused labels, callouts and a split value', () => {
+    expect(values('గ్రామం / Vi11age 9 : Sample Village\nమండలం / Manda1 :\nSample Mandal\nజిల్లా / D1strict : Sample District\nResidentia1 Address : H.N0 - 2-90,\nSample District, 500058')).toEqual({
+      'ward-village': 'Sample Village', mandal: 'Sample Mandal', district: 'Sample District',
+      'house-number': '2-90', 'pin-code': '500058',
+    })
+  })
+  it('recovers a complete ordered three-row address column split by page segmentation', () => {
+    expect(values('Village :\nMandal :\nDistrict :\nSample Village\nSample Mandal\nSample District')).toEqual({
+      'ward-village': 'Sample Village', mandal: 'Sample Mandal', district: 'Sample District',
+    })
+  })
+  it('recovers an explicit house number and address PIN even if the address heading is unreadable', () => {
+    expect(values('H.N0 - 2-90,\nSample District, 500058')).toEqual({ 'house-number': '2-90', 'pin-code': '500058' })
+  })
   it('keeps an explicitly separated callout out of the ration number', () => {
     expect(values('Ration Card No. : 000000000001 2)')).toEqual({ 'ration-card-number': '000000000001' })
     expect(values('Ration Card No. : 0000000000012')).toEqual({})
@@ -54,4 +69,30 @@ describe('Telangana ration card layout', () => {
       'house-number': '2-90', 'opening-blank-1': 'Example Person',
     })
   })
+  it('retains seven reviewed card fields during the remaining conversation', () => {
+    const mapped = mapDocumentText('Ration Card No. : 000000000001\nHead of the Family : Example Person\nVillage : Sample Village\nMandal : Sample Mandal\nDistrict : Sample District\nResidential Address : H.NO - 17, Sample District, 500058', template, source)
+    const approved = mapped.candidates.filter((candidate) => candidate.validationStatus === 'valid').map((candidate) => {
+      const field = template.fields.find((item) => item.id === candidate.fieldId)!
+      return toValueCandidate(candidate, field, candidate.originalValue, null, false)
+    })
+    expect(approved).toHaveLength(7)
+    let session = acceptValueCandidates(createApplicationSession(template, 'te-IN'), approved)
+    const ids = new Set(approved.map((candidate) => candidate.fieldId))
+    expect(ids.has(session.currentQuestionId!)).toBe(false)
+    for (const proposal of approved) {
+      expect(session.fieldStates[proposal.fieldId]?.answered).toBe(true)
+      expect(session.fieldStates[proposal.fieldId]?.provenance).toBe('ocr')
+    }
+    // Continue past the questions that are not present on a ration card.
+    const answers: Record<string, string> = { gender: 'మహిళ', 'date-of-birth': '14-02-1992', 'opening-blank-2': 'Example Beneficiary', 'locality-landmark': 'Example locality' }
+    for (let index = 0; index < 4 && session.currentQuestionId; index++) {
+      const question = session.currentQuestionId
+      expect(ids.has(question)).toBe(false)
+      const answer = answers[question]
+      if (!answer) break
+      session = submitSessionAnswer(session, answer, 'voice')
+    }
+    for (const proposal of approved) expect(session.fieldStates[proposal.fieldId]?.value).toBe(proposal.value)
+  })
+
 })

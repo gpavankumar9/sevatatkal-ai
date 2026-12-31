@@ -308,7 +308,7 @@ export function ConversationalApplication({
       if (!listeningWindowRef.current) listeningWindowRef.current = performance.now()
       const elapsed = performance.now() - listeningWindowRef.current
       const partial = identifier && (lastFinal || identifierPrefixRef.current)
-      const retry = citizenJourney ? elapsed < (partial ? 20000 : 10000) && noSpeechAttempt < 16 : noSpeechAttempt < 1
+      const retry = citizenJourney ? elapsed < (partial ? 30000 : 10000) && noSpeechAttempt < 20 : noSpeechAttempt < 1
       // Carry only explicit digit segments from ended recognizers, never malformed grouping or guessed digits.
       if (identifier && lastFinal) {
         const segment = explicitIdentifierDigits(lastFinal)
@@ -370,7 +370,7 @@ export function ConversationalApplication({
             recoverFromSilence()
           }
         }
-        recognitionTimeoutRef.current = window.setTimeout(stopListening, identifier ? Math.max(1000, 20000 - elapsed) : 20000)
+        recognitionTimeoutRef.current = window.setTimeout(stopListening, identifier ? Math.max(1000, 30000 - elapsed) : 20000)
         if (citizenJourney && !identifierPrefixRef.current) silenceTimeoutRef.current = window.setTimeout(stopListening, Math.max(1000, 10000 - elapsed))
       },
       onResult: (event) => {
@@ -409,7 +409,11 @@ export function ConversationalApplication({
               })
             } else {
               setTextDraft(prefix && segment ? prefix + segment : answer)
-              setStatus(language === 'te-IN' ? 'మిగిలిన అంకెలు చెప్పండి లేదా మొత్తం నంబర్ మళ్లీ చెప్పండి.' : 'Say the remaining digits or repeat the full number.')
+              const count = (prefix && segment ? prefix + segment : segment)?.length
+              const length = field.documentField === 'pinCode' ? 6 : 12
+              setStatus(count && count < length
+                ? (language === 'te-IN' ? `${length}లో ${count} అంకెలు విన్నాను. మిగిలిన అంకెలు చెప్పండి లేదా మొత్తం నంబర్ మళ్లీ చెప్పండి.` : `Heard ${count} of ${length} digits. Say the remaining digits or repeat the full number.`)
+                : (language === 'te-IN' ? 'మొత్తం నంబర్ మళ్లీ చెప్పండి లేదా టైప్ చేయండి.' : 'Repeat the full number or type it.'))
               return
             }
           }
@@ -1130,6 +1134,7 @@ export function ConversationalApplication({
                     {copy.pinEnglishRecognition}
                   </label>
                 )}
+                {citizenJourney && mode === 'voice' && currentField.documentField === 'pinCode' && <p>{session.conversationLanguage === 'te-IN' ? 'వరుసగా సున్నాలు ఉంటే “మూడు సున్నాలు” అని కూడా చెప్పవచ్చు. ఆరు అంకెలను రెండు భాగాలుగా కూడా చెప్పవచ్చు.' : 'For repeated zeros, you can say “three zeros”. You can also say the six digits in two groups.'}</p>}
                 {!capabilities.supported && <p>{copy.statusUnsupportedSynthesis}</p>}
                 {!citizenJourney && capabilities.matchingVoice && <p>{languageNames[session.conversationLanguage]} · {capabilities.voiceName}</p>}
                 <details className="speech-diagnostics">

@@ -66,11 +66,64 @@ const rationRowFields: Record<string, DocumentSourceField> = {
   village: 'village', mandal: 'mandal', district: 'district', residentialaddress: 'residentialAddress',
   headofthefamily: 'familyHeadName', headoffamily: 'familyHeadName', rationcardno: 'rationCardNumber', rationcardnumber: 'rationCardNumber',
 }
+// Ration-card photos contain bilingual labels and numbered callouts near the colon.
+const backLabels = [
+  ['Village', 'village'], ['Mandal', 'mandal'], ['District', 'district'],
+  ['Residential Address', 'residentialAddress'],
+] as const
+const backLabelPattern = new RegExp(`(?:^|[\\s/])(?:${backLabels.map(([label]) => labelPattern(label)).join('|')})(?=\\s|[:：;=]|$)`, 'iu')
+function prepareRationRows(text: string): string[] {
+  const lines = text.split(/\r?\n/u)
+  // Some page segmentation modes read the three labels first and the adjacent
+  // value column second. Recover only this complete, ordered, contiguous block.
+  const labelOnly = (line: string, label: string) => {
+    const match = line.match(backLabelPattern)
+    if (!match || match.index === undefined || normalizedLabel(match[0]) !== normalizedLabel(label)) return false
+    const prefix = line.slice(0, match.index).trim()
+    return (!prefix || prefix.endsWith('/')) && /^[\s:：;=]*$/u.test(line.slice(match.index + match[0].length))
+  }
+  for (let index = 0; index + 5 < lines.length; index++) {
+    const labels = ['Village', 'Mandal', 'District']
+    if (!labels.every((label, offset) => labelOnly(lines[index + offset]!, label))) continue
+    const values = lines.slice(index + 3, index + 6).map((line) => line.trim())
+    if (!values.every((value) => /^[\p{L}\p{M}][\p{L}\p{M} .'-]{1,79}$/u.test(value)
+      && !backLabels.some(([label]) => labelOnly(value, label)))) continue
+    lines.splice(index, 6, ...labels.map((label, offset) => `${label}: ${values[offset]}`))
+  }
+  return lines.map((line, index) => {
+    const match = line.match(backLabelPattern)
+    if (!match || match.index === undefined) return line
+    const label = backLabels.find(([name]) => normalizedLabel(name) === normalizedLabel(match[0]))?.[0]
+    if (!label) return line
+    // Only accept a bilingual prefix or a label at the start, not a word inside an address value.
+    const prefix = line.slice(0, match.index).trim()
+    if (prefix && !prefix.endsWith('/') && !/^[\p{L}\p{M}\s/]+\/$/u.test(prefix)) return line
+    const suffix = line.slice(match.index + match[0].length).trim()
+    if (label === 'Residential Address' && !/[:：;=]/u.test(suffix)) return line
+    let value = suffix
+      .replace(/^(?:[⑴-⑽①-⑩]|\(?[1-9]\)?)?\s*[:：;=]\s*/u, '')
+    if (!value && lines[index + 1] && !rationRow.test(lines[index + 1]!) && !lines[index + 1]!.includes(':')) {
+      value = lines[index + 1]!.trim()
+    }
+    return `${label}: ${value}`
+  })
+}
+
 export function extractLabeledFields(text: string, rationLayout = false): ExtractedFieldOccurrence[] {
   const occurrences: ExtractedFieldOccurrence[] = []
-  const lines = text.split(/\r?\n/u)
+  const lines = rationLayout ? prepareRationRows(text) : text.split(/\r?\n/u)
   for (const [lineIndex, line] of lines.entries()) {
     const matches = [...line.matchAll(labelExpression)]
+    if (rationLayout && !matches.length && /^\s*H\.?\s*N[O0]\.?\s*[-:]\s*\d/iu.test(line)) {
+      let value = line.trim()
+      for (const continuation of lines.slice(lineIndex + 1, lineIndex + 6)) {
+        if (/\d{6}[.,;]?$/u.test(value)) break
+        if (!continuation.trim()) continue
+        if (rationRow.test(continuation) || /[:：]/u.test(continuation) || !/^[\p{L}\p{M}\d\s,./-]+$/u.test(continuation)) break
+        value += ' ' + continuation.trim()
+      }
+      occurrences.push({ field: 'residentialAddress', originalValue: value, lineIndex })
+    }
     if (rationLayout && !matches.length) {
       const row = line.match(rationRow)
       const field = row?.[1] && rationRowFields[row[1].toLowerCase().replace(/[\s.]/gu, '')]
@@ -114,7 +167,7 @@ export function extractLabeledFields(text: string, rationLayout = false): Extrac
 }
 
 export function extractHouseNumber(address: string): string | null {
-  const normalized = normalizeIndianDigits(address.trim()).replace(/^(?:H\.?\s*NO\.?|HOUSE\s*(?:NO\.?|NUMBER))\s*[-:]?\s*/iu, '')
+  const normalized = normalizeIndianDigits(address.trim()).replace(/^(?:H\.?\s*N[O0]\.?|HOUSE\s*(?:NO\.?|NUMBER))\s*[-:]?\s*/iu, '')
   const match = normalized.match(/^([A-Za-z0-9]+(?:[-/][A-Za-z0-9]+)*)\b/u)
   return match?.[1] ?? null
 }
