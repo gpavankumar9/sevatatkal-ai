@@ -13,18 +13,13 @@ current candidate inventory has 22 mapped field IDs and 23 rectangles:
 `ward-village` uses segments 04a and 04b, and `income-total` is a new
 candidate. All current coordinates and field meanings remain `pending`;
 04a/04b replace the prior ward/village candidate rectangles. See the current
-[Increment 4A mapping matrix](../increment-4a-telangana-income-form.md) for
+[Increment 4A mapping matrix](https://github.com/gpavankumar9/sevatatkal-ai/blob/8cf63d7ba22482dde10b6f261785d9d3d421a658/docs/increment-4a-telangana-income-form.md) for
 the current inventory and evidence. `/telangana-income-certificate-demo`
 offers a fictional-only, watermarked preview; it is not a government
 application and cannot submit anything. Developer diagnostics remain local
-development-only. The original PDF must not be committed or bundled because
-redistribution permission has not been established. At generation, the
-preview attempts a browser fetch and verifies the configured checksum and
-structure. On 2026-12-30 the official endpoint returned HTTP 200 and the
+development-only. The original PDF must not be committed. The approved competition preview stages the exact blank source only in the build output, following [permission-gated deployment instructions](../deployment.md). A new distributor must establish permission independently. At generation, the preview verifies the configured checksum and structure. In the default non-hosted build it attempts the official browser fetch; the hosted preview fetches from its own origin. On 2026-12-30 the official endpoint returned HTTP 200 and the
 configured checksum but no `Access-Control-Allow-Origin` header for a
-cross-origin request, so a browser cannot read that response. If retrieval
-or verification fails, download the source from the official link and select
-it locally at generation. This does not upload the selected file.
+cross-origin request, so a browser cannot read that response. In the default build, retrieval or verification failure can produce a distinct answer copy and allow an optional verified local blank source without uploading it. Hosted mode fails closed and offers retry instead.
 
 PDF text extraction returns unusable legacy-encoded characters. The Telugu
 snippets below are preliminary observations from the existing rendered-page

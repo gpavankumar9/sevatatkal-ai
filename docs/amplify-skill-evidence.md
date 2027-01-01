@@ -1,6 +1,6 @@
 # AWS Amplify skill usage evidence
 
-Historical evidence captured during Increment 3A preparation; no AWS application or deployment was created at that stage. Later preview deployments are documented below and in the [latest Increment 5H deployment record](increment-5h-place-ocr-final-acceptance.md).
+Historical evidence captured during Increment 3A preparation; no AWS application or deployment was created at that stage. Later preview deployments are documented below and in the [earlier hosted deployment record](https://github.com/gpavankumar9/sevatatkal-ai/blob/8cf63d7ba22482dde10b6f261785d9d3d421a658/docs/increment-5h-place-ocr-final-acceptance.md) and [latest release evidence](pr-15-branding-validation.md).
 
 ## Installation and discovery
 
@@ -52,7 +52,7 @@ Final local validation evidence:
 
 ### Post-approval deployment and cost evidence
 
-- After the owner confirmed the authenticated account and explicitly approved creation/deployment, `aws amplifygen3 create --name sevatatkal-ai --region ap-southeast-2` created the app, and `aws amplifygen3 deploy --app sevatatkal-ai -e preview --region ap-southeast-2` completed successfully. The CLI-reported deployment URL and ID, validation results, Basic-plan cost basis, and Cost Explorer result are recorded in [the Increment 3B deployment report](./increment-3b-preview-deployment.md).
+- After the owner confirmed the authenticated account and explicitly approved creation/deployment, `aws amplifygen3 create --name sevatatkal-ai --region ap-southeast-2` created the app, and `aws amplifygen3 deploy --app sevatatkal-ai -e preview --region ap-southeast-2` completed successfully. The CLI-reported deployment URL and ID, validation results, Basic-plan cost basis, and Cost Explorer result are recorded in [the Increment 3B deployment report](https://github.com/gpavankumar9/sevatatkal-ai/blob/8cf63d7ba22482dde10b6f261785d9d3d421a658/docs/increment-3b-preview-deployment.md).
 - The `aws-amplify` skill's app and routes guidance informed use of the default `preview` environment and the no-extension SPA fallback; its deployment guidance informed the source exclusions and post-deployment checks. The AWS billing skill's `cost-explorer.md` guidance was used to query the confirmed current date with `UnblendedCost`, daily granularity, and an exclusive end date. The exact date was obtained from the system clock before the query.
 - The app metadata reports no backend. Production was not deployed; the app's production environment was only initialized as part of Gen 3 app creation.
 
@@ -60,6 +60,6 @@ Final local validation evidence:
 
 - Copilot explicitly loaded the installed `aws-amplify` skill for the redeployment task. The local `core-app.md`, `deployment-deploy.md`, `core-routes.md`, and `troubleshooting.md` references were read and used.
 - Skill guidance was applied by listing Gen 3 apps in `ap-southeast-2` before acting, confirming the existing `sevatatkal-ai` app and active `preview` environment, checking its deployment state, then running `aws amplifygen3 deploy --app sevatatkal-ai -e preview --region ap-southeast-2`. No create, backend, plan, or production command was used.
-- The CLI reported deployment `qd9a5k0en1` as `SUCCEEDED` and returned the stable preview URL and deployment URL recorded in [the Increment 3C.1 report](./increment-3c1-android-speech-playback.md).
+- The CLI reported deployment `qd9a5k0en1` as `SUCCEEDED` and returned the stable preview URL and deployment URL recorded in [the Increment 3C.1 report](https://github.com/gpavankumar9/sevatatkal-ai/blob/8cf63d7ba22482dde10b6f261785d9d3d421a658/docs/increment-3c1-android-speech-playback.md).
 - The post-deployment HTTPS checker and remote production browser suite passed. The former verified the required HTTPS routes, headers, and missing-asset 404s; the latter verified routes/diagnostic restrictions, QR routing, same-origin OCR assets/WASM, and mocked speech handoff. The diagnostics-only PDF test was skipped by its production guard.
 - No AWS account identifier, credentials, or personal account data are recorded here. Local console screenshots containing account/billing details were excluded from source-control commits and remain excluded from Amplify uploads by `.amplifyignore`.

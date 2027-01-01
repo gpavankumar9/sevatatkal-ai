@@ -1,4 +1,13 @@
-# Architecture Decisions
+# Architecture decisions
+
+## Current MVP decisions
+
+- **Static hosting rather than unnecessary managed inference:** Amplify Gen 3 serves the SPA and same-origin OCR assets over HTTPS. No application backend or applicant database is required. Browser speech may use its own provider.
+- **Verified source and local rendering:** the approved hosted build stages one checksum-verified blank source. Missing or wrong assets fail closed with retry; default mode can generate a distinct answer copy. User confirmation, watermark and protected signature boundaries remain mandatory.
+- **QR as navigation only:** allowlisted routes and language parameters; no identity or submission integration.
+- **Two-sided card OCR:** separate front/back capture, bounded retries, explicit family-head relationship confirmation, untrusted candidate review and no inferred missing digits.
+
+The original incremental decisions below are historical rationale; later delivery is described in [architecture](architecture.md) and [latest validation](pr-15-branding-validation.md).
 
 ## Accepted for Increment 1C
 

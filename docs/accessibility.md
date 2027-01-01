@@ -1,6 +1,6 @@
 # Accessibility
 
-The Increment 0 target is WCAG 2.2 AA.
+WCAG 2.2 AA is the design target, not a certification.
 
 - Semantic HTML and programmatic labels
 - Keyboard-operable controls

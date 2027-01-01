@@ -9,7 +9,7 @@ An independent Social Good prototype that helps people complete paper forms on t
 
 **[Watch the public hackathon demo (2 min 41 sec, English subtitles)](https://youtu.be/Niabl_6Zv4Q)**
 
-[Judge walkthrough and article](docs/hackathon-submission.md) · [Architecture and failure modes](docs/architecture.md) · [Latest validation and deployment](docs/pr-15-branding-validation.md) · [Privacy and security](docs/privacy-and-security.md)
+[Judge walkthrough and article](docs/hackathon-submission.md) · [Architecture and failure modes](docs/architecture.md) · [Latest validation and deployment](docs/pr-15-branding-validation.md) · [Documentation](docs/README.md)
 
 ## Try it in a few minutes
 
@@ -60,7 +60,7 @@ npm run test:telangana-local
 
 On Linux, install Playwright system dependencies if needed. OCR evaluation is opt-in and can take several minutes. The local Telangana source check skips when the ignored blank PDF is absent; do not interpret a skip as successful source verification. The standard unit command discovers both `tests/unit/**/*.test.ts` and `src/**/*.test.ts`.
 
-The ordinary local build excludes the approved blank government PDF. Without a verified source it can generate a clearly distinct, watermarked answer copy. To reproduce the hosted original-template mode, follow [approved-template release instructions](docs/increment-5c-hosted-template.md); explicit reuse approval and the matching local source are required. Hosted mode fails closed with a retry rather than silently switching formats. Do not commit government PDFs.
+The ordinary local build excludes the approved blank government PDF. Without a verified source it can generate a clearly distinct, watermarked answer copy. To reproduce the hosted original-template mode, follow [approved-template release instructions](docs/deployment.md); explicit reuse approval and the matching local source are required. Hosted mode fails closed with a retry rather than silently switching formats. Do not commit government PDFs.
 
 ## Repository guide
 
@@ -70,7 +70,7 @@ The ordinary local build excludes the approved blank government PDF. Without a v
 | `src/ocr/` | Browser OCR, image preparation, ration-card extraction and candidate mapping |
 | `src/pdf/` | Verified source and local draft rendering |
 | `tests/` | Unit, browser, production smoke and OCR evaluation |
-| `docs/` | Architecture, privacy, decisions, validation history and roadmap |
+| `docs/` | Current implementation guides and release evidence; historical records indexed separately |
 | `amplify.jsonc` | Gen 3 static build/output and SPA fallback |
 
 `/apply/demo` is the general demo; `/telangana-income-certificate-demo` the dedicated preview; `/service-posters` the Application QR Codes page; `/forms` the service registry and working Telangana demo entry; `/help` the localized help and troubleshooting guide. Developer diagnostics are separate and disabled in hosted builds.
@@ -83,6 +83,10 @@ A rejected or unread OCR value is not a confirmed answer. A late callback cannot
 
 ## Evidence and known limits
 
-The latest documented application release is PR #15 / `bd9fc72`, preview deployment `c2dlgih6af` (1 January 2027). [Validation and deployment evidence](docs/pr-15-branding-validation.md): 221 unit tests (including 58 source-located tests), 89 ordinary E2E passes plus one separately passed hosted test, 3 OCR evaluations, 6 local and 6 deployed smoke tests, a deployed Telugu QR-to-PDF check, and HTTPS and original-PDF SHA verification. [Earlier voice/OCR release evidence](docs/increment-5h-place-ocr-final-acceptance.md) records 163 standard and 58 source-located unit tests separately. Automated speech uses mocks; these counts are not physical-device success rates. The owner separately exercised the Telugu voice and scan journeys and generated the original-layout PDF on an Android phone; final physical acceptance of the latest preview is pending. Repeated spoken digits can still be dropped by device recognition; explicit repeat-count phrasing or typing is available. OCR latency and accuracy vary by device. CSP was absent, and template placements, accessibility and field semantics still require review before any real-world launch. No government submission or production deployment.
+The latest documented application release is PR #15 / `bd9fc72`, preview deployment `c2dlgih6af` (1 January 2027). [Validation and deployment evidence](docs/pr-15-branding-validation.md): 221 unit tests (including 58 source-located tests), 89 ordinary E2E passes plus one separately passed hosted test, 3 OCR evaluations, 6 local and 6 deployed smoke tests, a deployed Telugu QR-to-PDF check, and HTTPS and original-PDF SHA verification. [Earlier voice/OCR release evidence](https://github.com/gpavankumar9/sevatatkal-ai/blob/8cf63d7ba22482dde10b6f261785d9d3d421a658/docs/increment-5h-place-ocr-final-acceptance.md) records 163 standard and 58 source-located unit tests separately. Automated speech uses mocks; these counts are not physical-device success rates. The owner separately exercised the Telugu voice and scan journeys and generated the original-layout PDF on an Android phone; final physical acceptance of the latest preview is pending. Repeated spoken digits can still be dropped by device recognition; explicit repeat-count phrasing or typing is available. OCR latency and accuracy vary by device. CSP was absent, and template placements, accessibility and field semantics still require review before any real-world launch. No government submission or production deployment.
 
-[Architecture decisions](docs/architecture-decisions.md) · [Cost analysis](docs/cost-analysis.md) · [Roadmap](docs/product-roadmap.md) · [Historical Increment 5B walkthrough](docs/submission-5b.md)
+[Architecture decisions](docs/architecture-decisions.md) · [Cost analysis](docs/cost-analysis.md) · [Roadmap](docs/product-roadmap.md) · [Privacy and security](docs/privacy-and-security.md) · [Development archive](docs/archive/README.md)
+
+## License and assets
+
+Source code is licensed under [MIT](LICENSE). Bundled Noto fonts retain their SIL Open Font License notices in [public/fonts/](public/fonts/). The form source is separately permission-gated; its blank PDF is not tracked in Git. The mock ration-card guide and built-in practice images are for demonstration, not identity verification. The homepage photograph is attributed in the UI. See [privacy and security](docs/privacy-and-security.md) for the data-handling boundary.
