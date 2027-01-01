@@ -35,6 +35,8 @@ SevaTatkal AI is an AI-assisted workflow, not a generative-AI or autonomous-agen
 
 An optional mobile-number/OTP account, saved sessions and secure access to generated drafts are future product possibilities, not MVP features. The anonymous path should remain available. Managed speech, document AI and backend services would be evaluated against language accuracy, privacy, accessibility and cost before adoption. See [architecture decisions](docs/architecture-decisions.md) and [roadmap](docs/product-roadmap.md).
 
+[Current MVP vs. potential future AWS architecture](docs/architecture-decisions.md#mvp-architecture-versus-future-product). Our objective is not to use as many AWS services as possible, but to use the right services at the right stage of product development.
+
 ## Scope and languages
 
 The Telangana income certificate (Telugu/English conversation) is the implemented service-specific preview. The generic demonstration supports Telugu, Hindi and English conversation; the Bihar Social Security Pension and Massachusetts SNAP for Seniors registry entries are information-only/coming soon. Do not interpret these as three complete government-form workflows. Conversation language and document language are distinct; the Telangana source is Telugu, and the generic demo output is English.
