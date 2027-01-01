@@ -15,7 +15,7 @@ npm run evaluate:ocr
 npm run test:e2e:production
 ```
 
-The standard Vitest command includes both unit-test locations. Source-dependent E2E cases are skipped when the ignored original PDF is absent; the hosted-only test requires an approved hosted build. The strict local verifier requires the local source and fails with `ENOENT` if it is absent. PDF inspection also requires accessible local PDF inputs. Neither command is a required clean-checkout check; run them in the optional source-validation step below. See [latest recorded results](pr-15-branding-validation.md), not a guarantee of fresh results on every device.
+The standard Vitest command includes both unit-test locations. Source-dependent E2E cases are skipped when the ignored original PDF is absent; the hosted-only test requires an approved hosted build. The strict local verifier requires the local source and fails with `ENOENT` if it is absent. PDF inspection also requires accessible local PDF inputs. Neither command is a required clean-checkout check; run them in the optional source-validation step below. See [latest recorded results](validation-and-testing.md), not a guarantee of fresh results on every device.
 
 ## Original-layout PDF (optional, permission-gated)
 

@@ -1,6 +1,6 @@
 # AWS Amplify skill usage evidence
 
-Historical evidence captured during Increment 3A preparation; no AWS application or deployment was created at that stage. Later preview deployments are documented below and in the [earlier hosted deployment record](https://github.com/gpavankumar9/sevatatkal-ai/blob/8cf63d7ba22482dde10b6f261785d9d3d421a658/docs/increment-5h-place-ocr-final-acceptance.md) and [latest release evidence](pr-15-branding-validation.md).
+Historical evidence captured during Increment 3A preparation; no AWS application or deployment was created at that stage. Later preview deployments are documented below and in the [earlier hosted deployment record](https://github.com/gpavankumar9/sevatatkal-ai/blob/8cf63d7ba22482dde10b6f261785d9d3d421a658/docs/increment-5h-place-ocr-final-acceptance.md) and [latest release evidence](validation-and-testing.md).
 
 ## Installation and discovery
 
