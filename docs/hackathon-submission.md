@@ -1,16 +1,16 @@
 # Hackathon submission — SevaTatkal AI
 
-## Scan. Speak. Apply.
+## Scan. Speak. Prepare.
 
 **Category:** Social Good  
 **Live preview:** [SevaTatkal AI](https://preview-3yyb--sevatatkal-ai.amplify.app)  
 **Source:** [GitHub](https://github.com/gpavankumar9/sevatatkal-ai)  
-**Demo video:** [Watch the 2:41 public demo](https://youtu.be/Niabl_6Zv4Q)  
+**Demo video:** [Watch the public demo (2 min 41 sec, English subtitles)](https://youtu.be/Niabl_6Zv4Q)  
 **Fastest entry:** [Telugu income certificate preview](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN)
 
 ### Judge quick start
 
-- **No account or actual identity document required.** Use mock data only. On a phone, open [service posters](https://preview-3yyb--sevatatkal-ai.amplify.app/service-posters), choose the active Telangana preview and scan the QR, or use the direct entry above.
+- **No account or actual identity document required.** Use mock data only. On a phone, open [Application QR Codes](https://preview-3yyb--sevatatkal-ai.amplify.app/service-posters), choose the active Telangana preview and scan the QR, or use the direct entry above.
 - Choose Telugu (or English), continue through the demo notice, then select voice, text or document scan. Text is a first-class alternative if speech is unavailable.
 - For the OCR path, use **Open sample** on the scan screen: it loads the built-in practice document for OCR. The front/back reference guide shows the supported layout but is not itself an OCR input. Select the parent document relationship to enable the appropriate mappings. Extract, edit/exclude incorrect readings, confirm the family-head relationship only if appropriate, then confirm and continue.
 - The remaining questions use the selected language. Confirm answers and generate the original-layout, watermarked, unsigned PDF. Compare the review values to the generated draft. There is no manual upload of a blank form in the deployed hosted mode. The output is not for government submission.
@@ -21,11 +21,11 @@
 | Criterion (25% each) | Evidence to inspect | Honest boundary |
 | --- | --- | --- |
 | Technical innovation and originality | QR-to-form entry; multimodal session with local OCR, speech, field provenance, skip logic, deterministic validation, and original-template PDF. Amplify Gen 3 delivers the SPA, models and approved blank form. [Architecture](architecture.md), [decisions](architecture-decisions.md), [Gen 3 config](../amplify.jsonc). | Integration is the innovation, not a claim to have invented OCR, speech or QR. No Bedrock, remote OCR or cloud inference in MVP. |
-| Craft and execution | [Live preview](https://preview-3yyb--sevatatkal-ai.amplify.app), [README setup](../README.md#local-setup), [failure modes](architecture.md#reliability-and-failure-mode-design-submission-snapshot), [latest regression and deployment](increment-5h-place-ocr-final-acceptance.md), [privacy](privacy-and-security.md). | Speech mocks and browser emulation are automated evidence; actual physical-device acceptance is separate. CSP absent; not production certified. |
+| Craft and execution | [Live preview](https://preview-3yyb--sevatatkal-ai.amplify.app), [README setup](../README.md#local-setup), [failure modes](architecture.md#reliability-and-failure-mode-design-submission-snapshot), [latest regression and deployment](increment-5i-navigation-hotfix.md), [privacy](privacy-and-security.md). | Speech mocks and browser emulation are automated evidence; actual physical-device acceptance is separate. CSP absent; not production certified. |
 | Usefulness and impact | A citizen who speaks Telugu but struggles with a paper income form can use voice, optionally reuse reviewed card data, and obtain a draft. The owner physically exercised this journey and reported a successful original-layout PDF. | No measured population-level time savings, adoption, or official approvals. The user still verifies, completes omissions and signs/submits separately outside this demonstration. |
 | Creativity and storytelling | The approved demo opens with the blank-paper problem, presents a staff-assisted QR entry, then shows real mobile voice and OCR footage and the original-template PDF. English subtitles/narration make the Telugu journey understandable. | Context scenes are illustrative; the app recordings are real demonstrations with mock data. The app is independent, not a government initiative. |
 
-### Article draft
+### Article
 
 **What if filling a form started with a conversation instead of a blank piece of paper?**
 
@@ -58,16 +58,17 @@ Category: Social Good (`#social-good`). Built for the AWS Amplify your Ideas Com
 - [Live application](https://preview-3yyb--sevatatkal-ai.amplify.app)
 - [Public source code and README (MIT)](https://github.com/gpavankumar9/sevatatkal-ai)
 - [Architecture and failure handling](https://github.com/gpavankumar9/sevatatkal-ai/blob/main/docs/architecture.md)
-- [Public demo video (2:41, English captions)](https://youtu.be/Niabl_6Zv4Q)
+- [Public demo video (2 min 41 sec, English subtitles)](https://youtu.be/Niabl_6Zv4Q)
 
-**Scan. Speak. Apply.** Paperwork should never become a barrier to receiving a service.
+**Scan. Speak. Prepare.** Paperwork should never become a barrier to receiving a service.
 
 ### Evidence for submission
 
+- [Increment 5I](increment-5i-navigation-hotfix.md) records homepage-to-Telangana navigation, Application QR Codes, Help, three-language navigation regression and the successful hosted preview release. The 221 unit tests include the 58 source-located tests; do not add these counts again.
 - [Increment 5H](increment-5h-place-ocr-final-acceptance.md) records the exact tested application commit, deployment, unit/E2E/OCR/PDF/HTTPS checks, and owner acceptance checklist. [Hosted-template instructions](increment-5c-hosted-template.md) explain explicit approval, hashing and fail-closed behavior.
 - [Amplify skill evidence](amplify-skill-evidence.md) describes the original skill-guided Gen 3 design; the 5H record documents the actual later hosted deployment.
 - The [approved public demo](https://youtu.be/Niabl_6Zv4Q) was published on 31 December 2026. YouTube Studio confirmed Public visibility and published English captions; the description begins with `#AWSAmplifyCompetition`. The video is 2:41, and its closing card and narration script name the competition. Illustrative scenes and AI narration are disclosed; the phone journey uses mock data. YouTube's automated checks do not independently establish all material reuse rights. No government affiliation or automatic submission/WhatsApp integration is claimed.
-- Current boundary: post-5H owner physical acceptance is outstanding in the committed record; repeated-digit recognition and OCR speed are deferred, and CSP was absent. No new performance or impact claims are made.
+- Current boundary: post-5I owner physical acceptance is outstanding in the committed record; repeated-digit recognition and OCR speed are deferred, and CSP was absent. No new performance or impact claims are made.
 
 ### Suggested final owner check (before submitting)
 
