@@ -3,10 +3,10 @@ import AxeBuilder from '@axe-core/playwright'
 
 test('home and form library are accessible', async ({ page }) => {
   await page.goto('/')
-  await expect(page).toHaveTitle('SevaTatkal AI | Scan. Speak. Apply.')
+  await expect(page).toHaveTitle('SevaTatkal AI | Scan. Speak. Prepare.')
   await expect(page.getByRole('banner').getByRole('link', { name: 'SevaTatkal AI' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Simplifying paperwork. Empowering every citizen.' })).toBeVisible()
-  await expect(page.getByText('Social Good · Scan. Speak. Apply.')).toBeVisible()
+  await expect(page.getByText('Social Good · Scan. Speak. Prepare.')).toBeVisible()
   await expect(page.getByText(/Try the Telangana Income Certificate demo in English or Telugu/)).toBeVisible()
   await page.getByRole('link', { name: 'Find an application' }).first().click()
   await expect(page.getByRole('heading', { name: 'Find an application' })).toBeVisible()
