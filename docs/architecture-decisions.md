@@ -20,6 +20,7 @@ For a future pilot, evaluate managed speech or OCR services against supported la
 | Capability | Current MVP | Potential future architecture |
 | --- | --- | --- |
 | Authentication | No login | Optional mobile OTP; evaluate Amazon Cognito |
+| Application backend | No application API or backend | Authenticated API and AWS Lambda, if needed for saved drafts |
 | Session storage | Temporary browser memory | Amazon DynamoDB for consent-based saved sessions |
 | PDF storage | Local download | Private Amazon S3 with per-user access controls |
 | Speech recognition | Browser speech recognition | Amazon Transcribe, where language support and accuracy justify it |
@@ -28,7 +29,7 @@ For a future pilot, evaluate managed speech or OCR services against supported la
 | Conversational intelligence | Deterministic, rule-based guidance | Amazon Bedrock where additional reasoning adds measurable value |
 | Hosting | AWS Amplify Gen 3 | AWS Amplify Gen 3 |
 
-All future services are candidates, not deployed integrations. Validate language coverage, accuracy, consent, privacy, security, retention, accessibility and operating cost before adoption. Preserve the anonymous path.
+These are proposed service choices, not deployed integrations. Any saved-session option would require explicit consent, per-user authorization, retention/deletion controls and security review. Evaluate language coverage, accuracy, accessibility, latency, privacy and cost before adding managed AI. The anonymous, no-storage journey remains a product design goal.
 
 Our objective is not to use as many AWS services as possible, but to use the right services at the right stage of product development.
 
