@@ -4,6 +4,8 @@ SevaTatkal AI separates reusable form/session logic, conversation language, docu
 
 ![SevaTatkal AI MVP architecture and citizen journey](assets/sevatatkal-architecture.svg)
 
+For a quick overview, read the diagram above and the [application walkthrough](../README.md#try-it-in-a-few-minutes). The sections below are the implementation reference for developers and judges reviewing technical evidence.
+
 ## Telangana income certificate preview
 
 ```mermaid
@@ -104,7 +106,7 @@ After capture, the visitor identifies the document owner. Only a parent-associat
 
 ### Telangana ration-card layout
 
-Parent-associated card OCR may suggest explicitly labeled ration-card number, village, mandal, district, house number and postal code at the end of a residential address. The user must review before accepting; a family-head name may be suggested as a parent name only with explicit confirmation of the relationship; shop number is not assigned. For the Telangana ration layout only, edge separators are removed from district, mandal and village values; separator-only candidates are omitted from review. Mixed-script fragments are resolved only when an identical clean Latin reading occurs under the same labeled field. Original OCR evidence is retained, distinct valid readings remain conflicts, and unsupported fragments stay unaccepted. No card images or personal identifiers are stored in the repository.
+Parent-associated card OCR may suggest explicitly labeled ration-card number, village, mandal, district, house number and postal code at the end of a residential address. The user must review before accepting; a family-head name may be suggested as a parent name only with explicit confirmation of the relationship; shop number is not assigned. For the Telangana ration layout only, edge separators are removed from district, mandal and village values; separator-only candidates are omitted from review. Mixed-script fragments are resolved only when an identical clean Latin reading occurs under the same labeled field. Original OCR evidence is retained, distinct valid readings remain conflicts, and unsupported fragments stay unaccepted. No real unredacted applicant card images or personal identifiers belong in the repository. Redacted reference and synthetic practice images are included.
 
 ### Mobile voice feedback (Increment 5F)
 
