@@ -33,7 +33,10 @@ These are proposed service choices, not deployed integrations. Any saved-session
 
 Our objective is not to use as many AWS services as possible, but to use the right services at the right stage of product development.
 
-The original incremental decisions below are historical rationale; later delivery is described in [architecture](architecture.md) and [latest validation](pr-15-branding-validation.md).
+<details>
+<summary>Historical design decisions (increments 1C and 2A)</summary>
+
+These decisions record the design at those earlier stages, not present-day feature availability. Later delivery is described in [architecture](architecture.md) and [latest validation](pr-15-branding-validation.md).
 
 ## Accepted for Increment 1C
 
@@ -54,3 +57,5 @@ The original incremental decisions below are historical rationale; later deliver
 - **Optional synthetic-only document input:** JPEG/PNG are accepted up to 10 MB, with encoded-dimension preflight when available, a 24-million decoded-pixel default ceiling, user-controlled crop and rotation, and no PDF/arbitrary-file support.
 - **No persistence or upload:** Tesseract caching is disabled, OCR language assets are loaded only for selected languages, and files/results remain transient. Clear/navigation revokes object URLs and disposes workers.
 - **OCR output is advisory:** engine confidence is not a probability; text remains editable and requires human verification. Increment 2B preserves explicit bulk review and does not enable real-form mappings.
+
+</details>

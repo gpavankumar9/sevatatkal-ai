@@ -1,17 +1,15 @@
 # Documentation
 
-Start at the [project README](../README.md) or [judge walkthrough](hackathon-submission.md). These are the current MVP references; development chronology is separate.
+Start with the [project README](../README.md). Choose the material relevant to your goal; there is no need to read every document.
 
-| Need | Reference |
+| I want to… | Start here |
 | --- | --- |
-| Run, test and deploy | [Deployment guide](deployment.md) |
-| System design and recovery | [Architecture](architecture.md) · [Decisions](architecture-decisions.md) |
-| Latest release evidence | [Validation and deployment](pr-15-branding-validation.md) |
-| AWS competition evidence | [Amplify skill use](amplify-skill-evidence.md) · [Cost analysis](cost-analysis.md) |
-| Privacy and inclusion | [Privacy/security](privacy-and-security.md) · [Accessibility](accessibility.md) |
-| QR and OCR implementation | [Application QR access](qr-service-access.md) · [Document intelligence](document-intelligence.md) · [OCR evaluation](ocr-evaluation.md) |
-| Source forms and verification | [Form inventory](form-inventory.md) · [Telangana mapping checklist](forms/telangana-income-certificate.md) |
-| Future work | [Roadmap](product-roadmap.md) |
-| Historical records | [Development archive](archive/README.md) |
+| Try or evaluate the MVP | [Judge walkthrough](hackathon-submission.md) · [Live application](https://preview-3yyb--sevatatkal-ai.amplify.app) · [Demo video](https://youtu.be/Niabl_6Zv4Q) |
+| Understand the design | [Architecture and failure handling](architecture.md) · [Architecture decisions and AWS roadmap](architecture-decisions.md) |
+| Run, test or deploy | [Local setup](../README.md#local-setup) · [Code-reading guide](../README.md#code-reading-guide) · [Deployment](deployment.md) |
+| Review product scope and safeguards | [Product roadmap](product-roadmap.md) · [Privacy and security](privacy-and-security.md) · [Accessibility](accessibility.md) |
+| Inspect validation evidence | [Release and device evidence](pr-15-branding-validation.md) · [Amplify skill evidence](amplify-skill-evidence.md) · [Cost analysis](cost-analysis.md) |
+| Extend QR, OCR or forms | [QR access](qr-service-access.md) · [Document intelligence](document-intelligence.md) · [Form inventory](form-inventory.md) · [Telangana mapping checklist](forms/telangana-income-certificate.md) |
+| Inspect earlier development work | [Historical OCR lab evaluation](ocr-evaluation.md) · [Development archive](archive/README.md) |
 
-The public preview uses mock data and generates unsigned, watermarked drafts only. On 1 January 2027, the owner confirmed that both voice and OCR-assisted flows work on a physical mobile device. Independent field-mapping review and broader production-readiness checks remain outstanding.
+Use mock data in the preview. Owner-confirmed mobile voice and OCR-assisted MVP flows do not establish production readiness or official field-mapping verification.
