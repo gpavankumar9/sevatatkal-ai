@@ -14,4 +14,4 @@ Start at the [project README](../README.md) or [judge walkthrough](hackathon-sub
 | Future work | [Roadmap](product-roadmap.md) |
 | Historical records | [Development archive](archive/README.md) |
 
-The public preview uses mock data and generates unsigned, watermarked drafts only. The latest physical-device acceptance and independent mapping review remain pending.
+The public preview uses mock data and generates unsigned, watermarked drafts only. On 1 January 2027, the owner confirmed that both voice and OCR-assisted flows work on a physical mobile device. Independent field-mapping review and broader production-readiness checks remain outstanding.

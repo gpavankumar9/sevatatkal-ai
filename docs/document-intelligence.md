@@ -12,12 +12,12 @@ Before public file selection or native camera capture, the UI warns users to use
 2. The lab accepts JPEG/PNG signatures only and rejects empty or over-10-MB files.
 3. PNG IHDR and JPEG SOF dimensions are checked before browser image decoding when available. The default configurable decoded-pixel ceiling is 24,000,000 pixels. Decoding is also checked after load.
 4. The user can set crop bounds and rotation. The image is cropped, rotated and downscaled to a maximum 2,600-pixel side in a canvas; a small-image and Laplacian sharpness heuristic provide non-calibrated quality warnings.
-5. A local worker loads the selected `eng`, `hin` and/or `tel` model files from this application's origin. `cacheMethod: 'none'` prevents Tesseract language-data caching.
-6. The actual engine result, language list, uncalibrated engine confidence, model-loading duration, recognition duration, image diagnostics, optional word bounds and typed status/error are validated with Zod. Text stays editable in the lab.
+5. A local worker loads the selected `eng`, `hin` and/or `tel` OCR language assets from this application's origin. `cacheMethod: 'none'` prevents Tesseract language-data caching.
+6. The actual engine result, language list, uncalibrated engine confidence, asset-loading duration, recognition duration, image diagnostics, optional word bounds and typed status/error are validated with Zod. Text stays editable in the lab.
 7. Public OCR maps only the fields explicitly supported by the selected template, then presents candidates, conflicts and validation warnings for consolidated review. One explicit bulk accept passes reviewed valid candidates to the session engine.
 8. Operations are guarded by session, document and run generation. Selecting another image, cancellation, retry, reset or route exit invalidates pending work; clear, refresh and unmount release workers and revoke temporary object URLs.
 
-Extracted text, images and OCR results are not logged, included in a URL, sent to analytics or transmitted in request bodies. Automated Playwright tests assert no applicant content is sent in requests. Same-origin worker/WASM/model downloads are expected.
+Extracted text, images and OCR results are not logged, included in a URL, sent to analytics or transmitted in request bodies. Automated Playwright tests assert no applicant content is sent in requests. Same-origin worker, WebAssembly and OCR language-asset downloads are expected.
 
 ## Public field mapping and session contract
 
@@ -55,7 +55,7 @@ OCR is fallible. Engine-reported confidence is not a calibrated probability. Qua
 
 The earlier evaluation ran the real Tesseract engine in Playwright Chromium against generated fixtures, not mocked OCR. Accuracy is normalized character similarity (`1 - Levenshtein distance / max(reference length, extracted length)`) after NFKC normalization, lowercasing and removal of whitespace/punctuation. It measures the entire known fictional reference against OCR output; it is not a field-level accuracy guarantee.
 
-| Fixture and selected models | Similarity | Model/worker load | Recognition |
+| Fixture and selected OCR language assets | Similarity | Asset/worker load | Recognition |
 |---|---:|---:|---:|
 | English card, `eng` | 100% | 351 ms | 1,131 ms |
 | Hindi bilingual card, `eng + hin` | 100% | 326 ms | 2,598 ms |

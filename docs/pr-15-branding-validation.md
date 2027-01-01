@@ -28,6 +28,6 @@ The approved source SHA-256 was `8cf8af22caa17bebebd1b1b634b8dd79d1e1726bcac0b4a
 - The source build used the approved hosted-template configuration. After deployment, all three temporary preview variables were unset, restoring the previously empty variable list; the deployment retains its build-time settings.
 - Production remains undeployed; no AWS resources were created.
 
-## Owner acceptance
+## Owner acceptance update (1 January 2027)
 
-Pending physical owner testing. On desktop and phone, verify the new branding, homepage-to-application and Help paths, QR scan and language selection, and a mock-data voice or scan journey through the watermarked PDF download. The demonstration is not for government submission.
+The owner confirmed that both voice and OCR-assisted flows work on a physical mobile device. This confirms the tested MVP journeys only; it does not establish representative device/browser coverage, field-mapping correctness, accessibility/security review, or production readiness. The demonstration is not for government submission.
