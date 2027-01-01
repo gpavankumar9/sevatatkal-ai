@@ -37,7 +37,25 @@ SevaTatkal AI is an AI-assisted workflow, not a generative-AI or autonomous-agen
 
 An optional mobile-number/OTP account, saved sessions and secure access to generated drafts are future product possibilities, not MVP features. The anonymous path should remain available. Managed speech, document AI and backend services would be evaluated against language accuracy, privacy, accessibility and cost before adoption. See [architecture decisions](docs/architecture-decisions.md) and [roadmap](docs/product-roadmap.md).
 
-[Current MVP vs. potential future AWS architecture](docs/architecture-decisions.md#mvp-architecture-versus-future-product). Our objective is not to use as many AWS services as possible, but to use the right services at the right stage of product development.
+### Current MVP versus future AWS architecture
+
+The MVP deliberately validates the citizen journey before adding infrastructure: no account or application backend is required, supporting images are processed locally, and the draft is downloaded to the device. This minimizes onboarding friction, application API costs and applicant-data exposure. Browser speech may still use an external provider.
+
+| Capability | Current MVP | Potential future architecture |
+| --- | --- | --- |
+| Authentication | No login | Optional mobile OTP; evaluate Amazon Cognito |
+| Application backend | No application API or backend | Authenticated API and AWS Lambda, if needed for saved drafts |
+| Session storage | Temporary browser memory | Amazon DynamoDB for consent-based saved sessions |
+| PDF storage | Local download | Private Amazon S3 with per-user access controls |
+| Speech recognition | Browser speech recognition | Amazon Transcribe, where language support and accuracy justify it |
+| Voice generation | Browser speech synthesis | Amazon Polly, where suitable |
+| Document extraction | Browser-local Tesseract OCR | Amazon Textract for supported documents and languages |
+| Conversational intelligence | Deterministic, rule-based guidance | Amazon Bedrock where additional reasoning adds measurable value |
+| Hosting | AWS Amplify Gen 3 | AWS Amplify Gen 3 |
+
+These are proposed service choices, not deployed integrations. Any saved-session option would require explicit consent, per-user authorization, retention/deletion controls and security review. Evaluate language coverage, accuracy, accessibility, latency, privacy and cost before adding managed AI. The anonymous, no-storage journey remains a product design goal.
+
+[Detailed architecture decisions](docs/architecture-decisions.md#mvp-architecture-versus-future-product). Our objective is not to use as many AWS services as possible, but to use the right services at the right stage of product development.
 
 ## Scope and languages
 

@@ -58,7 +58,25 @@ This is an AI-assisted form-preparation workflow, not an LLM or autonomous agent
 
 If real-world pilots justify it, an optional phone-number/OTP account could enable consent-based saved sessions and access to generated drafts. The anonymous flow should remain available. Managed speech/OCR, authentication, storage and database services would be evaluated for supported languages, privacy, security, reliability and cost. These are future possibilities, not delivered integrations. See [architecture decisions](architecture-decisions.md) and [product roadmap](product-roadmap.md).
 
-Our objective is not to use as many AWS services as possible, but to use the right services at the right stage of product development. See the [MVP versus future product architecture comparison](architecture-decisions.md#mvp-architecture-versus-future-product) for the current capabilities and potential AWS services.
+### Current MVP versus future AWS architecture
+
+The MVP deliberately validates the citizen journey before adding infrastructure: no account or application backend is required, supporting images are processed locally, and the draft is downloaded to the device. This minimizes onboarding friction, application API costs and applicant-data exposure. Browser speech may still use an external provider.
+
+| Capability | Current MVP | Potential future architecture |
+| --- | --- | --- |
+| Authentication | No login | Optional mobile OTP; evaluate Amazon Cognito |
+| Application backend | No application API or backend | Authenticated API and AWS Lambda, if needed for saved drafts |
+| Session storage | Temporary browser memory | Amazon DynamoDB for consent-based saved sessions |
+| PDF storage | Local download | Private Amazon S3 with per-user access controls |
+| Speech recognition | Browser speech recognition | Amazon Transcribe, where language support and accuracy justify it |
+| Voice generation | Browser speech synthesis | Amazon Polly, where suitable |
+| Document extraction | Browser-local Tesseract OCR | Amazon Textract for supported documents and languages |
+| Conversational intelligence | Deterministic, rule-based guidance | Amazon Bedrock where additional reasoning adds measurable value |
+| Hosting | AWS Amplify Gen 3 | AWS Amplify Gen 3 |
+
+These are proposed service choices, not deployed integrations. Any saved-session option would require explicit consent, per-user authorization, retention/deletion controls and security review. Evaluate language coverage, accuracy, accessibility, latency, privacy and cost before adding managed AI. The anonymous, no-storage journey remains a product design goal.
+
+Our objective is not to use as many AWS services as possible, but to use the right services at the right stage of product development. See the [detailed architecture decisions](architecture-decisions.md#mvp-architecture-versus-future-product).
 
 ### Running cost and deployment
 
