@@ -13,17 +13,24 @@ npm run build
 npm run test:e2e
 npm run evaluate:ocr
 npm run test:e2e:production
-npm run inspect-pdfs
-npm run test:telangana-local
 ```
 
-The standard Vitest command includes both unit-test locations. The local Telangana PDF verifier skips if the source is absent. The default browser suite skips the hosted-only test; run it separately for an approved hosted build. See [latest recorded results](pr-15-branding-validation.md), not a guarantee of fresh results on every device.
+The standard Vitest command includes both unit-test locations. Source-dependent E2E cases are skipped when the ignored original PDF is absent; the hosted-only test requires an approved hosted build. The strict local verifier requires the local source and fails with `ENOENT` if it is absent. PDF inspection also requires accessible local PDF inputs. Neither command is a required clean-checkout check; run them in the optional source-validation step below. See [latest recorded results](pr-15-branding-validation.md), not a guarantee of fresh results on every device.
 
 ## Original-layout PDF (optional, permission-gated)
 
 The default build attempts the configured official source and can generate a distinct watermarked answer copy if retrieval/verification fails. The local verified blank-file selection is optional. The live preview uses the separate hosted configuration with documented owner approval for that deployment; a new distributor must establish permission independently. Do not commit blank government PDFs, completed applications or applicant information.
 
 Obtain the exact blank source from the [form inventory](form-inventory.md); place it in ignored `local-forms/IncomeGeneralApplicationForm.pdf`. Expected SHA-256: `8cf8af22caa17bebebd1b1b634b8dd79d1e1726bcac0b4a86ede0ffbbfc8b522`. It is one 612 × 792 pt page, rotation zero, without AcroForm fields. These checks do not validate the meanings or placements of fields.
+
+With that exact local PDF present, run:
+
+```sh
+npm run inspect-pdfs -- local-forms/IncomeGeneralApplicationForm.pdf
+npm run test:telangana-local
+```
+
+The strict verifier checks the source checksum and geometry and fails if the file is missing or wrong. Do not treat an absent source as a pass, and do not weaken the verifier to make a clean checkout pass. Ordinary local demo development does not require the source. Reuse approval is necessary for redistribution in a hosted build.
 
 After confirming redistribution permission, run the default regression suite first with hosted mode unset. Then, on Bash:
 

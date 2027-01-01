@@ -7,9 +7,9 @@ An independent Social Good prototype that helps people complete paper forms on t
 
 **[Try the live Amplify preview](https://preview-3yyb--sevatatkal-ai.amplify.app)** · **[Telugu income certificate journey](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN)** · **[Application QR Codes](https://preview-3yyb--sevatatkal-ai.amplify.app/service-posters)**
 
-**[Watch the public hackathon demo (2 min 41 sec, English subtitles)](https://youtu.be/Niabl_6Zv4Q)**
+**[Published AWS Builder Center project and article](https://builder.aws.com/project/3OFH5BETgj1ZwkX0uEFL94A3tbn/sevatatkal-ai-scan-speak-prepare)** · **[Watch the public hackathon demo (2 min 41 sec, English subtitles)](https://youtu.be/Niabl_6Zv4Q)**
 
-[Judge walkthrough and article](docs/hackathon-submission.md) · [Architecture and failure modes](docs/architecture.md) · [Latest validation and deployment](docs/pr-15-branding-validation.md) · [Documentation](docs/README.md)
+[Judge walkthrough and submission documentation](docs/hackathon-submission.md) · [Architecture and failure modes](docs/architecture.md) · [Latest validation and deployment](docs/pr-15-branding-validation.md) · [Documentation](docs/README.md)
 
 ## Try it in a few minutes
 
@@ -28,6 +28,12 @@ The live journey is a demonstration, not a government submission, eligibility de
 - Browser-local OCR, explicit document-owner and value confirmation, deterministic validation, income reconciliation, and local PDF rendering against a checksum-verified template.
 - Resilient speech recovery: visual microphone state, bounded retries, spoken corrective guidance, manual correction without abandoning voice, and no guessed missing digits.
 - AWS Amplify Gen 3 serves the SPA, same-origin OCR assets and approved blank template over HTTPS. No application backend, applicant database or cloud OCR/inference service is required. Browser speech may use an external provider.
+
+## Why a lightweight AI architecture?
+
+SevaTatkal AI is an AI-assisted workflow, not a generative-AI or autonomous-agent product. Browser speech recognition and synthesis, Tesseract OCR and deterministic form rules are sufficient to test the core accessibility idea. Amplify Gen 3 hosts the static application and verified assets; Amazon Polly, Transcribe, Textract and Bedrock are not integrated. This deliberately limits infrastructure, metered API dependencies and applicant-data exposure, while retaining manual fallback. Browser speech may still use an external provider, and OCR/speech accuracy depends on the device and language.
+
+An optional mobile-number/OTP account, saved sessions and secure access to generated drafts are future product possibilities, not MVP features. The anonymous path should remain available. Managed speech, document AI and backend services would be evaluated against language accuracy, privacy, accessibility and cost before adoption. See [architecture decisions](docs/architecture-decisions.md) and [roadmap](docs/product-roadmap.md).
 
 ## Scope and languages
 
@@ -54,11 +60,9 @@ npm run build
 npm run test:e2e
 npm run evaluate:ocr
 npm run test:e2e:production
-npm run inspect-pdfs
-npm run test:telangana-local
 ```
 
-On Linux, install Playwright system dependencies if needed. OCR evaluation is opt-in and can take several minutes. The local Telangana source check skips when the ignored blank PDF is absent; do not interpret a skip as successful source verification. The standard unit command discovers both `tests/unit/**/*.test.ts` and `src/**/*.test.ts`.
+On Linux, install Playwright system dependencies if needed. OCR evaluation is opt-in and can take several minutes. Original-source-dependent E2E cases are skipped in a clean checkout without the ignored blank form; the hosted-only case requires an approved hosted build. The strict local PDF verifier is not part of the ordinary clean-clone suite: it fails with `ENOENT` if `local-forms/IncomeGeneralApplicationForm.pdf` is absent. Run the optional PDF inspection and verification only after obtaining the source as described in the [deployment guide](docs/deployment.md). Skipped or unavailable source checks do not establish PDF verification. The standard unit command discovers both `tests/unit/**/*.test.ts` and `src/**/*.test.ts`.
 
 The ordinary local build excludes the approved blank government PDF. Without a verified source it can generate a clearly distinct, watermarked answer copy. To reproduce the hosted original-template mode, follow [approved-template release instructions](docs/deployment.md); explicit reuse approval and the matching local source are required. Hosted mode fails closed with a retry rather than silently switching formats. Do not commit government PDFs.
 

@@ -4,6 +4,7 @@
 
 **Category:** Social Good  
 **Live preview:** [SevaTatkal AI](https://preview-3yyb--sevatatkal-ai.amplify.app)  
+**Published Builder Center project and article:** [SevaTatkal AI — Scan. Speak. Prepare.](https://builder.aws.com/project/3OFH5BETgj1ZwkX0uEFL94A3tbn/sevatatkal-ai-scan-speak-prepare)  
 **Source:** [GitHub](https://github.com/gpavankumar9/sevatatkal-ai)  
 **Demo video:** [Watch the public demo (2 min 41 sec, English subtitles)](https://youtu.be/Niabl_6Zv4Q)  
 **Fastest entry:** [Telugu income certificate preview](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN)
@@ -25,7 +26,9 @@
 | Usefulness and impact | A citizen who speaks Telugu but struggles with a paper income form can use voice, optionally reuse reviewed card data, and obtain a draft. The owner physically exercised this journey and reported a successful original-layout PDF. | No measured population-level time savings, adoption, or official approvals. The user still verifies, completes omissions and signs/submits separately outside this demonstration. |
 | Creativity and storytelling | The approved demo opens with the blank-paper problem, presents a staff-assisted QR entry, then shows real mobile voice and OCR footage and the original-template PDF. English subtitles/narration make the Telugu journey understandable. | Context scenes are illustrative; the app recordings are real demonstrations with mock data. The app is independent, not a government initiative. |
 
-### Article
+### Article and architecture rationale (repository companion)
+
+The published Builder Center project contains the competition article. This repository companion also documents the rationale and roadmap in more detail.
 
 **What if filling a form started with a conversation instead of a blank piece of paper?**
 
@@ -46,6 +49,12 @@ For a citizen, the practical benefit of this design is fewer repeated questions,
 ### A builder tip and what I would do differently
 
 The most useful lesson was to test the entire journey from a real QR scan on a physical phone before declaring the feature complete. Unit tests and browser emulation are important but cannot reproduce every microphone behavior, camera image or user interruption. Separate speech capture from field validation, keep original OCR evidence, and ask the user to resolve conflicts rather than silently guessing. For static web applications, I would start by considering whether processing can remain in the browser before adding a managed inference service or database. The [AWS Agent Toolkit skill evidence](https://github.com/gpavankumar9/sevatatkal-ai/blob/main/docs/amplify-skill-evidence.md) and [architecture decisions](https://github.com/gpavankumar9/sevatatkal-ai/blob/main/docs/architecture-decisions.md) explain the choices made while building this project. Next time I would begin mobile acceptance earlier, test more varied card layouts and measure completion time and correction effort with consenting users before making impact claims.
+
+### Why not use managed cloud AI for the MVP?
+
+This is an AI-assisted form-preparation workflow, not an LLM or autonomous agent. Browser speech recognition and synthesis and local Tesseract OCR handle the recognition tasks; deterministic validation and explicit user review prevent untrusted candidates from silently becoming confirmed answers. Amplify Gen 3 provides reliable static hosting and same-origin assets. We deliberately did not integrate Amazon Polly, Transcribe, Textract or Bedrock, or an applicant database, to test the central idea with minimal operational complexity, metered API dependencies and data exposure. Browser speech may use an external provider, and device recognition is imperfect.
+
+If real-world pilots justify it, an optional phone-number/OTP account could enable consent-based saved sessions and access to generated drafts. The anonymous flow should remain available. Managed speech/OCR, authentication, storage and database services would be evaluated for supported languages, privacy, security, reliability and cost. These are future possibilities, not delivered integrations. See [architecture decisions](architecture-decisions.md) and [product roadmap](product-roadmap.md).
 
 ### Running cost and deployment
 
@@ -72,24 +81,25 @@ Category: Social Good (`#social-good`). Built for the AWS Amplify your Ideas Com
 - The [approved public demo](https://youtu.be/Niabl_6Zv4Q) was published on 31 December 2026. YouTube Studio confirmed Public visibility and published English captions; the description begins with `#AWSAmplifyCompetition`. The video is 2:41, and its closing card and narration script name the competition. Illustrative scenes and AI narration are disclosed; the phone journey uses mock data. YouTube's automated checks do not independently establish all material reuse rights. No government affiliation or automatic submission/WhatsApp integration is claimed.
 - Current boundary: latest-preview owner physical acceptance is outstanding in the committed record; repeated-digit recognition and OCR speed are deferred, and CSP was absent. No new performance or impact claims are made.
 
-### Suggested final owner check (before submitting)
+### Final owner acceptance (after publication)
 
 1. In a fresh mobile browser, open the public stable URL; use the supported sample rather than any real document.
 2. Confirm the village and mandal independently on the latest scan build; review district, house number and PIN. Continue to remaining voice questions; use text if recognition misses a digit.
 3. Download and visibly inspect the original-layout watermarked PDF. Save only redacted/mock-data evidence, and record the exact deployment and result. This is not evidence of an approved government application.
-4. Open the approved video separately and verify sample identifiers, captions and audio are suitable for public sharing; submit the live URL, public GitHub URL, article and compliant final video.
-5. Do not deploy production or introduce new services just before the submission.
+4. Open the approved video separately and verify sample identifiers, captions and audio are suitable for public sharing; confirm the already-published project links to the live URL, public GitHub repository and compliant final video.
+5. Do not deploy production or introduce new services during MVP freeze and judging.
 
 ### Submission documentation review (31 December 2026)
 
 The standard Vitest configuration previously discovered 163 tests and omitted 58 source-located tests. It now includes both directories. A local test snapshot was checked against the repository's source/test blob hashes and the unified `npm test` run passed **221/221 tests across 22 files**. Installed dependencies were reused; this was not a fresh-clone installation test. The three unused/missing image/SVG source assets were not needed by the unit suite. The current preview's Telugu entry, consent gating, start-mode selection and scan controls were inspected in a live browser. This documentation/test-discovery update does not change the deployed app, and the prior E2E/OCR/PDF/HTTPS evidence is not represented as a fresh test run.
 
-### Official submission checklist
+### Published submission and judging checklist
 
-See the [competition rules](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae/amplify-your-ideas?tab=rules) and [Builder Center project publishing guide](https://builder.aws.com/content/3JVlS5EVmqlZEcNMWMNeJhln9Sp/introducing-hackathons-on-aws-builder-center). Before publishing:
+The [AWS Builder Center project and article](https://builder.aws.com/project/3OFH5BETgj1ZwkX0uEFL94A3tbn/sevatatkal-ai-scan-speak-prepare) was published on 31 December 2026; the project page was observed published on 1 January 2027 in the owner's browser. The project includes the repository, app, video and Social Good category links. Signed-out accessibility should also be checked independently.
 
-- Confirm the public Amplify site, repository with MIT license, and skill installation/use evidence are reachable without login.
-- The measured running cost and public video URL are now included. The draft above exceeds 500 words; publish the article in Builder Center and link it in the project (include the article body in the project too where practical).
-- Make the final video shorter than three minutes, verbally identify the competition, begin its public video description with `#AWSAmplifyCompetition`, and publish it on an accepted public video platform. Verify rights and redact any real identifiers or third-party material without permission.
-- Set the project category tag to `#social-good`, fill the repository and live-demo links, include the article/demo links, preview the project and publish it before the deadline. A saved draft is not a submission.
-- Keep the URL working throughout judging. No real identity cards, unapproved government PDFs, raw voice recordings, AWS credentials or billing account identifiers belong in the public repository.
+See the [competition rules](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae/amplify-your-ideas?tab=rules) and [Builder Center project publishing guide](https://builder.aws.com/content/3JVlS5EVmqlZEcNMWMNeJhln9Sp/introducing-hackathons-on-aws-builder-center).
+
+- Verify the published project, live preview, public source, video and skill evidence are reachable for judges without login.
+- Retain the video under three minutes, verbal competition mention, English subtitles and public description beginning with `#AWSAmplifyCompetition`. Verify reuse rights.
+- Keep the URLs stable throughout judging and the project scope consistent across the article, README and demo.
+- No real identity cards, unapproved government PDFs, raw voice recordings, AWS credentials or billing account identifiers belong in the public repository.

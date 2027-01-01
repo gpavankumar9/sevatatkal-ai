@@ -16,6 +16,9 @@
 
 ## Expansion opportunities (not implemented)
 
+- Optional mobile-number/OTP login for citizens who choose to save or resume a draft or retrieve generated PDFs; anonymous use remains available. Evaluate identity, database and private document storage services only after a privacy/security review, with per-user authorization, explicit saving consent, retention/deletion, encryption, SMS abuse controls and cost limits.
+- Evaluate managed speech and OCR services only if pilot evidence shows meaningful language, accuracy or accessibility improvements; compare cost, latency and data-handling trade-offs. No AWS AI service is integrated today.
+
 - Hindi and English service-specific templates such as Bihar pension and Massachusetts SNAP; additional Indian and regional languages.
 - Other paper workflows, such as bank account opening and withdrawal forms, with verified templates and separate domain/security reviews.
 - Additional countries and accessible document formats, subject to language support, source permissions and local requirements.
