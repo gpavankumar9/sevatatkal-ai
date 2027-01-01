@@ -2,7 +2,7 @@ export type InterfaceLanguage = 'en-US' | 'te-IN' | 'hi-IN'
 
 export const i18n = {
   'en-US': {
-    brandTag: 'Social Good · Scan. Speak. Apply.',
+    brandTag: 'Social Good · Scan. Speak. Prepare.',
     find: 'Find an application',
     how: 'How it works',
     help: 'Help',
