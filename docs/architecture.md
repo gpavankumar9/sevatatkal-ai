@@ -1,5 +1,7 @@
 # Architecture
 
+SevaTatkal AI separates reusable form/session logic, conversation language, document extraction, review and draft rendering from service-specific definitions and mappings. The diagram and detailed service workflow below describe the first end-to-end example, the Telangana Income Certificate in India. The generic conversation demo supports English, Hindi and Telugu; new service types and regions require verified templates, mappings and language support.
+
 ![SevaTatkal AI MVP architecture and citizen journey](assets/sevatatkal-architecture.svg)
 
 ## Telangana income certificate preview
