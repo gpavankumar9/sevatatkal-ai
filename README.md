@@ -3,9 +3,11 @@
 **Scan. Speak. Prepare.**  
 Simplifying paperwork. Empowering every citizen.
 
-An independent Social Good prototype that helps people complete paper forms on their own phones. Imagine an older citizen at a service centre who can speak Telugu but finds a blank form hard to complete. Instead of copying every detail by hand, she scans a service QR, answers simple questions, optionally scans a supporting ration card, reviews the answers, and downloads a filled draft in the original form layout.
+An independent Social Good prototype for accessible, multilingual form preparation. Imagine an older woman at a service centre who knows the answers but finds a blank application form difficult to complete. Language, literacy and accessibility barriers can make paperwork challenging anywhere. With SevaTatkal AI, she scans an application QR code, answers guided questions in a familiar language, optionally scans a supporting document, reviews the answers and downloads a draft.
 
-**[Try the live Amplify preview](https://preview-3yyb--sevatatkal-ai.amplify.app)** · **[Telugu income certificate journey](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN)** · **[Application QR Codes](https://preview-3yyb--sevatatkal-ai.amplify.app/service-posters)**
+The approach is not tied to one region, language or form. Our first end-to-end service example is the Telangana Income Certificate in India, with Telugu or English conversation, optional ration-card OCR and an original-layout draft. The generic conversation demo supports English, Hindi and Telugu.
+
+**[Try the live Amplify preview](https://preview-3yyb--sevatatkal-ai.amplify.app)** · **[Try the first implementation (Telugu)](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN)** · **[Application QR Codes](https://preview-3yyb--sevatatkal-ai.amplify.app/service-posters)**
 
 **[Published AWS Builder Center project and article](https://builder.aws.com/project/3OFH5BETgj1ZwkX0uEFL94A3tbn/sevatatkal-ai-scan-speak-prepare)** · **[Watch the public hackathon demo (2 min 41 sec, English subtitles)](https://youtu.be/Niabl_6Zv4Q)**
 
@@ -25,7 +27,7 @@ The live journey is a demonstration, not a government submission, eligibility de
 
 - QR entry at the point of service, not a separate app installation or an account.
 - One shared form session for voice, text and optional document OCR. Reviewed document values skip answered questions; missing or conflicting values remain for the citizen to answer.
-- Browser-local OCR, explicit document-owner and value confirmation, deterministic validation, income reconciliation, and local PDF rendering against a checksum-verified template.
+- Browser-local OCR, explicit document-owner and value confirmation, deterministic validation, and local PDF rendering. The first service-specific implementation also demonstrates income reconciliation and a checksum-verified template.
 - Resilient speech recovery: visual microphone state, bounded retries, spoken corrective guidance, manual correction without abandoning voice, and no guessed missing digits.
 - AWS Amplify Gen 3 serves the SPA, same-origin OCR assets and approved blank template over HTTPS. No application backend, applicant database or cloud OCR/inference service is required. Browser speech may use an external provider.
 
@@ -39,9 +41,9 @@ An optional mobile-number/OTP account, saved sessions and secure access to gener
 
 ## Scope and languages
 
-The Telangana income certificate (Telugu/English conversation) is the implemented service-specific preview. The generic demonstration supports Telugu, Hindi and English conversation; the Bihar Social Security Pension and Massachusetts SNAP for Seniors registry entries are information-only/coming soon. Do not interpret these as three complete government-form workflows. Conversation language and document language are distinct; the Telangana source is Telugu, and the generic demo output is English.
+The generic demonstration supports English, Hindi and Telugu conversation. The Telangana Income Certificate (Telugu/English conversation) is the first implemented service-specific preview; the Bihar Social Security Pension and Massachusetts SNAP for Seniors registry entries are information-only/coming soon. Do not interpret these as three complete government-form workflows. Conversation language and document language are distinct; the Telangana source is Telugu, and the generic demo output is English.
 
-The approach can extend to bank account opening, withdrawal forms and other paper-based workflows, languages and countries by verifying new templates, field mappings and speech support. Those are future possibilities, not delivered integrations.
+The goal is to extend the configuration-driven approach to other public services, bank account opening, withdrawal forms and other paper-based workflows across languages and countries. Each extension needs verified templates, field mappings, localized questions, speech support and domain-specific reviews. Those are future possibilities, not delivered integrations.
 
 ## Local setup
 

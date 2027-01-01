@@ -1,15 +1,17 @@
 # Architecture decisions
 
+The reusable form/session design separates conversation language, document language and service-specific field definitions. The first service-specific implementation is the Telangana Income Certificate; the generic conversation demo supports English, Hindi and Telugu. Additional forms and languages require validated configuration and mappings.
+
 ## Current MVP decisions
 
 - **Static hosting rather than unnecessary managed inference:** Amplify Gen 3 serves the SPA and same-origin OCR assets over HTTPS. No application backend or applicant database is required. Browser speech may use its own provider.
 - **Verified source and local rendering:** the approved hosted build stages one checksum-verified blank source. Missing or wrong assets fail closed with retry; default mode can generate a distinct answer copy. User confirmation, watermark and protected signature boundaries remain mandatory.
 - **QR as navigation only:** allowlisted routes and language parameters; no identity or submission integration.
-- **Two-sided card OCR:** separate front/back capture, bounded retries, explicit family-head relationship confirmation, untrusted candidate review and no inferred missing digits.
+- **Two-sided card OCR (first service-specific example):** separate front/back capture, bounded retries, explicit family-head relationship confirmation, untrusted candidate review and no inferred missing digits.
 
 ### Rationale and trade-offs
 
-The MVP uses the simplest architecture that exercises the complete citizen journey. Browser speech recognition/synthesis and Tesseract provide recognition capabilities; deterministic field rules and human confirmation handle correctness. Amplify Gen 3 provides HTTPS delivery of the SPA and its approved assets. This is AI-assisted, not generative AI. No Amazon Polly, Transcribe, Textract or Bedrock integration is deployed. Avoiding extra managed services reduces application infrastructure, metered API dependencies and the need to transfer supporting documents, but does not guarantee offline speech or perfectly accurate recognition.
+The MVP uses the simplest architecture that exercises the complete citizen journey while keeping the core form/session pattern reusable. Browser speech recognition/synthesis and Tesseract provide recognition capabilities; deterministic field rules and human confirmation handle correctness. Amplify Gen 3 provides HTTPS delivery of the SPA and its approved assets. This is AI-assisted, not generative AI. No Amazon Polly, Transcribe, Textract or Bedrock integration is deployed. Avoiding extra managed services reduces application infrastructure, metered API dependencies and the need to transfer supporting documents, but does not guarantee offline speech or perfectly accurate recognition.
 
 For a future pilot, evaluate managed speech or OCR services against supported languages, accuracy benchmarks, consent/data-handling requirements, latency and operating costs. Consider optional phone/OTP authentication (for example, evaluate Amazon Cognito), per-user session metadata and draft storage (for example, DynamoDB and S3), subject to threat modeling and authorization, encryption, deletion/retention, accessibility, SMS abuse and cost controls. Keep anonymous/no-storage mode available. These are candidate designs, not deployed AWS resources or validated service choices.
 
