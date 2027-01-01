@@ -81,6 +81,22 @@ The ordinary local build excludes the approved blank government PDF. Without a v
 
 `/apply/demo` is the general demo; `/telangana-income-certificate-demo` the dedicated preview; `/service-posters` the Application QR Codes page; `/forms` the service registry and working Telangana demo entry; `/help` the localized help and troubleshooting guide. Developer diagnostics are separate and disabled in hosted builds.
 
+### Code-reading guide
+
+Follow one citizen journey through the code:
+
+| Order | Code | What to look for |
+| --- | --- | --- |
+| 1 | [src/main.tsx](src/main.tsx) · [src/App.tsx](src/App.tsx) | Browser entry point, app composition and routes |
+| 2 | [src/components/](src/components/) | Shared UI and service-specific screens |
+| 3 | [src/speech/](src/speech/) | Browser speech input, playback and recovery |
+| 4 | [src/ocr/](src/ocr/) | Browser OCR, image preparation, extraction and reviewed candidates |
+| 5 | [src/qr/](src/qr/) | Service registry, QR posters and entry links |
+| 6 | [src/templates/](src/templates/) | Form templates and demo registry |
+| 7 | [src/engine/application-session.ts](src/engine/application-session.ts) | Session state, question selection, review and validation |
+| 8 | [src/pdf/](src/pdf/) | Verified template handling and local draft generation |
+| 9 | [tests/unit/](tests/unit/), [tests/e2e/](tests/e2e/), [tests/ocr-evaluation/](tests/ocr-evaluation/) and [tests/production-e2e/](tests/production-e2e/) | Unit, browser journey, OCR and production smoke coverage; `npm test` also discovers `src/**/*.test.ts` |
+
 ## Reliability and privacy
 
 Answers and OCR candidates stay in the transient application session. Images are processed using a same-origin browser worker, not uploaded to an OCR service. Browser speech recognition can use an external provider. Reset/refresh clears session state; a downloaded PDF can remain on the device. QR links contain only allowlisted service/language parameters. The application does not store applicant data in a backend or analytics service.
@@ -89,7 +105,7 @@ A rejected or unread OCR value is not a confirmed answer. A late callback cannot
 
 ## Evidence and known limits
 
-The latest documented application release is PR #15 / `bd9fc72`, preview deployment `c2dlgih6af` (1 January 2027). [Validation and deployment evidence](docs/pr-15-branding-validation.md): 221 unit tests (including 58 source-located tests), 89 ordinary E2E passes plus one separately passed hosted test, 3 OCR evaluations, 6 local and 6 deployed smoke tests, a deployed Telugu QR-to-PDF check, and HTTPS and original-PDF SHA verification. [Earlier voice/OCR release evidence](https://github.com/gpavankumar9/sevatatkal-ai/blob/8cf63d7ba22482dde10b6f261785d9d3d421a658/docs/increment-5h-place-ocr-final-acceptance.md) records 163 standard and 58 source-located unit tests separately. Automated speech uses mocks; these counts are not physical-device success rates. The owner separately exercised the Telugu voice and scan journeys and generated the original-layout PDF on an Android phone; final physical acceptance of the latest preview is pending. Repeated spoken digits can still be dropped by device recognition; explicit repeat-count phrasing or typing is available. OCR latency and accuracy vary by device. CSP was absent, and template placements, accessibility and field semantics still require review before any real-world launch. No government submission or production deployment.
+The latest documented application release is PR #15 / `bd9fc72`, preview deployment `c2dlgih6af` (1 January 2027). [Validation and deployment evidence](docs/pr-15-branding-validation.md): 221 unit tests (including 58 source-located tests), 89 ordinary E2E passes plus one separately passed hosted test, 3 OCR evaluations, 6 local and 6 deployed smoke tests, a deployed Telugu QR-to-PDF check, and HTTPS and original-PDF SHA verification. [Earlier voice/OCR release evidence](https://github.com/gpavankumar9/sevatatkal-ai/blob/8cf63d7ba22482dde10b6f261785d9d3d421a658/docs/increment-5h-place-ocr-final-acceptance.md) records 163 standard and 58 source-located unit tests separately. Automated speech uses mocks; these counts are not physical-device success rates. On 1 January 2027, the owner confirmed that both voice and OCR-assisted flows work on a physical mobile device. This owner-reported confirmation covers those MVP flows only, not representative device coverage or production readiness. Repeated spoken digits can still be dropped by device recognition; explicit repeat-count phrasing or typing is available. OCR latency and accuracy vary by device. CSP was absent, and template placements, accessibility and field semantics still require review before any real-world launch. No government submission or production deployment.
 
 [Architecture decisions](docs/architecture-decisions.md) · [Cost analysis](docs/cost-analysis.md) · [Roadmap](docs/product-roadmap.md) · [Privacy and security](docs/privacy-and-security.md) · [Development archive](docs/archive/README.md)
 

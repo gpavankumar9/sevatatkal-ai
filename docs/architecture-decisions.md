@@ -49,5 +49,5 @@ The original incremental decisions below are historical rationale; later deliver
 
 - **Browser-local OCR diagnostics:** Tesseract.js runs in a Web Worker with same-origin worker, WASM and language data. At 2A delivery, output remained in the lab; Increment 2B adds review-gated proposals to the fictional demo only.
 - **Optional synthetic-only document input:** JPEG/PNG are accepted up to 10 MB, with encoded-dimension preflight when available, a 24-million decoded-pixel default ceiling, user-controlled crop and rotation, and no PDF/arbitrary-file support.
-- **No persistence or upload:** Tesseract caching is disabled, generated models are loaded only for selected languages, and files/results remain transient. Clear/navigation revokes object URLs and disposes workers.
+- **No persistence or upload:** Tesseract caching is disabled, OCR language assets are loaded only for selected languages, and files/results remain transient. Clear/navigation revokes object URLs and disposes workers.
 - **OCR output is advisory:** engine confidence is not a probability; text remains editable and requires human verification. Increment 2B preserves explicit bulk review and does not enable real-form mappings.

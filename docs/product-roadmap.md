@@ -9,7 +9,7 @@
 
 ## Before a real-world pilot
 
-- Complete physical-device acceptance of the latest preview; measure completion time, corrections and accessibility with consent. No measured time-saving claim yet.
+- The owner confirmed on 1 January 2027 that both voice and OCR-assisted flows work on a physical mobile device. Before a real-world pilot, validate representative supported devices/browsers and measure completion time, corrections and accessibility with consent. No measured time-saving claim yet.
 - Improve repeated-digit browser recognition and OCR latency/robustness; keep alternative phrasing, typing and explicit review.
 - Independently verify form semantics, coordinates, Telugu rendering, PDF accessibility and document reuse permissions. Add security/privacy review and evaluate CSP with the actual browser dependencies.
 - Validate actual user consent/data handling and service-centre procedures before any real personal data is permitted.
