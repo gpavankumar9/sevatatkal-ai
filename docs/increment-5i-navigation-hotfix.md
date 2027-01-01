@@ -15,8 +15,8 @@ PR #14 was merged as `fa41aca`; the tested tree was `6981301`. The navigation E2
 |---|---|
 | `npm run lint` | PASS; existing `DocumentCapture.tsx` `react(set-state-in-effect)` warning remains |
 | `npm run build` | PASS; existing large-chunk advisory remains |
-| `npm test` | PASS; 221 tests |
-| Source-located Vitest tests | PASS; 58 tests |
+| `npm test` | PASS; 221 tests, including 58 source-located tests |
+| Source-located Vitest tests | PASS; 58 tests, rerun separately and already included in the unified total |
 | Full Playwright E2E | PASS; 89 passed, 1 hosted-template test intentionally skipped in the normal run |
 | Hosted original PDF rejection/retry/download test | PASS; missing and invalid assets rejected, verified source retried, watermarked PDF downloaded |
 | Navigation, axe accessibility and responsive layout | PASS; all five requested destinations in all three UI languages |
