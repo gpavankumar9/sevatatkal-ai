@@ -81,7 +81,7 @@ After confirmation, the route creates a synthetic fictional summary PDF from rev
 
 The public route uses the overlay renderer only with a verified blank form. In the default non-hosted mode, failed retrieval or verification (including a 4.5 second fetch timeout) produces a multilingual printable answer copy. Hosted mode instead retains the reviewed answers and offers a retry. The copy has a distinct filename and watermark. The user can open or download it without a file picker. Editing answers or resetting revokes the preview URL.
 
-The default build requests the original from the official host. If redistribution has been approved, a release can separately stage the exact blank PDF at `/forms/approved/telangana-income.pdf` on the same origin and build with `VITE_TELANGANA_USE_HOSTED_FORM=true`. The postbuild step requires explicit reuse approval and stages only the checksum- and geometry-verified blank source in the build output. Hosted mode fails with a retry instead of silently generating an answer copy if the asset is missing or altered. See [hosted-template release instructions](increment-5c-hosted-template.md). The browser applies source verification in either mode. No blank PDF is committed here. No route submits a government application.
+The default build requests the original from the official host. If redistribution has been approved, a release can separately stage the exact blank PDF at `/forms/approved/telangana-income.pdf` on the same origin and build with `VITE_TELANGANA_USE_HOSTED_FORM=true`. The postbuild step requires explicit reuse approval and stages only the checksum- and geometry-verified blank source in the build output. Hosted mode fails with a retry instead of silently generating an answer copy if the asset is missing or altered. See [hosted-template release instructions](deployment.md). The browser applies source verification in either mode. No blank PDF is committed here. No route submits a government application.
 
 The browser is the trust boundary for session data. There is no backend, database, applicant persistence, remote document upload or applicant analytics. The public demo and developer OCR lab read selected fictional image files locally in the browser; OCR assets are same-origin. QR generation is browser-local and does not send its payload to a QR service. Generated PDFs exist in memory only and are exposed through revocable object URLs. Configure an SPA rewrite if hosting the client-side routes, subject to a separate deployment approval.
 
@@ -108,7 +108,7 @@ Explicit repeat-count phrases preserve any digit in PIN and ration-card identifi
 
 ## Reliability and failure-mode design (submission snapshot)
 
-The public preview is the approved hosted-template build documented in [Increment 5H](increment-5h-place-ocr-final-acceptance.md). The recovery paths below describe the implemented design, not a guarantee that browser speech or OCR always recognizes a value.
+The public preview is the approved hosted-template build documented in [latest validation and deployment](pr-15-branding-validation.md). The recovery paths below describe the implemented design, not a guarantee that browser speech or OCR always recognizes a value.
 
 | Failure or ambiguity | Containment and citizen recovery | Verification entry point |
 | --- | --- | --- |

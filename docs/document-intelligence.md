@@ -1,8 +1,8 @@
-# Document Intelligence Lab
+# Document intelligence and OCR
 
 ## Scope and boundary
 
-The public `/apply/demo` and developer `/dev/document-intelligence` routes share the Tesseract.js browser worker and image preparation. Public OCR is limited to the fictional demo: it creates untrusted document suggestions, not official application data. The user must inspect and explicitly accept selected valid values before the session uses them. All real-form workflows remain gated. There is no QR feature, PDF input, cloud OCR API, backend, or applicant-data persistence.
+The public `/apply/demo`, `/telangana-income-certificate-demo` and developer `/dev/document-intelligence` routes share the Tesseract.js browser worker and image preparation. Public OCR is limited to mock-data demonstrations: it creates untrusted document suggestions, not official application data. The user must inspect and explicitly accept selected valid values before the session uses them. All real-form workflows remain gated. QR entry is available separately. OCR accepts image files rather than PDF input; there is no cloud OCR API, backend, or applicant-data persistence.
 
 Before public file selection or native camera capture, the UI warns users to use fictional sample documents only and not to upload real identity cards or sensitive personal documents. OCR runs in this browser; images and recognized text are not sent in application requests. Browser speech has separate privacy considerations and may use an external provider. OCR does not start speech recognition or request microphone access.
 
@@ -21,7 +21,7 @@ Extracted text, images and OCR results are not logged, included in a URL, sent t
 
 ## Public field mapping and session contract
 
-`src/ocr/field-extraction.ts` parses bilingual labels separately from `src/ocr/document-field-mapper.ts`, which applies explicit `documentField` declarations in the demo template. The supported fields are full name, date of birth, gender, house number, district and PIN code. District is never treated as city, age is not inferred from birth date, and identity documents do not provide income.
+`src/ocr/field-extraction.ts` parses bilingual labels separately from `src/ocr/document-field-mapper.ts`, which applies explicit `documentField` declarations in the demo template. The generic demo supports full name, date of birth, gender, house number, district and PIN code. The dedicated Telangana preview has a separate ration-card field contract: front/back capture, ration-card number and family-head relationship confirmation, plus address candidates including village, mandal, district, house number and PIN. See [architecture](architecture.md) for capture, regional parsing and merge/retry behavior; field acceptance remains explicit. District is never treated as city, age is not inferred from birth date, and identity documents do not provide income.
 
 Each proposal carries a unique ID, target field, original OCR value, reviewed/normalized value, source document ID, OCR run ID, source type, validation state and document-scoped engine confidence. Document-level confidence is not a field-level probability. Equivalent recognized values may be grouped; values that differ remain conflicts. Different Indic/Latin-script name or district spellings are not transliterated, so a user must select or edit a candidate. Invalid, unresolved and unsupported values are excluded from bulk acceptance.
 
@@ -53,7 +53,7 @@ OCR is fallible. Engine-reported confidence is not a calibrated probability. Qua
 
 ## Real OCR smoke measurements
 
-The real Tesseract engine was run in Playwright Chromium against generated fixtures, not mocked OCR. Accuracy is normalized character similarity (`1 - Levenshtein distance / max(reference length, extracted length)`) after NFKC normalization, lowercasing and removal of whitespace/punctuation. It measures the entire known fictional reference against OCR output; it is not a field-level accuracy guarantee.
+The earlier evaluation ran the real Tesseract engine in Playwright Chromium against generated fixtures, not mocked OCR. Accuracy is normalized character similarity (`1 - Levenshtein distance / max(reference length, extracted length)`) after NFKC normalization, lowercasing and removal of whitespace/punctuation. It measures the entire known fictional reference against OCR output; it is not a field-level accuracy guarantee.
 
 | Fixture and selected models | Similarity | Model/worker load | Recognition |
 |---|---:|---:|---:|

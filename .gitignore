@@ -32,3 +32,13 @@ coverage/
 *.njsproj
 *.sln
 *.sw?
+
+# Private development and evidence files (release assets require explicit review)
+public/audio/
+docs/*screenshot.png
+**/credentials
+**/credentials.*
+*.pem
+*.p12
+*.pfx
+*.key
