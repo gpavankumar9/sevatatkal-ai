@@ -7,9 +7,11 @@ An independent Social Good prototype for accessible, multilingual form preparati
 
 The approach is not tied to one region, language or form. Our first end-to-end service example is the Telangana Income Certificate in India, with Telugu or English conversation, optional ration-card OCR and an original-layout draft. The generic conversation demo supports English, Hindi and Telugu.
 
+**[▶ Watch the YouTube demo — 2 min 41 sec | English subtitles](https://youtu.be/Niabl_6Zv4Q)**
+
 **[Try the live Amplify preview](https://preview-3yyb--sevatatkal-ai.amplify.app)** · **[Try the first implementation (Telugu)](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN)** · **[Application QR Codes](https://preview-3yyb--sevatatkal-ai.amplify.app/service-posters)**
 
-**[Published AWS Builder Center project and article](https://builder.aws.com/project/3OFH5BETgj1ZwkX0uEFL94A3tbn/sevatatkal-ai-scan-speak-prepare)** · **[Watch the public hackathon demo (2 min 41 sec, English subtitles)](https://youtu.be/Niabl_6Zv4Q)**
+**[Published AWS Builder Center project and article](https://builder.aws.com/project/3OFH5BETgj1ZwkX0uEFL94A3tbn/sevatatkal-ai-scan-speak-prepare)**
 
 [Judge walkthrough and submission documentation](docs/hackathon-submission.md) · [Architecture and failure modes](docs/architecture.md) · [Latest validation and deployment](docs/pr-15-branding-validation.md) · [Documentation](docs/README.md)
 
