@@ -1,15 +1,15 @@
 # SevaTatkal AI
 
-**Scan. Speak. Apply.**  
+**Scan. Speak. Prepare.**  
 Simplifying paperwork. Empowering every citizen.
 
 An independent Social Good prototype that helps people complete paper forms on their own phones. Imagine an older citizen at a service centre who can speak Telugu but finds a blank form hard to complete. Instead of copying every detail by hand, she scans a service QR, answers simple questions, optionally scans a supporting ration card, reviews the answers, and downloads a filled draft in the original form layout.
 
 **[Try the live Amplify preview](https://preview-3yyb--sevatatkal-ai.amplify.app)** · **[Telugu income certificate journey](https://preview-3yyb--sevatatkal-ai.amplify.app/telangana-income-certificate-demo?lang=te-IN)** · **[Application QR Codes](https://preview-3yyb--sevatatkal-ai.amplify.app/service-posters)**
 
-**[Watch the 2:41 public hackathon demo](https://youtu.be/Niabl_6Zv4Q)**
+**[Watch the public hackathon demo (2 min 41 sec, English subtitles)](https://youtu.be/Niabl_6Zv4Q)**
 
-[Judge walkthrough and article](docs/hackathon-submission.md) · [Architecture and failure modes](docs/architecture.md) · [Latest validation and deployment](docs/increment-5h-place-ocr-final-acceptance.md) · [Privacy and security](docs/privacy-and-security.md)
+[Judge walkthrough and article](docs/hackathon-submission.md) · [Architecture and failure modes](docs/architecture.md) · [Latest validation and deployment](docs/increment-5i-navigation-hotfix.md) · [Privacy and security](docs/privacy-and-security.md)
 
 ## Try it in a few minutes
 
@@ -83,6 +83,6 @@ A rejected or unread OCR value is not a confirmed answer. A late callback cannot
 
 ## Evidence and known limits
 
-The latest documented application release is PR #11 / `dbbbfc24`, preview deployment `7uk3mv4fyv` (31 December 2026). [Deployment and regression evidence](docs/increment-5h-place-ocr-final-acceptance.md): 163 standard + 58 source-located unit tests, 85 ordinary E2E passes plus one separately passed hosted test, 3 OCR evaluations, 5 local and 5 deployed smoke tests, HTTPS and original-PDF SHA verification. Automated speech uses mocks; these counts are not physical-device success rates. The owner separately exercised the Telugu voice and scan journeys and generated the original-layout PDF on an Android phone; final physical acceptance of the latest locality cleanup is pending. Repeated spoken digits can still be dropped by device recognition; explicit repeat-count phrasing or typing is available. OCR latency and accuracy vary by device. CSP was absent, and template placements, accessibility and field semantics still require review before any real-world launch. No government submission or production deployment.
+The latest documented application release is PR #14 / `fa41aca`, preview deployment `ypphekitvf` (31 December 2026). [Navigation and release evidence](docs/increment-5i-navigation-hotfix.md): 221 unit tests (including the 58 source-located tests), 89 ordinary E2E passes plus one separately passed hosted test, 3 OCR evaluations, 6 local and 6 deployed smoke tests, HTTPS and original-PDF SHA verification. [Earlier voice/OCR release evidence](docs/increment-5h-place-ocr-final-acceptance.md) records 163 standard and 58 source-located unit tests separately. Automated speech uses mocks; these counts are not physical-device success rates. The owner separately exercised the Telugu voice and scan journeys and generated the original-layout PDF on an Android phone; final physical acceptance of the latest locality cleanup is pending. Repeated spoken digits can still be dropped by device recognition; explicit repeat-count phrasing or typing is available. OCR latency and accuracy vary by device. CSP was absent, and template placements, accessibility and field semantics still require review before any real-world launch. No government submission or production deployment.
 
 [Architecture decisions](docs/architecture-decisions.md) · [Cost analysis](docs/cost-analysis.md) · [Roadmap](docs/product-roadmap.md) · [Historical Increment 5B walkthrough](docs/submission-5b.md)

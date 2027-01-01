@@ -3,7 +3,7 @@
 ## Product direction
 
 - **Category:** Social Good
-- **Tagline:** Scan. Speak. Apply.
+- **Tagline:** Scan. Speak. Prepare.
 - **Mission:** Simplifying paperwork. Empowering every citizen.
 - **Positioning:** Accessible public services through QR, voice and document intelligence.
 

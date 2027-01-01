@@ -60,6 +60,9 @@ async function installSpeechMocks(page: Page) {
 
 test('public homepage and help lead to the available Telangana demo', async ({ page }) => {
   await page.goto('/')
+  await expect(page).toHaveTitle('SevaTatkal AI | Scan. Speak. Prepare.')
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'SevaTatkal AI | Scan. Speak. Prepare.')
+  await expect(page.getByText('Social Good · Scan. Speak. Prepare.')).toBeVisible()
   await page.locator('.hero-actions').getByRole('link', { name: 'Start an application' }).click()
   await page.locator('.form-card').filter({ hasText: 'Telangana Income Certificate' }).getByRole('link').click()
   await page.getByRole('link', { name: 'Start Telangana demo' }).click()
@@ -69,6 +72,7 @@ test('public homepage and help lead to the available Telangana demo', async ({ p
   await expect(page.getByText(/Stop any screen recorder/)).toBeVisible()
   await page.getByRole('link', { name: 'View application QR code' }).click()
   await expect(page.getByRole('heading', { name: 'Application QR Codes' })).toBeVisible()
+  await expect(page.locator('.poster-tagline')).toHaveText('Scan. Speak. Prepare.')
   await expect(page.locator('.poster-destination a')).toHaveAttribute('href', /telangana-income-certificate-demo\?lang=en-US$/)
 })
 

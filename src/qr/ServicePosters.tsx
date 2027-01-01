@@ -129,7 +129,7 @@ export function ServicePostersPage({ language }: { language: InterfaceLanguage }
 
         <article className="poster-sheet" aria-label={`${posterCopy.preview}: ${service.name[posterLanguage]}`}>
           <div className="poster-brand"><span className="poster-mark" aria-hidden="true">S</span><strong>SevaTatkal AI</strong></div>
-          <p className="poster-tagline">Scan. Speak. Apply.</p>
+          <p className="poster-tagline">Scan. Speak. Prepare.</p>
           <p className="poster-mission">Simplifying paperwork. Empowering every citizen.</p>
           <div className="poster-service">
             <p>{service.jurisdiction}</p>
