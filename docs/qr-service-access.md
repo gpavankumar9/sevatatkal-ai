@@ -28,7 +28,7 @@ The `qrcode` package generates the QR PNG in the browser. The application does n
 
 ## Configure an HTTPS deployment origin
 
-The existing Amplify preview is documented in [validation](pr-15-branding-validation.md). For a separately approved deployment:
+The existing Amplify preview is documented in [validation](validation-and-testing.md). For a separately approved deployment:
 
 1. Set `VITE_POSTER_PUBLIC_ORIGIN` in the build environment to the trusted origin, for example `https://example.org` only if that is the actual approved application hostname. Use the scheme and host only: no path, query, credentials or fragment.
 2. Build and deploy the SPA with a rewrite to its entry document so `/start/:serviceId` and `/telangana-income-certificate-demo` resolve in the client router.

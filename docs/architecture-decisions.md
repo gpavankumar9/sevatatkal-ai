@@ -36,7 +36,7 @@ Our objective is not to use as many AWS services as possible, but to use the rig
 <details>
 <summary>Historical design decisions (increments 1C and 2A)</summary>
 
-These decisions record the design at those earlier stages, not present-day feature availability. Later delivery is described in [architecture](architecture.md) and [latest validation](pr-15-branding-validation.md).
+These decisions record the design at those earlier stages, not present-day feature availability. Later delivery is described in [architecture](architecture.md) and [latest validation](validation-and-testing.md).
 
 ## Accepted for Increment 1C
 

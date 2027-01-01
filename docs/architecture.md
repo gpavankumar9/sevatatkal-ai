@@ -114,7 +114,7 @@ Explicit repeat-count phrases preserve any digit in PIN and ration-card identifi
 
 ## Reliability and failure-mode design (submission snapshot)
 
-The public preview is the approved hosted-template build documented in [latest validation and deployment](pr-15-branding-validation.md). The recovery paths below describe the implemented design, not a guarantee that browser speech or OCR always recognizes a value.
+The public preview is the approved hosted-template build documented in [latest validation and deployment](validation-and-testing.md). The recovery paths below describe the implemented design, not a guarantee that browser speech or OCR always recognizes a value.
 
 | Failure or ambiguity | Containment and citizen recovery | Verification entry point |
 | --- | --- | --- |

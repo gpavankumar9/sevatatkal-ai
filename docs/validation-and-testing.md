@@ -1,4 +1,4 @@
-# PR 15 branding validation and preview deployment
+# Validation and testing — MVP release evidence
 
 PR #15 aligns the current public branding to **Scan. Speak. Prepare.** Its original head was `81b1f6a`; the tested head was `feeb0f6b707affc4f1586df0dc7b8f8fc33aec71`, merged as `bd9fc7277e0a2bfc6ea5bbadc64edfbc1e39eec9`. The merged source tree matched the tested tree. The review also corrected the 5I unit-test count description: the 58 source-located tests are included in, not additional to, the unified 221.
 

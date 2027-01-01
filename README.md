@@ -67,7 +67,7 @@ The same approach could extend to other public services, bank account opening, w
 - On 1 January 2027, the owner confirmed both voice and OCR-assisted flows on a physical phone. An earlier mobile trial generated the original-layout PDF. This is not representative device coverage or a measured time-saving study.
 - Repeated spoken digits and OCR speed/accuracy remain limitations. Independent field mapping, accessibility and security review (including CSP hardening) remain necessary before real-world use.
 
-[Test and device evidence](docs/pr-15-branding-validation.md) · [Four judging criteria and walkthrough](docs/hackathon-submission.md)
+[Test and device evidence](docs/validation-and-testing.md) · [Four judging criteria and walkthrough](docs/hackathon-submission.md)
 
 ## Reliability and privacy
 

@@ -37,6 +37,10 @@ The current documentation is indexed in [Documentation](../README.md). The forme
 - [submission-5b.md](https://github.com/gpavankumar9/sevatatkal-ai/blob/8cf63d7ba22482dde10b6f261785d9d3d421a658/docs/submission-5b.md)
 - [user-experience.md](https://github.com/gpavankumar9/sevatatkal-ai/blob/8cf63d7ba22482dde10b6f261785d9d3d421a658/docs/user-experience.md)
 
+## Historical OCR benchmark
+
+- [OCR accuracy evaluation](ocr-evaluation.md) — earlier synthetic-fixture lab benchmark, not current phone-camera accuracy.
+
 ## Superseded screenshots and unused starter assets
 
 The previous screenshots are not representative evidence of the latest release. They were excluded from deployed builds. Unreferenced starter graphics and historical screenshots remain at the same snapshot:
