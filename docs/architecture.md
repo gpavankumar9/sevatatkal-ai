@@ -1,5 +1,7 @@
 # Architecture
 
+![SevaTatkal AI MVP architecture and citizen journey](assets/sevatatkal-architecture.svg)
+
 ## Telangana income certificate preview
 
 ```mermaid
