@@ -13,6 +13,23 @@ The MVP uses the simplest architecture that exercises the complete citizen journ
 
 For a future pilot, evaluate managed speech or OCR services against supported languages, accuracy benchmarks, consent/data-handling requirements, latency and operating costs. Consider optional phone/OTP authentication (for example, evaluate Amazon Cognito), per-user session metadata and draft storage (for example, DynamoDB and S3), subject to threat modeling and authorization, encryption, deletion/retention, accessibility, SMS abuse and cost controls. Keep anonymous/no-storage mode available. These are candidate designs, not deployed AWS resources or validated service choices.
 
+### MVP architecture versus future product
+
+| Capability | Current MVP | Potential future architecture |
+| --- | --- | --- |
+| Authentication | No login | Optional mobile OTP; evaluate Amazon Cognito |
+| Session storage | Temporary browser memory | Amazon DynamoDB for consent-based saved sessions |
+| PDF storage | Local download | Private Amazon S3 with per-user access controls |
+| Speech recognition | Browser speech recognition | Amazon Transcribe, where language support and accuracy justify it |
+| Voice generation | Browser speech synthesis | Amazon Polly, where suitable |
+| Document extraction | Browser-local Tesseract OCR | Amazon Textract for supported documents and languages |
+| Conversational intelligence | Deterministic, rule-based guidance | Amazon Bedrock where additional reasoning adds measurable value |
+| Hosting | AWS Amplify Gen 3 | AWS Amplify Gen 3 |
+
+All future services are candidates, not deployed integrations. Validate language coverage, accuracy, consent, privacy, security, retention, accessibility and operating cost before adoption. Preserve the anonymous path.
+
+Our objective is not to use as many AWS services as possible, but to use the right services at the right stage of product development.
+
 The original incremental decisions below are historical rationale; later delivery is described in [architecture](architecture.md) and [latest validation](pr-15-branding-validation.md).
 
 ## Accepted for Increment 1C
